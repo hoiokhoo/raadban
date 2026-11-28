@@ -9,7 +9,7 @@ import { CAR_PROMPT, ECONOMY_PROMPT, FOREIGN_POLICY_PROMPT, TECH_PROMPT, ENERGY_
 
 const db = new PrismaClient();
 
-const PROMPT_VERSION_TAG = 'v1';
+export const PROMPT_VERSION_TAG = 'v1';
 
 async function setCategoryPrompt(slug: string, prompt: string) {
   const cat = await db.category.findUnique({ where: { slug } });
@@ -36,12 +36,12 @@ async function deleteFakeSources() {
   if (!fakes.length) console.log('• منبع ساختگی‌ای باقی نمانده بود');
 }
 
-interface RealSource {
+export interface RealSource {
   name: string; platform: string; identifier: string; url?: string;
   cats: string[]; limits: string; trustNote: string;
 }
 
-const REAL_SOURCES: RealSource[] = [
+export const REAL_SOURCES: RealSource[] = [
   {
     name: 'خبرگزاری مهر (RSS)', platform: 'rss', identifier: 'https://www.mehrnews.com/rss',
     url: 'https://www.mehrnews.com/', cats: ['khodro', 'economy'],
@@ -147,6 +147,9 @@ async function main() {
   console.log(`=== پایان Seed — دسته‌ها: ${cats}، منابع: ${srcs} ===`);
 }
 
-main()
-  .catch((e) => { console.error(e); process.exit(1); })
-  .finally(() => db.$disconnect());
+// فقط وقتی مستقیم اجرا شود (bun scripts/seed-real.ts) — ایمپورت از ماژول‌های دیگر عاری از اثر است
+if (import.meta.main) {
+  main()
+    .catch((e) => { console.error(e); process.exit(1); })
+    .finally(() => db.$disconnect());
+}

@@ -6,26 +6,27 @@
  */
 import { PrismaClient } from '@prisma/client';
 
-const db = new PrismaClient();
+export const TRUTHSOCIAL_IDENT = 'https://www.trumpstruth.org/feed';
 
-const IDENT = 'https://www.trumpstruth.org/feed';
+/** ثبت/فعال‌سازی idempotent منبع بایگانی تروث سوشال — بدون اثر جانبی روی سایر منابع */
+export async function ensureTruthsocialArchive(db: PrismaClient): Promise<string> {
+  const existing = await db.source.findUnique({
+    where: { platform_identifier: { platform: 'rss', identifier: TRUTHSOCIAL_IDENT } },
+  }).catch(() => null);
 
-const existing = await db.source.findUnique({
-  where: { platform_identifier: { platform: 'rss', identifier: IDENT } },
-}).catch(() => null);
-
-if (existing) {
-  console.log('منبع از قبل ثبت شده است:', existing.id, existing.name);
-  if (!existing.isActive) {
-    await db.source.update({ where: { id: existing.id }, data: { isActive: true, status: 'فعال' } });
-    console.log('→ فعال شد.');
+  if (existing) {
+    if (!existing.isActive) {
+      await db.source.update({ where: { id: existing.id }, data: { isActive: true, status: 'فعال' } });
+      return `فعال شد: ${existing.name}`;
+    }
+    return `از قبل ثبت و فعال است: ${existing.name}`;
   }
-} else {
+
   const src = await db.source.create({
     data: {
       name: 'تروث سوشال — دونالد ترامپ (بایگانی عمومی)',
       platform: 'rss',
-      identifier: IDENT,
+      identifier: TRUTHSOCIAL_IDENT,
       url: 'https://www.trumpstruth.org',
       isActive: true,
       status: 'فعال',
@@ -44,7 +45,12 @@ if (existing) {
       limitsNote: 'فقط حساب ترامپ در این بایگانی موجود است؛ سایر حساب‌های تروث‌سوشال از IP دیتاسنتر در دسترس نیستند (403)',
     },
   });
-  console.log('منبع ساخته شد:', src.id, src.name);
+  return `ساخته شد: ${src.name}`;
 }
 
-await db.$disconnect();
+// فقط وقتی مستقیم اجرا شود — ایمپورت از ماژول‌های دیگر عاری از اثر است
+if (import.meta.main) {
+  const db = new PrismaClient();
+  console.log(await ensureTruthsocialArchive(db));
+  await db.$disconnect();
+}

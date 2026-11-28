@@ -9,7 +9,7 @@ import { PrismaClient } from '@prisma/client';
 
 const db = new PrismaClient();
 
-interface ForeignSource {
+export interface ForeignSource {
   name: string; platform: string; identifier: string; url: string;
   language: string; trustNote: string; notes?: string; limitsNote?: string;
   fetchMethod?: string; fetchIntervalMin?: number; maxItemsPerFetch?: number;
@@ -21,7 +21,7 @@ const GB_GOOGLE = (site: string, when: string, hl: string, gl: string, ceid: str
 
 const GN_LIMITS = 'دریافت از تجمیع‌کننده عمومی گوگل‌نیوز (مسیر جایگزین مجاز) چون دسترسی مستقیم مسدود است؛ پیوندهای مقاله از طریق ریدایرکت گوگل باز می‌شوند؛ پوشش تابع فهرست گوگل‌نیوز است.';
 
-const SOURCES: ForeignSource[] = [
+export const SOURCES: ForeignSource[] = [
   // ---------- خبرگزاری‌ها و رسانه‌های خارجی ----------
   {
     name: 'بی‌بی‌سی — بین‌الملل (BBC World)', platform: 'rss',
@@ -248,4 +248,7 @@ async function main() {
   console.log('منابع مسدود از این سرور (president.ir، حساب‌های ایکس در صورت 429) وضعیت خطای صادقانه خواهند داشت.');
 }
 
-main().finally(() => db.$disconnect());
+// فقط وقتی مستقیم اجرا شود (bun scripts/seed-foreign.ts) — ایمپورت عاری از اثر جانبی است
+if (import.meta.main) {
+  main().finally(() => db.$disconnect());
+}

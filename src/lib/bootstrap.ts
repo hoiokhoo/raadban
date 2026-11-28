@@ -3,24 +3,14 @@
  * «بخش تحلیل اخبار کار نمی‌کند» — علت ریشه‌ای، خالی بودن بانک اطلاعاتی پس از ریست بود؛
  * ربات گیت‌هاب جدا از اپ کار می‌کرد و اپ هیچ داده‌ای برای تحلیل نداشت).
  *
- * این ماژول در راه‌اندازی سرور فراخوانی می‌شود: اگر بانک خالی باشد، منابع و دسته‌های
- * ربات (منبع حقیقت واحد: bot/sources.json و bot/bot-config.json) به‌صورت idempotent وارد می‌شوند
- * تا خط تحلیل (دسته‌بندی/خوشه/ترجمه/ارجاع) بلافاصله چیزی برای تحلیل داشته باشد.
+ * این ماژول در راه‌اندازی سرور فراخوانی می‌شود: اگر بانک خالی باشد، دسته‌های موضوعی/ربات
+ * و «پایهٔ کامل تحلیل» (دسته‌های کمیتهٔ کارشناسی + پرامپت‌ها + کاتالوگ منابع واقعی
+ * rss/تلگرام/توییتر/وب + پیوندها — منطق واحد در src/lib/restore.ts) به‌صورت idempotent
+ * وارد می‌شود تا خط تحلیل (دسته‌بندی/خوشه/ترجمه/ارجاع) بلافاصله چیزی برای تحلیل داشته باشد.
  * هیچ دادهٔ ساختگی اضافه نمی‌شود — فقط کاتالوگ واقعی منابع.
  */
-import { readFileSync } from 'node:fs';
 import { db } from './db';
-
-interface BotSourceEntry {
-  name: string;
-  platform: string;
-  identifier: string;
-  url?: string;
-  language: string;
-  region: string;
-  priority: string;
-  category?: string;
-}
+import { ensureAnalysisFoundation } from './restore';
 
 const BOT_CATEGORIES: Array<{ slug: string; title: string; sortOrder: number }> = [
   { slug: 'politics', title: 'سیاسی', sortOrder: 1 },
@@ -32,14 +22,6 @@ const BOT_CATEGORIES: Array<{ slug: string; title: string; sortOrder: number }> 
   { slug: 'tech', title: 'فناوری', sortOrder: 7 },
   { slug: 'general', title: 'عمومی (مقصد پیش‌فرض)', sortOrder: 8 },
 ];
-
-function readJsonFile(path: string): unknown {
-  try {
-    return JSON.parse(readFileSync(new URL(path, process.cwd() + '/'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
 
 let done = false;
 
@@ -83,29 +65,20 @@ export async function ensureDatabaseSeeded(): Promise<{ seeded: boolean; sources
       }).catch(() => {});
     }
 
-    let added = 0;
+    // پایهٔ کامل تحلیل: دسته‌های کمیتهٔ کارشناسی + پرامپت‌ها + منابع کاتالوگ/واقعی/جهانی + پیوندها
+    // (منطق واحد در src/lib/restore.ts — همان که اسکریپت restore-after-reset هم از آن استفاده می‌کند)
+    let restored = 0;
     if (sourceCount === 0) {
-      const sources = readJsonFile('/bot/sources.json') as BotSourceEntry[] | null;
-      if (Array.isArray(sources)) {
-        for (const s of sources) {
-          if (!s?.name || !s?.platform || !s?.identifier) continue;
-          await db.source.upsert({
-            where: { platform_identifier: { platform: s.platform, identifier: s.identifier } },
-            create: {
-              name: s.name,
-              platform: s.platform,
-              identifier: s.identifier,
-              url: s.url ?? null,
-              language: s.language || 'fa',
-              region: s.region || 'نامشخص',
-              priority: s.priority || 'متوسط',
-              isActive: true,
-              status: 'فعال',
-            },
-            update: { name: s.name },
-          }).catch(() => {});
-          added++;
-        }
+      const summary = await ensureAnalysisFoundation(db).catch((e: unknown) => {
+        console.error('[bootstrap] خطای بازسازی پایهٔ تحلیل:', e instanceof Error ? e.message : e);
+        return null;
+      });
+      if (summary) {
+        restored = summary.sources;
+        console.log(
+          `[bootstrap] پایهٔ تحلیل بازسازی شد — دسته: ${summary.categories}، منبع: ${summary.sources}، پیوند: ${summary.links}` +
+          (summary.skippedRetired.length ? ` (بازنشستهٔ عمدی: ${summary.skippedRetired.length})` : ''),
+        );
       }
     }
     // رویدادهای مستند پیش رو (فقط دادهٔ واقعی با منبع) — اگر جدول خالی بود
@@ -115,18 +88,18 @@ export async function ensureDatabaseSeeded(): Promise<{ seeded: boolean; sources
       if (n > 0) console.log(`[bootstrap] ${n} رویداد مستند پیش رو بازیابی شد`);
     }
     const finalCount = await db.source.count();
-    if (added > 0) {
+    if (restored > 0) {
       await db.jobRun.create({
         data: {
           jobType: 'bootstrap',
           status: 'موفق',
           finishedAt: new Date(),
-          details: `خودترمیمی پس از بانک خالی: ${added} منبع از bot/sources.json + دسته‌های موضوعی و ربات`,
+          details: `خودترمیمی پس از بانک خالی: ${restored} منبع + دسته‌های موضوعی/کمیته/ربات + پرامپت‌ها و پیوندها (منطق restore.ts)`,
         },
       }).catch(() => {});
-      console.log(`[bootstrap] بانک خالی بود — ${added} منبع و دسته‌ها خودکار بازیابی شدند (کل: ${finalCount})`);
+      console.log(`[bootstrap] بانک خالی بود — پایهٔ کامل تحلیل بازیابی شد (کل منابع: ${finalCount})`);
     }
-    return { seeded: added > 0, sources: finalCount };
+    return { seeded: restored > 0, sources: finalCount };
   } catch (e) {
     console.error('[bootstrap] خطای خودترمیمی:', e instanceof Error ? e.message : e);
     return { seeded: false, sources: -1 };

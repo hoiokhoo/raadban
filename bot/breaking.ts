@@ -95,8 +95,50 @@ export function isBreakingTweetText(text: string): boolean {
 /** خبر کانال/خبرگزاری هرگز فوری نیست — خواستهٔ کاربر ۲۰ نوامبر (ششم): «نه خبرهای کانالها
  *  یا خبرگزاریها». مسیر فوری حذف شد؛ همهٔ اخبار کانال‌ها از همان خط لولهٔ عادی (صف بستهٔ
  *  خبری: راستی‌آزمایی هوش مصنوعی + دسته‌بندی + اسلات زوج) می‌روند. این تابع صرفاً برای
- *  گارد صریح مانده — همیشه false. خالص. */
+ *  گارد صریح مانده — همیشه false. خالص.
+ *  ۱ دسامبر ۲۰۲۶: «فوری» کانال/سایت فقط در قالب «خبر خاص» برمی‌گردد — کلیدواژه‌های نظامی
+ *  (isSpecialNewsText) با آلارم نارنجی، بلافاصله پس از تکراری‌زدایی. */
 export function isBreakingNewsText(_text: string): boolean {
+  return false;
+}
+
+// ---------- خبر خاص فوری — آلارم نارنجی گردان (خواستهٔ کاربر ۱ دسامبر ۲۰۲۶) ----------
+// «اخباری که شامل کلمات موشک، انفجار، انهدام ، هوافزا ،جنگ ،هرمز ،بمب ،mq9 , جنگنده، پهپاد
+//  باشه به عنوان اخبار خاص فوری و با آلارم نارنجی گردان بلافاصله بعد از انتشار در هر کانال یا
+//  سایت ، و بعد از تکراری زدایی بازنشر بشن» — این گیت مستقل از گیت قرمز فوری است:
+//  • قرمز (isBreakingTweetText): فقط توییت/تروث‌سوشال جنگ/ایران/جمهوری اسلامی — رفتار ۲۰ نوامبر;
+//  • نارنجی (isSpecialNewsText): کلیدواژه‌های نظامی/حمله در «هر» منبعی (کانال، سایت، توییت)،
+//    شبانه‌روز — حتی در ساعت سکوت (استثنای شب همین است: «بجز اخبار خاص»).
+// معادل‌های عربی/انگلیسی/عبری هم پوشش داده شده‌اند چون سنجش روی متنِ خامِ پیش از ترجمه
+// انجام می‌شود (بلافاصله، بدون انتظار ترجمه) — کارت ارسالی همچنان فقط فارسی روان است.
+
+/** فارسی — ده کلیدواژهٔ کاربر + تصرف‌های رایج (موشکی، بمباران، جنگ‌افزار…).
+ *  «جنگل» (forest) استثنا شده — همان گارد گیت قرمز؛ جنگ‌واره‌های واقعی (جنگنده، جنگاور)
+ *  همچنان می‌گیرند. */
+const SPECIAL_FA_RE = /موشک|انفجار|انهدام|هوافضا|جنگ(?!ل)|هرمز|بمب|جنگنده|پهپاد|ام[\u200c ]?کیو/;
+/** عربی — روی متنِ «نرمال‌شده» (normalizeArabicVariants) سنجیده می‌شود:
+ *  صاروخ=موشک، انفجار=انفجار، تدمیر=انهدام، جوفضائ=هوافضا، حرب=جنگ، قنبلة/قنابل=بمب،
+ *  مقاتلة=جنگنده، مسیرة/مسیرات=پهپاد (نه «مسیر» = path!)، اسقاط/اسقطت=سرنگونی،
+ *  ام کیو=MQ-9. تدمیر/اسقاط/حرب پس از نرمال‌سازی (ي→ی، إ→ا) نوشته شده‌اند. */
+const SPECIAL_AR_RE = /صاروخ|انفجار|تدمیر|جوفضائ|حرب|هرمز|قنبلة|قنابل|مقاتلة|مقاتلات|مسیرة|مسیرات|اسقاط|اسقطت|ام[\u200c ]?کیو/;
+/** انگلیسی — خبرظامی/امنیتی؛ واژه‌های بسیار عمومی (مثل destroy) عمداً نیستند تا مثبت کاذب
+ *  (سیل/زلزله) آلارم نارنجی نسازد — آن رویدادها واژهٔ نظامی مشخص (missile/bomb/drone) دارند. */
+const SPECIAL_EN_RE = /\bmissile|\bexplosi|\baerospace\b|\bwar\b|\bhormuz\b|\bbomb|\bfighter[- ]jets?\b|\bwarplanes?\b|\bdrones?\b|\buavs?\b|\buass?\b|mq[-\s]?9/i;
+/** عبری — منابع اسرائیلی رصدشده: טיל=موشک، פיצוץ=انفجار، מלחמה=جنگ، פצצה=بمب،
+ *  כטב"ם=پهپاد (כטב پیشوند پایدارش)، הורמוז=هرمز، מטוס קרב=جنگنده. */
+const SPECIAL_HE_RE = /טיל|פיצוץ|מלחמה|פצצה|כטב|הורמוז|מטוס קרב/;
+
+/** متن خبر «خاص» است؟ — کلیدواژه‌های نظامی/حمله (موشک/انفجار/انهدام/هوافزا/جنگ/هرمز/بمب/
+ *  MQ-9/جنگنده/پهپاد + معادل عربی/انگلیسی/عبری) در «هر» منبعی: کانال، سایت، توییت.
+ *  خالص و تست‌پذیر؛ سنجش روی متن خام پیش از ترجمه — بلافاصله (خواستهٔ ۱ دسامبر ۲۰۲۶). */
+export function isSpecialNewsText(text: string): boolean {
+  const t = (text || '').replace(/[\u200f\u200e]/g, '');
+  if (!t.trim()) return false;
+  if (SPECIAL_EN_RE.test(t)) return true; // انگلیسی: missile، drone، MQ-9…
+  if (SPECIAL_HE_RE.test(t)) return true; // عبری: טיל، כטב"ם…
+  const n = normalizeArabicVariants(t); // فارسی بدون تغییر؛ عربی یکدست با رسم‌الخط فارسی
+  if (SPECIAL_FA_RE.test(n)) return true; // فارسی: موشک، انفجار، جنگ(نه جنگل)، پهپاد…
+  if (SPECIAL_AR_RE.test(n)) return true; // عربی: صاروخ، قنبلة، مسیرة، تدمیر…
   return false;
 }
 
@@ -198,6 +240,99 @@ export async function renderBreakingGif(): Promise<BreakingGif | null> {
     const encoder = GIFEncoder();
     for (let i = 0; i < BREAKING_GIF_FRAMES; i++) {
       const svg = makeBreakingGifFrameSvg(i);
+      const { data } = await sharp(Buffer.from(svg)).raw().toBuffer({ resolveWithObject: true });
+      const u8 = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      const palette = quantize(u8, 128);
+      const index = applyPalette(u8, palette);
+      encoder.writeFrame(index, BREAKING_GIF_SIZE, BREAKING_GIF_SIZE, { palette, delay: BREAKING_GIF_DELAY_MS });
+    }
+    encoder.finish();
+    const gif = Buffer.from(encoder.bytes());
+    if (gif.length < 3000 || gif.slice(0, 3).toString('latin1') !== 'GIF') return null;
+    return { gif, width: BREAKING_GIF_SIZE, height: BREAKING_GIF_SIZE };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- گیف چراغ گردان «خاص» — پالت نارنجی (خواستهٔ کاربر ۱ دسامبر ۲۰۲۶) ----------
+// «با آلارم نارنجی گردان» — همان چراغ گردان پلیسی قرمز، این‌بار با گنبد/پرتو نارنجیِ
+// اشباع روی پس‌زمینهٔ نارنجی کم‌رنگ روشن و عنوان بزرگ «خاص». هم‌الگوی کاملِ نسخهٔ قرمز
+// (makeBreakingGifFrameSvg) — فقط پالت و عنوان؛ تابع قرمز برای سازگاری تست‌ها دست‌نخورده ماند.
+
+/** یک فریم چراغ گردان نارنجی «خاص» — i = ۰..frames−۱. خالص و تست‌پذیر. */
+export function makeSpecialGifFrameSvg(i: number, frames = BREAKING_GIF_FRAMES, size = BREAKING_GIF_SIZE): string {
+  const cx = size / 2;
+  const cy = size / 2 + size * 0.02;
+  const t = i / frames;
+  const rot = (i * 360) / frames;
+  const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+  const domeR = size * 0.19;
+  const beam = (deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    const spread = 0.24;
+    const len = size * 0.46;
+    const pts = (rStart: number, rEnd: number) => {
+      const x1 = cx + Math.cos(a - spread) * rStart;
+      const y1 = cy + Math.sin(a - spread) * rStart;
+      const x2 = cx + Math.cos(a - spread) * rEnd;
+      const y2 = cy + Math.sin(a - spread) * rEnd;
+      const x3 = cx + Math.cos(a + spread) * rEnd;
+      const y3 = cy + Math.sin(a + spread) * rEnd;
+      const x4 = cx + Math.cos(a + spread) * rStart;
+      const y4 = cy + Math.sin(a + spread) * rStart;
+      return `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} L ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+    };
+    // دو لایه: هستهٔ روشن + هالهٔ پهن محو — پرتو نارنجیِ اشباع روی پس‌زمینهٔ نارنجی کم‌رنگ
+    return `<path d="${pts(domeR * 1.05, len)}" fill="#ff7a00" opacity="0.5"/>`
+      + `<path d="${pts(domeR * 0.6, len * 1.12)}" fill="#ffcf5c" opacity="0.18"/>`;
+  };
+  const ringPhase = (i % 5) / 5;
+  const ringR = domeR * (1.15 + ringPhase * 0.85);
+  const ringOp = 0.5 * (1 - ringPhase);
+  const ring = `<circle cx="${cx}" cy="${cy}" r="${ringR.toFixed(1)}" fill="none" stroke="#f59e0b" stroke-width="${(size * 0.02).toFixed(1)}" opacity="${ringOp.toFixed(2)}"/>`;
+  const baseY = cy + domeR * 1.02;
+  const textY = cy + domeR + size * 0.16;
+  const textFs = Math.round(size * 0.17);
+  const pillW = textFs * 2.6;
+  const pillH = textFs * 1.5;
+  const pillY = textY - textFs * 1.02;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <defs>
+    <radialGradient id="spbg" cx="0.5" cy="0.45" r="0.9">
+      <stop offset="0" stop-color="#fff8ef"/><stop offset="1" stop-color="#ffe8cc"/>
+    </radialGradient>
+    <radialGradient id="spdome" cx="0.5" cy="0.35" r="0.9">
+      <stop offset="0" stop-color="#ffd29d"/><stop offset="0.45" stop-color="#ff8c00"/><stop offset="1" stop-color="#a34e00"/>
+    </radialGradient>
+    <filter id="spsoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <rect width="${size}" height="${size}" fill="url(#spbg)"/>
+  ${beam(rot)}${beam(rot + 180)}
+  <circle cx="${cx}" cy="${cy}" r="${(domeR * 1.7).toFixed(1)}" fill="#ff8c00" opacity="${(0.05 + 0.05 * pulse).toFixed(2)}"/>
+  ${ring}
+  <ellipse cx="${cx}" cy="${baseY + size * 0.045}" rx="${(domeR * 1.25).toFixed(1)}" ry="${(size * 0.028).toFixed(1)}" fill="#efd9b8"/>
+  <rect x="${(cx - domeR * 1.05).toFixed(1)}" y="${baseY.toFixed(1)}" width="${(domeR * 2.1).toFixed(1)}" height="${(size * 0.075).toFixed(1)}" rx="${(size * 0.022).toFixed(1)}" fill="#f9e4c8" stroke="#d9a86b" stroke-width="2"/>
+  <circle cx="${cx}" cy="${cy}" r="${domeR.toFixed(1)}" fill="url(#spdome)" opacity="${(0.82 + 0.18 * pulse).toFixed(2)}"/>
+  <ellipse cx="${(cx - domeR * 0.32).toFixed(1)}" cy="${(cy - domeR * 0.38).toFixed(1)}" rx="${(domeR * 0.26).toFixed(1)}" ry="${(domeR * 0.16).toFixed(1)}" fill="#fff0dc" opacity="0.75"/>
+  <g filter="url(#spsoft)"><rect x="${(cx - pillW / 2).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(pillH / 2).toFixed(1)}" fill="#ffb066" opacity="0.6"/></g>
+  <rect x="${(cx - pillW / 2).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(pillH / 2).toFixed(1)}" fill="#7a3c00" opacity="0.9"/>
+  <rect x="${(cx - pillW / 2).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(pillH / 2).toFixed(1)}" fill="none" stroke="#ff9e2c" stroke-width="2" opacity="0.6"/>
+  <text x="${cx}" y="${textY.toFixed(1)}" font-family="${FONT_FA}" font-size="${textFs}" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('خاص')}</text>
+  <text x="${cx}" y="${textY.toFixed(1)}" font-family="${FONT_FA}" font-size="${textFs}" font-weight="700" fill="none" stroke="#ff8c00" stroke-width="1.2" text-anchor="middle" opacity="0.5">${rtl('خاص')}</text>
+</svg>`;
+}
+
+/** گیف چراغ گردان نارنجی «خاص» — هم‌الگوی renderBreakingGif؛ شکست هر مرحله → null. */
+export async function renderSpecialGif(): Promise<BreakingGif | null> {
+  try {
+    const sharp = (await import('sharp')).default;
+    const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
+    const encoder = GIFEncoder();
+    for (let i = 0; i < BREAKING_GIF_FRAMES; i++) {
+      const svg = makeSpecialGifFrameSvg(i);
       const { data } = await sharp(Buffer.from(svg)).raw().toBuffer({ resolveWithObject: true });
       const u8 = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const palette = quantize(u8, 128);

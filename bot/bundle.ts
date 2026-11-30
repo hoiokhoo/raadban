@@ -29,6 +29,9 @@ export interface BundleItem {
   titleTexts: string[];
   msgText?: string;
   cat?: string;
+  /** توییت فوریِ نگه‌داشته‌شدهٔ ساعت سکوت (جنگ/ایران بی کلیدواژهٔ خاص) — در پیکرهٔ خلاصهٔ
+   *  سحرگاهی با نشان «فوری» می‌آید تا مدل برجسته‌اش کند (خواستهٔ ۱ دسامبر ۲۰۲۶) */
+  urgent?: boolean;
   queuedAt: string; // ISO
 }
 

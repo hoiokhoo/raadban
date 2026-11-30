@@ -968,3 +968,153 @@ export async function renderBreakingBatchCardGif(input: BreakingBatchInput): Pro
     return null;
   }
 }
+
+// ---------- بستهٔ «خبر خاص» — پالت نارنجی + آلارم نارنجی گردان (خواستهٔ ۱ دسامبر ۲۰۲۶) ----------
+// «اخبار خاص فوری و با آلارم نارنجی گردان … بلافاصله بعد از انتشار در هر کانال یا سایت، و
+// بعد از تکراری زدایی بازنشر بشن» — هم‌هندسهٔ کامل کارت بستهٔ فوری (breakingBatchCardHeight /
+// breakingBatchPngTooTall مشترک‌اند؛ فقط پالت، عنوان «خبر خاص» و چراغ گردان نارنجی فرق دارند).
+// تابع قرمز برای سازگاری تست‌های موجود دست‌نخورده ماند.
+
+/** گنبد چراغ گردان نارنجی سربرگ — هم‌الگوی sirenSvg قرمز؛ پرتو/گنبد/حلقهٔ نارنجی اشباع. */
+function sirenOrangeSvg(cx: number, cy: number, phase = 0): string {
+  const r = 34;
+  const domeCy = cy - 8;
+  const rot = phase * 360;
+  const pulse = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+  const beam = (deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    const spread = 0.22;
+    const r0 = r * 1.02;
+    const len = 58;
+    const pt = (ang: number, rad: number) => `${(cx + Math.cos(ang) * rad).toFixed(1)} ${(domeCy + Math.sin(ang) * rad).toFixed(1)}`;
+    return `<path d="M ${pt(a - spread, r0)} L ${pt(a - spread, len)} L ${pt(a + spread, len)} L ${pt(a + spread, r0)} Z" fill="#ff7a00" opacity="${(0.32 + 0.16 * pulse).toFixed(2)}"/>`;
+  };
+  const ringPhase = phase;
+  const ringR = r * (1.12 + ringPhase * 0.72);
+  const ringOp = 0.42 * (1 - ringPhase);
+  return `
+  ${beam(rot)}${beam(rot + 180)}
+  <circle cx="${cx}" cy="${domeCy}" r="${(r * 1.55).toFixed(1)}" fill="#ff8c00" opacity="${(0.05 + 0.07 * pulse).toFixed(2)}"/>
+  <circle cx="${cx}" cy="${domeCy}" r="${ringR.toFixed(1)}" fill="none" stroke="#ffb35c" stroke-width="3" opacity="${ringOp.toFixed(2)}"/>
+  <ellipse cx="${cx}" cy="${cy + 16}" rx="${r * 1.25}" ry="7" fill="#ecd3ad"/>
+  <rect x="${cx - r * 0.9}" y="${cy + 8}" width="${r * 1.8}" height="16" rx="6" fill="#f7e2c2" stroke="#d9a86b" stroke-width="2"/>
+  <radialGradient id="spDome" cx="0.5" cy="0.35" r="0.9">
+    <stop offset="0" stop-color="#ffd29d"/><stop offset="0.45" stop-color="#ff8c00"/><stop offset="1" stop-color="#a34e00"/>
+  </radialGradient>
+  <circle cx="${cx}" cy="${domeCy}" r="${r}" fill="url(#spDome)" opacity="${(0.85 + 0.15 * pulse).toFixed(2)}"/>
+  <ellipse cx="${cx - 10}" cy="${cy - 18}" rx="9" ry="5" fill="#fff0dc" opacity="0.75"/>`;
+}
+
+/** ساخت SVG کارت بستهٔ «خبر خاص» (نارنجی) — خالص و تست‌پذیر؛ هم‌هندسهٔ makeBreakingBatchSvg.
+ *  animFrame (اختیاری): شمارهٔ فریم ۰..BREAKING_CARD_GIF_FRAMES−۱ → چراغ گردان نارنجی سربرگ
+ *  می‌چرخد/می‌تپد (کارت متحرک). بدون آن → چراغ ساکن (فاز صفر). */
+export function makeSpecialBatchSvg(input: BreakingBatchInput, animFrame?: number): string {
+  const clean = (input.items || [])
+    .map((i) => ({
+      source: (i.source || '').replace(/\s+/g, ' ').trim() || 'منبع ناشناس',
+      text: stripCardEmoji((i.text || '').replace(/\s+/g, ' ').trim()),
+      faName: (i.faName || '').replace(/\s+/g, ' ').trim(),
+    }))
+    .filter((i) => i.text);
+  if (clean.length === 0) return '';
+  const H = breakingBatchCardHeight(input.items || []);
+  const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : '';
+  const sirenCx = W - PAD - 50;
+  const sirenCy = 82;
+  const phase = animFrame === undefined ? 0 : ((animFrame % BREAKING_CARD_GIF_FRAMES) + BREAKING_CARD_GIF_FRAMES) % BREAKING_CARD_GIF_FRAMES / BREAKING_CARD_GIF_FRAMES;
+
+  const header = `
+  <rect width="${W}" height="${BR_HEADER_H}" fill="url(#spHdr)"/>
+  <text x="${W - PAD - 110}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('خبر خاص')}</text>
+  <text x="${W - PAD - 110}" y="124" font-size="24" fill="#ffe7c7" text-anchor="end">${rtl(dateLine || 'رصدبان — خبر خاص فوری')}</text>
+  ${sirenOrangeSvg(sirenCx, sirenCy, phase)}`;
+
+  const textRight = W - PAD - 28;
+  let y = BR_HEADER_H + 14;
+  const boxes = clean.map((it) => {
+    const hasName = Boolean(it.faName);
+    const boxH = breakingBatchItemHeight(it);
+    const nameY = y + BR_ITEM_PAD_TOP + BR_SOURCE_H + 34;
+    const faLines = wrapFaFull(it.text, BR_CHARS_PER_LINE);
+    const faSvg = faLines
+      .map((ln, j) => `<text x="${textRight}" y="${nameY + (hasName ? 38 : 6) + (j + 1) * BR_LINE_H}" font-size="27" fill="#5c3a10" text-anchor="end">${rtl(esc(ln))}</text>`)
+      .join('\n');
+    const box = `
+  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${boxH}" rx="14" fill="#fdeccf"/>
+  <rect x="${PAD + 8}" y="${y + 10}" width="5" height="${boxH - 20}" rx="2.5" fill="#f59e0b"/>
+  <text x="${textRight}" y="${y + BR_ITEM_PAD_TOP + 40}" font-size="24" font-weight="700" fill="#a8734a" text-anchor="end">${rtl(esc(it.source))}</text>
+  ${hasName ? `<text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#8a4a0c" text-anchor="end">${rtl(esc(it.faName!))}</text>` : ''}
+  ${faSvg}`;
+    y += boxH + BR_ITEM_GAP;
+    return box;
+  }).join('\n');
+
+  const footerY = H - 34;
+  const footer = `
+  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#8a6242" text-anchor="end">${rtl(`رصدبان • ${faDigits(String(clean.length))} خبر خاص در یک بسته`)}</text>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
+  <defs>
+    <linearGradient id="spHdr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a4a0c"/><stop offset="1" stop-color="#e0761a"/>
+    </linearGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="#fdf4e7"/>
+  ${header}
+  ${boxes}
+  ${footer}
+</svg>`;
+}
+
+/** رندر کارت بستهٔ «خبر خاص» به PNG — هم‌نردبان قرمز؛ بلندتر از سقف بله → null صادقانه. */
+export async function renderSpecialBatchCardPng(input: BreakingBatchInput): Promise<CardPng | null> {
+  try {
+    const svg = makeSpecialBatchSvg(input);
+    if (!svg) return null;
+    if (breakingBatchPngTooTall(input.items || [])) return null;
+    const sharp = (await import('sharp')).default;
+    const h = breakingBatchCardHeight(input.items || []);
+    const png = await sharp(Buffer.from(svg), { density: renderDensityFor(W, h) }).png().toBuffer();
+    const meta = await sharp(png).metadata();
+    if (!meta.width || !meta.height || png.length < 5000) return null;
+    return { png, width: meta.width, height: meta.height };
+  } catch {
+    return null;
+  }
+}
+
+/** رندر کارت بستهٔ «خبر خاص» به GIF متحرک (آلارم نارنجی گردان داخل کارت) — عین نردبان قرمز. */
+export async function renderSpecialBatchCardGif(input: BreakingBatchInput): Promise<CardPng | null> {
+  try {
+    const svg0 = makeSpecialBatchSvg(input);
+    if (!svg0) return null;
+    if (breakingBatchCardHeight(input.items || []) > BREAKING_GIF_MAX_HEIGHT) return null;
+    const sharp = (await import('sharp')).default;
+    const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
+    const h0 = breakingBatchCardHeight(input.items || []);
+    const { DENSITY_15X, DENSITY_1X } = await import('./render-scale');
+    const ladder = [renderGifDensityFor(W, h0), DENSITY_15X, DENSITY_1X].filter((d, i, a) => a.indexOf(d) === i);
+    for (const density of ladder) {
+      const meta = await sharp(Buffer.from(svg0), { density }).metadata();
+      if (!meta.width || !meta.height) return null;
+      const encoder = GIFEncoder();
+      for (let i = 0; i < BREAKING_CARD_GIF_FRAMES; i++) {
+        const svg = makeSpecialBatchSvg(input, i);
+        const { data } = await sharp(Buffer.from(svg), { density }).raw().toBuffer({ resolveWithObject: true });
+        const u8 = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const palette = quantize(u8, 128);
+        const index = applyPalette(u8, palette);
+        encoder.writeFrame(index, meta.width, meta.height, { palette, delay: BREAKING_CARD_GIF_DELAY_MS });
+      }
+      encoder.finish();
+      const gif = Buffer.from(encoder.bytes());
+      if (gif.slice(0, 3).toString('latin1') !== 'GIF') continue;
+      if (gif.length < 5000 || gif.length > BREAKING_CARD_GIF_MAX_BYTES) continue; // نردبان: تراکم پایین‌تر
+      if (density !== ladder[0]) console.log(`🎞 گیف بستهٔ خاص در تراکم ${density} بازانکود شد (نسخهٔ ${ladder[0]} از سقف ${BREAKING_CARD_GIF_MAX_BYTES} گذشت)`);
+      return { png: gif, width: meta.width, height: meta.height };
+    }
+    return null; // هر سه پله از سقف حجم گذشت — فراخواننده به PNG ثابت می‌رود (مسیر موجود)
+  } catch {
+    return null;
+  }
+}

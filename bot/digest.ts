@@ -114,17 +114,19 @@ export function poolCorpus(pool: PoolItem[], maxItems = 60, maxChars = 480): str
 const URL_RE = /\bhttps?:\/\/\S+/gi;
 
 /** متن تحلیل آمادهٔ ارسال؟ — پاک‌سازی کد‌بلاک/لینک، سقف طول، کنترل فارسی بودن.
- *  نامعتبر → null (هیچ پیام ساختگی ارسال نمی‌شود؛ چرخهٔ بعد دوباره تلاش می‌کند). */
-export function validateDigestText(raw: string | undefined | null, maxLen = 3400): string | null {
+ *  نامعتبر → null (هیچ پیام ساختگی ارسال نمی‌شود؛ چرخهٔ بعد دوباره تلاش می‌کند).
+ *  minLen/minLetters اختیاری‌اند — خلاصهٔ سحرگاهی (۱ دسامبر) در شب‌های کم‌خبار هم
+ *  اعتبار می‌گیرد (پیش‌فرض همان آستانهٔ سنگین تحلیل جامع). */
+export function validateDigestText(raw: string | undefined | null, maxLen = 3400, minLen = 400, minLetters = 200): string | null {
   if (!raw) return null;
   let t = raw.replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').trim();
   t = t.replace(/^#+\s*/gm, '').replace(/\*\*/g, '');
   t = t.replace(URL_RE, '').replace(/[ \t]{2,}/g, ' ');
   t = t.replace(/\n{3,}/g, '\n\n').trim();
-  if (t.length < 400) return null;
+  if (t.length < minLen) return null;
   if (t.length > maxLen) t = cutAtSentence(t, maxLen); // برش در مرز جمله — پایان پیام جملهٔ کامل است (نقد ۲۱ نوامبر)
   const letters = t.match(/\p{L}/gu) || [];
-  if (letters.length < 200) return null;
+  if (letters.length < minLetters) return null;
   const fa = letters.filter((c) => /[\u0600-\u06FF]/.test(c)).length;
   if (fa / letters.length < 0.5) return null; // پیام غیرفارسی مطلقاً ارسال نمی‌شود
   if (isPureArabic(t)) return null; // عربیِ خالص هم ارسال نمی‌شود — کانال فارسی است (نقد ۲۱ نوامبر)

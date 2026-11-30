@@ -68,6 +68,8 @@ import {
   renderTweetCardPng,
   renderBreakingCardPng,
   renderBreakingCardGif,
+  renderBreakingBatchCardPng,
+  renderBreakingBatchCardGif,
   finalizeNewsCardText,
   splitTweetItemsByLineCap,
   splitTweetItemsForCards,
@@ -1643,6 +1645,22 @@ export async function sendBaleGifBytes(token: string, chatId: string, bytes: Uin
 // خبر فوری هرگز گم نمی‌شود.
 // (ششم): فراخوانندهٔ این تابع فقط خط لولهٔ توییت/تروث‌سوشال است (isBreakingTweetText —
 // جنگ/ایرا(ن)/جمهوری اسلامی)؛ خبر کانال/خبرگزاری هرگز به اینجا نمی‌رسد.
+
+/** ارسال بایت‌های تصویر فوری به همهٔ مقاصد — مشترک فوریِ تک‌موردی و بستهٔ فوری
+ *  (گیف → sendAnimation متحرک در بله؛ غیرگیف → sendPhoto). صادقانه: ok یعنی حداقل یک مقصد. */
+async function sendBreakingMediaToAll(bytes: Uint8Array, filename: string, capText: string, mime?: string): Promise<boolean> {
+  let ok = false;
+  for (const t of CFG.targets) {
+    // گیف → sendAnimation (متحرک در بله — خواستهٔ ۲۵ نوامبر ۲۰۲۶: «گیف ثابت نباشد»)
+    const s = mime === 'image/gif'
+      ? await sendBaleGifBytes(CFG.token, t, bytes, filename, capText)
+      : await sendBalePhotoBytes(CFG.token, t, bytes, filename, capText, mime);
+    if (s.ok) ok = true;
+    else console.error(`❌ ارسال کارت فوری به ${t}: ${s.error}`);
+  }
+  return ok;
+}
+
 async function sendBreakingNow(source: string, faText: string, faName?: string): Promise<boolean> {
   const text = (faText || '').trim();
   if (!text) return false;
@@ -1660,24 +1678,12 @@ async function sendBreakingNow(source: string, faText: string, faName?: string):
   // نقد سخت‌گیرانهٔ ۲۱ نوامبر: کامنت «۴ پله» ادعا می‌کرد اما PNG ثابت فقط وقتی چرخ می‌آمد که
   // «رندرِ» گیف شکست بخورد نه وقتی «آپلودش»؛ گیف مستقل هم در else گیر کرده بود. نردبان واقعی:
   // کارت گیف → کارت PNG → گیف مستقل + کپشن کامل → پیام متنی کامل. هیچ خبر فوری‌ای گم نمی‌شود.
-  const sendMediaToAll = async (bytes: Uint8Array, filename: string, capText: string, mime?: string): Promise<boolean> => {
-    let ok = false;
-    for (const t of CFG.targets) {
-      // گیف → sendAnimation (متحرک در بله — خواستهٔ ۲۵ نوامبر ۲۰۲۶: «گیف ثابت نباشد»)
-      const s = mime === 'image/gif'
-        ? await sendBaleGifBytes(CFG.token, t, bytes, filename, capText)
-        : await sendBalePhotoBytes(CFG.token, t, bytes, filename, capText, mime);
-      if (s.ok) ok = true;
-      else console.error(`❌ ارسال کارت فوری به ${t}: ${s.error}`);
-    }
-    return ok;
-  };
   if (gifCard) {
-    anyOk = await sendMediaToAll(gifCard.png, 'raadban-breaking-card.gif', caption, 'image/gif');
+    anyOk = await sendBreakingMediaToAll(gifCard.png, 'raadban-breaking-card.gif', caption, 'image/gif');
     if (anyOk) console.log('🚨 کارت فوری متحرک ارسال شد — چراغ گردان داخل خود خبر، تک‌پیام');
-    if (!anyOk && card) anyOk = await sendMediaToAll(card.png, 'raadban-breaking-card.png', caption); // آپلود گیف نشد → PNG ثابت
+    if (!anyOk && card) anyOk = await sendBreakingMediaToAll(card.png, 'raadban-breaking-card.png', caption); // آپلود گیف نشد → PNG ثابت
   } else if (card) {
-    anyOk = await sendMediaToAll(card.png, 'raadban-breaking-card.png', caption);
+    anyOk = await sendBreakingMediaToAll(card.png, 'raadban-breaking-card.png', caption);
   }
   if (!anyOk) {
     // هیچ کارتی نرسید (رندر نشد یا آپلود هر دو نشد) → گیف چراغ گردان مستقل + کپشن متن کامل
@@ -1697,6 +1703,81 @@ async function sendBreakingNow(source: string, faText: string, faName?: string):
     const s = await sendBaleMessage(CFG.token, t, `🚨 <b>فوری</b> — ${esc(source)}\n${faName ? `<b>${esc(faName)}:</b> ` : ''}${esc(text)}`);
     if (s.ok) anyOk = true;
     else console.error(`❌ ارسال فوری متنی به ${t}: ${s.error}`);
+  }
+  return anyOk;
+}
+
+// ---------- بستهٔ فوری — همهٔ توییت‌های فوری چرخه در «یک» پیام ----------
+// خواستهٔ کاربر (۱ دسامبر ۲۰۲۶ / ۱۰ آذر ۱۴۰۵): «الان چرا توییتهای اشخاص مهم جداجدا ارسال
+// میشه؟ همرو تو یه پیام بفرست» — پیش‌تر هر توییت فوری بلافاصله کارت جدا می‌گرفت و کاربر
+// ۲-۴ پیام پشت‌سرهم می‌دید؛ حالا فوری‌های «همین چرخه» جمع می‌شوند و همه در «یک» کارت
+// فوری چندموردی (چراغ گردان سربرگ + جعبهٔ جدا برای هر مورد — bot/news-card.ts) در یک پیام
+// ارسال می‌شوند. مواردِ تنها عین رفتار پیشین (کارت تک‌موردی) را دارند. نردبان بازگشت
+// صادقانه همان تک‌کارت است: کارت گیف → کارت PNG → گیف چراغ مستقل + کپشن کامل همهٔ موارد
+// → پیام متنی کامل همه در یک پیام (sendBaleMessage خودش بلند را می‌شکند). هیچ فوری گم نمی‌شود.
+
+/** یک مورد بستهٔ فوری — منبع + نام فارسی + متن فارسی کامل */
+interface BreakingBatchSendItem {
+  source: string;
+  faName?: string;
+  text: string;
+}
+
+/** ارسال بستهٔ فوری: همهٔ موارد در «یک» پیام. موردِ تنها → همان تک‌کارت پیشین. */
+async function sendBreakingBatchNow(items: BreakingBatchSendItem[]): Promise<boolean> {
+  const clean = (items || [])
+    .map((i) => ({
+      source: (i.source || '').trim() || 'توییت رصدشده',
+      faName: (i.faName || '').trim() || undefined,
+      text: (i.text || '').trim(),
+    }))
+    .filter((i) => i.text);
+  if (clean.length === 0) return false;
+  if (clean.length === 1) {
+    const only = clean[0]!;
+    return sendBreakingNow(only.source, only.text, only.faName);
+  }
+  const count = clean.length;
+  const caption = `🚨 فوری — ${enToFaDigits(String(count))} پیام مهم در یک بسته`.slice(0, 200);
+  const date = tripleDateOf(tehranParts(Date.now()).dateKey, 'Asia/Tehran', 'umalqura');
+  const [gifCard, card] = await Promise.all([
+    renderBreakingBatchCardGif({ items: clean, date }).catch(() => null),
+    renderBreakingBatchCardPng({ items: clean, date }).catch(() => null),
+  ]);
+  let anyOk = false;
+  if (gifCard) {
+    anyOk = await sendBreakingMediaToAll(gifCard.png, 'raadban-breaking-batch.gif', caption, 'image/gif');
+    if (anyOk) console.log(`🚨 کارت فوریِ بستهٔ ${enToFaDigits(String(count))}تایی ارسال شد — چراغ گردان داخل کارت، یک پیام`);
+    if (!anyOk && card) anyOk = await sendBreakingMediaToAll(card.png, 'raadban-breaking-batch.png', caption); // آپلود گیف نشد → PNG ثابت
+  } else if (card) {
+    anyOk = await sendBreakingMediaToAll(card.png, 'raadban-breaking-batch.png', caption);
+  }
+  if (!anyOk) {
+    // هیچ کارتی نرسید → گیف چراغ گردان مستقل + کپشن «همهٔ موارد» (splitPhotoCaption بدون گم‌شدنی)
+    const gif = await renderBreakingGif().catch(() => null);
+    if (gif) {
+      const fullCaption = [
+        `🚨 فوری — ${enToFaDigits(String(count))} پیام مهم`,
+        ...clean.map((i) => [`${i.source}${i.faName ? ` • ${i.faName}` : ''}:`, i.text!].join('\n')),
+      ].join('\n\n');
+      const cap = splitPhotoCaption(fullCaption, 1024);
+      for (const t of CFG.targets) {
+        const s = await sendBaleGifBytes(CFG.token, t, gif.gif, 'raadban-breaking.gif', cap.caption);
+        if (s.ok) { anyOk = true; if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest); }
+        else console.error(`❌ ارسال گیف بستهٔ فوری به ${t}: ${s.error}`);
+      }
+    }
+  }
+  if (anyOk) return true;
+  // هیچ تصویری نشد — همهٔ موارد در یک پیام متنی کامل (خبر فوری هرگز گم نمی‌شود)
+  const body = [
+    `<b>🚨 فوری — ${enToFaDigits(String(count))} پیام مهم</b>`,
+    ...clean.map((i) => `▸ <b>${esc(i.source)}${i.faName ? ` • ${esc(i.faName)}` : ''}:</b>\n${esc(i.text!)}`),
+  ].join('\n\n');
+  for (const t of CFG.targets) {
+    const s = await sendBaleMessage(CFG.token, t, body);
+    if (s.ok) anyOk = true;
+    else console.error(`❌ ارسال بستهٔ فوری متنی به ${t}: ${s.error}`);
   }
   return anyOk;
 }
@@ -4303,7 +4384,10 @@ async function main(): Promise<void> {
       // ── خبر فوری — خواستهٔ کاربر ۲۰ نوامبر (دوم + سوم + پنجم): توییت/تروث‌سوشال حاوی «ایران»
       //    (تنگهٔ پنجم: فقط توییت‌های ایران‌دار فوری‌اند — جنگِ بدون ایران دیگر فوری نیست)
       //    حتی در حالت تحلیل هم بلافاصله با کارت متحرک (چراغ گردان داخل خود خبر) ارسال
-      //    می‌شود (مقدم بر «فقط تحلیل»). فوری‌های ارسال‌شده از استخر تحلیل حذف می‌شوند. ──
+      //    می‌شود (مقدم بر «فقط تحلیل»). فوری‌های ارسال‌شده از استخر تحلیل حذف می‌شوند.
+      //    خواستهٔ کاربر ۱ دسامبر ۲۰۲۶: «همرو تو یه پیام بفرست» — فوری‌های همین چرخه دیگر
+      //    تک‌تک کارت جدا نمی‌گیرند؛ همه در «یک» کارت فوری چندموردی (sendBreakingBatchNow)
+      //    در یک پیام می‌روند. ──
       const brSentIds = new Set<string>();
       // نقد سخت‌گیرانهٔ ۲۱ نوامبر (دو اصلاح):
       // ۱) خام‌ارسالی — «آخرین سپر» متن خامِ خارجی را عیناً می‌فرستاد (نقض «فقط فارسی
@@ -4314,6 +4398,7 @@ async function main(): Promise<void> {
       //    کاربر ۲-۳ کارت یکسان پشت‌سرهم می‌دید. حالا شباهت متن با فوری‌های همین چرخه سنجیده
       //    می‌شود (آستانهٔ ۰٫۵۵ — همان ضدتکرار توییت) و پژواک فقط «علامت» می‌خورد.
       const brCycleSets: Set<string>[] = [];
+      const brBatch: { id: string; source: string; text: string }[] = [];
       for (const p of twItems) {
         if (!isBreakingTweetText(p.text || '') && !isBreakingTweetText((p.fa || '').trim())) continue;
         // ترجمهٔ کاملِ اختصاصی فوری (خواستهٔ کاربر ۲۰ نوامبر هشتم: «توییتهای فوری … اصلا خلاصه نکن
@@ -4334,14 +4419,23 @@ async function main(): Promise<void> {
           sentIds.push(p.id);
           continue;
         }
-        const brOk = await sendBreakingNow(p.source || 'توییت رصدشده', faText);
+        brBatch.push({ id: p.id, source: p.source || 'توییت رصدشده', text: faText });
+        brCycleSets.push(tokensOf(faText));
+      }
+      if (brBatch.length > 0) {
+        const brOk = await sendBreakingBatchNow(brBatch);
         if (brOk) {
-          summary.breakingSent = (summary.breakingSent || 0) + 1;
-          brSentIds.add(p.id);
-          sentIds.push(p.id);
-          sentTitleTexts.push(normalizeTitle(faText).slice(0, 160));
-          brCycleSets.push(tokensOf(faText));
-          console.log(`🚨 فوری ارسال شد — ${p.source} (کارت متحرک — چراغ گردان داخل خبر، تک‌پیام)`);
+          summary.breakingSent = (summary.breakingSent || 0) + brBatch.length;
+          for (const b of brBatch) {
+            brSentIds.add(b.id);
+            sentIds.push(b.id);
+            sentTitleTexts.push(normalizeTitle(b.text).slice(0, 160));
+          }
+          console.log(`🚨 بستهٔ فوری ارسال شد — ${enToFaDigits(String(brBatch.length))} توییت/تروث‌سوشال در «یک» پیام (کارت متحرک چندموردی، حالت تحلیل)`);
+        } else {
+          // ارسال بسته ناموفق → موارد در brSentIds نیستند؛ به استخر تحلیل می‌روند و چرخهٔ
+          // بعد دوباره فوری سنجیده می‌شوند (هیچ فوری‌ای گم نمی‌شود)
+          console.warn('⚠️ ارسال بستهٔ فوری ناموفق — موارد به استخر تحلیل برمی‌گردند؛ چرخهٔ بعد دوباره');
         }
       }
       const twRemaining = twItems.filter((p) => !brSentIds.has(p.id));
@@ -4737,50 +4831,19 @@ async function main(): Promise<void> {
       // هم همان متن را تکرار می‌کند؛ نتیجهٔ آزموده: ۲-۳ کارت فوری یکسان در چند ثانیه.
       // حالا شباهت متن با فوری‌های همین چرخه سنجیده می‌شود (۰٫۵۵ — همان ضدتکرار توییت).
       const brCycleSets: Set<string>[] = [];
-      for (const c of toSend) {
-        // گیت بازرسی نهایی — هیچ توییت غیرفارسی ارسال نمی‌شود؛ نشد → چرخهٔ بعد تلاش می‌کند
-        const fa = await gateFa(c.tweet.text);
-        if (!fa) {
-          summary.skippedUntranslated = (summary.skippedUntranslated || 0) + 1;
-          console.warn(`⚠️ توییت ${c.label} غیرفارسی و ترجمه ناموفق — چرخهٔ بعد تلاش می‌کند`);
-          continue;
-        }
-        if (fa !== c.tweet.text) c.tweet.text = fa;
-        // متن اصلی فقط وقتی با ترجمه فرق دارد نگه داشته می‌شود (توییت فارسی = تک‌متن)
-        const orig = c.orig && c.orig !== fa ? c.orig : undefined;
-        // ── خبر فوری — خواستهٔ کاربر ۲۰ نوامبر (دوم + سوم + پنجم): «هر توییت یا تروث سوشالی
-        //    حاوی کلمهٔ ایران … به شکل فوری … بلافاصله بدون وقفه اونو ارسال کنه» + «تویی‌ها و
-        //    اخبار فوری قرمز کم‌رنگ» + «برای فوری ها فقط توییتهای حاوی ایران رو بزار» — فوری‌ها
-        //    هرگز به صف نمی‌روند؛ بلافاصله با «کارت متحرک» (چراغ گردان داخل خود خبر، تک‌پیام)
-        //    ارسال می‌شوند. ضدتکرار: هش شناسه + شباهت با ارسال‌های ۳۶ ساعت اخیر + علامت
-        //    همین‌جا → در هیچ بسته/فوری بعدی تکرار نمی‌شوند. ──
-        if (isBreakingTweetText(fa) || (orig ? isBreakingTweetText(orig) : false)) {
-          const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
-          if (brCycleSets.length > 0 && isSimilarToAny(fa, brCycleSets, 0.55)) {
-            console.log(`↩️ پژواک هم‌چرخه‌ای فوری (هم‌متنِ ارسال‌شدهٔ همین چرخه) — ارسال دوباره نشد: ${c.label}`);
-            sentIds.push(idKey);
-            markMsg(fa);
-            continue; // پژواک — اصلش همین چرخه مخابره شد؛ صف هم نرود
-          }
-          const brOk = await sendBreakingNow(c.label, fa, c.faName);
-          if (brOk) {
-            summary.breakingSent = (summary.breakingSent || 0) + 1;
-            sentIds.push(idKey);
-            sentTitleTexts.push(normalizeTitle(fa).slice(0, 160));
-            markMsg(fa);
-            brCycleSets.push(tokensOf(fa));
-            console.log(`🚨 فوری ارسال شد — ${c.label} (کارت متحرک — چراغ گردان داخل خبر، تک‌پیام)`);
-            continue; // به صف بستهٔ توییت نمی‌رود — بلافاصله مخابره شد
-          }
-          // ارسال فوری ناموفق → همان مسیر عادی صف (چرخهٔ بعد ضدتکرار دوباره می‌سنجد)
-          console.warn(`⚠️ ارسال فوری ${c.label} ناموفق — به مسیر عادی صف برمی‌گردد`);
-        }
+      // خواستهٔ کاربر ۱ دسامبر ۲۰۲۶: «الان چرا توییتهای اشخاص مهم جداجدا ارسال میشه؟
+      // همرو تو یه پیام بفرست» — فوری‌های همین چرخه جمع می‌شوند و در «یک» کارت فوری
+      // چندموردی (sendBreakingBatchNow) در یک پیام می‌روند؛ دیگر ۲-۴ پیام پشت‌سرهم نیست.
+      const brBatch: { idKey: string; c: TweetCandidate; fa: string; orig?: string }[] = [];
+      /** مسیر عادی توییت غیرفوری — صف بستهٔ توییت (حالت بست) یا ارسال مستقیم (حالت خبر).
+       *  برای بازگشت موارد بستهٔ فوریِ ناموفق هم استفاده می‌شود (هیچ فوری‌ای گم نمی‌شود). */
+      const queueRegularTweet = async (c: TweetCandidate, fa: string, orig?: string): Promise<void> => {
+        const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
         // قانون عکس: توییت بدون عکسِ خودش، بدون تصویر ارسال می‌شود (بدون آواتار — خواستهٔ کاربر)
         if (bundleMode) {
           // صف جداگانهٔ توییت — بستهٔ مستقل در اسلات فرد (یک ساعت بعد از بستهٔ خبر)؛
           // متن صف = ترجمهٔ فارسی (ضدتکرار/علامت بر همان)؛ متن اصلی در orig و نام فارسی در faName —
           // بسته «متن اصلی + نام توییت‌کنندهٔ فارسی: ترجمه» را می‌سازد (خواستهٔ ۱۳ و ۱۶ نوامبر)؛ صف تا ارسال موفق می‌ماند
-          const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
           tweetQueue.push({
             kind: 'tweet',
             text: fa,
@@ -4807,12 +4870,61 @@ async function main(): Promise<void> {
           const msg = composeNewsMessage({ sourceName: c.label, text: body, verdict: '' }, 3400);
           if (await sendForCategory('general', msg, undefined, c.label)) {
             summary.tweetsSent = (summary.tweetsSent || 0) + 1;
-            sentIds.push(`tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`);
+            sentIds.push(idKey);
             sentTitleTexts.push(normalizeTitle(c.tweet.text).slice(0, 160));
             markMsg(fa);
           }
         }
+      };
+      for (const c of toSend) {
+        // گیت بازرسی نهایی — هیچ توییت غیرفارسی ارسال نمی‌شود؛ نشد → چرخهٔ بعد تلاش می‌کند
+        const fa = await gateFa(c.tweet.text);
+        if (!fa) {
+          summary.skippedUntranslated = (summary.skippedUntranslated || 0) + 1;
+          console.warn(`⚠️ توییت ${c.label} غیرفارسی و ترجمه ناموفق — چرخهٔ بعد تلاش می‌کند`);
+          continue;
+        }
+        if (fa !== c.tweet.text) c.tweet.text = fa;
+        // متن اصلی فقط وقتی با ترجمه فرق دارد نگه داشته می‌شود (توییت فارسی = تک‌متن)
+        const orig = c.orig && c.orig !== fa ? c.orig : undefined;
+        // ── خبر فوری — خواستهٔ کاربر ۲۰ نوامبر (دوم + سوم + پنجم): «هر توییت یا تروث سوشالی
+        //    حاوی کلمهٔ ایران … به شکل فوری … بلافاصله بدون وقفه اونو ارسال کنه» + «تویی‌ها و
+        //    اخبار فوری قرمز کم‌رنگ» + «برای فوری ها فقط توییتهای حاوی ایران رو بزار» — فوری‌ها
+        //    هرگز به صف نمی‌روند؛ همان چرخه با «کارت متحرک» (چراغ گردان داخل خود خبر) مخابره
+        //    می‌شوند — از ۱ دسامبر ۲۰۲۶ همهٔ فوری‌های چرخه در «یک» پیام (بستهٔ فوری).
+        //    ضدتکرار: هش شناسه + شباهت با ارسال‌های ۳۶ ساعت اخیر + علامت همین‌جا → در هیچ
+        //    بسته/فوری بعدی تکرار نمی‌شوند. ──
+        if (isBreakingTweetText(fa) || (orig ? isBreakingTweetText(orig) : false)) {
+          const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
+          if (brCycleSets.length > 0 && isSimilarToAny(fa, brCycleSets, 0.55)) {
+            console.log(`↩️ پژواک هم‌چرخه‌ای فوری (هم‌متنِ ارسال‌شدهٔ همین چرخه) — ارسال دوباره نشد: ${c.label}`);
+            sentIds.push(idKey);
+            markMsg(fa);
+            continue; // پژواک — اصلش همین چرخه مخابره شد؛ صف هم نرود
+          }
+          brBatch.push({ idKey, c, fa, orig });
+          brCycleSets.push(tokensOf(fa));
+          continue; // به صف بستهٔ توییت نمی‌رود — بلافاصله (در بستهٔ فوری همین چرخه) مخابره می‌شود
+        }
+        await queueRegularTweet(c, fa, orig);
         await sleep(700);
+      }
+      if (brBatch.length > 0) {
+        const brOk = await sendBreakingBatchNow(brBatch.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.fa })));
+        if (brOk) {
+          summary.breakingSent = (summary.breakingSent || 0) + brBatch.length;
+          for (const b of brBatch) {
+            sentIds.push(b.idKey);
+            sentTitleTexts.push(normalizeTitle(b.fa).slice(0, 160));
+            markMsg(b.fa);
+          }
+          console.log(`🚨 بستهٔ فوری ارسال شد — ${enToFaDigits(String(brBatch.length))} توییت/تروث‌سوشال در «یک» پیام (کارت متحرک چندموردی)`);
+        } else {
+          // ارسال بستهٔ فوری ناموفق → هر مورد به مسیر عادی صف برمی‌گردد
+          // (چرخهٔ بعد ضدتکرار دوباره می‌سنجد — هیچ فوری‌ای گم نمی‌شود)
+          console.warn('⚠️ ارسال بستهٔ فوری ناموفق — هر مورد به مسیر عادی صف برمی‌گردد');
+          for (const b of brBatch) await queueRegularTweet(b.c, b.fa, b.orig);
+        }
       }
     }
   } else if (tweetAccounts.length === 0) {

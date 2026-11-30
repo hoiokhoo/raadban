@@ -62,8 +62,13 @@ describe('یکپارچگی تنظیمات ریپو (ششم)', () => {
   test('مسیر فوری خبر کانالی حذف شد — bot.ts دیگر isBreakingNewsText را صدا نمی‌زند؛ فوری فقط دو خط توییت است', () => {
     const src = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
     expect(src).not.toContain('isBreakingNewsText('); // خبر کانال/خبرگزاری هرگز فوری نیست
+    // ۱ دسامبر ۲۰۲۶: هر دو خط توییت (تحلیل + بست/خبر) فوری‌های چرخه را در «یک» پیام
+    // می‌فرستند (sendBreakingBatchNow) — فراخوانی تکی فقط نمای داخلیِ موردِ تنهاست
+    const batchCalls = src.match(/await sendBreakingBatchNow\(/g) ?? [];
+    expect(batchCalls.length).toBe(2); // فقط خط لولهٔ توییت: حالت تحلیل + حالت بست/خبر
     const calls = src.match(/await sendBreakingNow\(/g) ?? [];
-    expect(calls.length).toBe(2); // فقط خط لولهٔ توییت: حالت تحلیل + حالت بست/خبر
+    expect(calls.length).toBe(0); // هیچ ارسال تکیِ مستقیمی — موردِ تنها داخل sendBreakingBatchNow برمی‌گردد
+    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName);');
   });
 
   test('state — فیلد تازگی پایهٔ درصد (priceSnapAt) نرمال‌سازی می‌شود', async () => {

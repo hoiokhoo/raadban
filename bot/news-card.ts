@@ -733,6 +733,138 @@ export async function renderBreakingCardPng(input: BreakingCardInput): Promise<C
   }
 }
 
+// ---------- بستهٔ فوری — همهٔ توییت‌های فوری چرخه در «یک» کارت/یک پیام ----------
+// خواستهٔ کاربر (۱ دسامبر ۲۰۲۶ / ۱۰ آذر ۱۴۰۵): «الان چرا توییتهای اشخاص مهم جداجدا ارسال
+// میشه؟ همرو تو یه پیام بفرست» — فوری‌های یک چرخه دیگر تک‌تک کارت جدا نمی‌گیرند؛ همهٔ
+// مورد‌ها در یک کارت فوریِ چندموردی (همان پالت قرمز کم‌رنگ + چراغ گردان سربرگ) روی‌هم
+// می‌آیند و «یک» پیام ارسال می‌شود. متن هر مورد کامل است (wrapFaFull — هیچ «…»).
+
+/** یک مورد بستهٔ فوری — همان فیلدهای BreakingCardInput بدون تاریخ */
+export interface BreakingBatchItem {
+  /** منبع — «𝕏 Donald Trump» یا «🅣 Donald Trump (تروث‌سوشال)» */
+  source: string;
+  /** متن فارسی کامل مورد فوری */
+  text: string;
+  /** نام فارسی توییت‌کننده + مسئولیت — خط عنوان مورد */
+  faName?: string;
+}
+
+export interface BreakingBatchInput {
+  items: BreakingBatchItem[];
+  /** تاریخ سه‌گانه — خط دوم سربرگ؛ اختیاری */
+  date?: TripleDate;
+}
+
+/** بالشتک داخل جعبهٔ هر مورد (بالای خط منبع / زیر آخرین خط متن) */
+const BR_ITEM_PAD_TOP = 14;
+const BR_ITEM_PAD_BOTTOM = 30;
+/** فاصلهٔ عمودی میان جعبه‌های موارد */
+const BR_ITEM_GAP = 18;
+
+/** ارتفاع جعبهٔ یک مورد بستهٔ فوری — منبع + (نام فارسی) + همهٔ خطوط متن کامل.
+ *  خالص و تست‌پذیر؛ عین منطق تک‌کارت (breakingCardHeight) به‌اضافهٔ بالشتک جعبه. */
+export function breakingBatchItemHeight(item: BreakingBatchItem): number {
+  const text = stripCardEmoji((item.text || '').replace(/\s+/g, ' ').trim());
+  const lines = text ? wrapFaFull(text, BR_CHARS_PER_LINE).length : 0;
+  const hasName = Boolean((item.faName || '').trim());
+  return BR_ITEM_PAD_TOP + BR_SOURCE_H + (hasName ? BR_NAME_H : 0) + Math.max(1, lines) * BR_LINE_H + BR_ITEM_PAD_BOTTOM;
+}
+
+/** ارتفاع کارت بستهٔ فوری — سربرگ + همهٔ جعبه‌ها + فاصله‌ها + پانوشت. خالص و تست‌پذیر.
+ *  مورد تهی (متن خالی) نادیده گرفته می‌شود؛ صفر مورد → ۰ (کارت ساخته نمی‌شود). */
+export function breakingBatchCardHeight(items: BreakingBatchItem[]): number {
+  const clean = (items || []).filter((i) => (i.text || '').replace(/\s+/g, ' ').trim());
+  if (clean.length === 0) return 0;
+  return BR_HEADER_H + 14
+    + clean.reduce((s, i) => s + breakingBatchItemHeight(i), 0)
+    + (clean.length - 1) * BR_ITEM_GAP
+    + BR_PAD_BOTTOM + FOOTER_H;
+}
+
+/** بستهٔ فوری برای PNG بیش از حد بلند است؟ — خالص و تست‌پذیر (همان سقف تک‌کارت بله) */
+export function breakingBatchPngTooTall(items: BreakingBatchItem[]): boolean {
+  return breakingBatchCardHeight(items) > BREAKING_PNG_MAX_HEIGHT;
+}
+
+/** ساخت SVG کارت بستهٔ فوری — خالص و تست‌پذیر.
+ *  animFrame (اختیاری): شمارهٔ فریم ۰..BREAKING_CARD_GIF_FRAMES−۱ → چراغ گردان سربرگ
+ *  می‌چرخد/می‌تپد (کارت متحرک). بدون آن → چراغ ساکن (فاز صفر). */
+export function makeBreakingBatchSvg(input: BreakingBatchInput, animFrame?: number): string {
+  const clean = (input.items || [])
+    .map((i) => ({
+      source: (i.source || '').replace(/\s+/g, ' ').trim() || 'منبع ناشناس',
+      text: stripCardEmoji((i.text || '').replace(/\s+/g, ' ').trim()),
+      faName: (i.faName || '').replace(/\s+/g, ' ').trim(),
+    }))
+    .filter((i) => i.text);
+  if (clean.length === 0) return '';
+  const H = breakingBatchCardHeight(input.items || []);
+  const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : '';
+  const sirenCx = W - PAD - 50;
+  const sirenCy = 82;
+  const phase = animFrame === undefined ? 0 : ((animFrame % BREAKING_CARD_GIF_FRAMES) + BREAKING_CARD_GIF_FRAMES) % BREAKING_CARD_GIF_FRAMES / BREAKING_CARD_GIF_FRAMES;
+
+  const header = `
+  <rect width="${W}" height="${BR_HEADER_H}" fill="url(#hdr)"/>
+  <text x="${W - PAD - 110}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('فوری')}</text>
+  <text x="${W - PAD - 110}" y="124" font-size="24" fill="#ffd9d5" text-anchor="end">${rtl(dateLine || 'رصدبان — خبر فوری')}</text>
+  ${sirenSvg(sirenCx, sirenCy, phase)}`;
+
+  const textRight = W - PAD - 28;
+  let y = BR_HEADER_H + 14;
+  const boxes = clean.map((it) => {
+    const hasName = Boolean(it.faName);
+    const boxH = breakingBatchItemHeight(it);
+    const nameY = y + BR_ITEM_PAD_TOP + BR_SOURCE_H + 34;
+    const faLines = wrapFaFull(it.text, BR_CHARS_PER_LINE);
+    const faSvg = faLines
+      .map((ln, j) => `<text x="${textRight}" y="${nameY + (hasName ? 38 : 6) + (j + 1) * BR_LINE_H}" font-size="27" fill="#571416" text-anchor="end">${rtl(esc(ln))}</text>`)
+      .join('\n');
+    const box = `
+  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${boxH}" rx="14" fill="#fbdedb"/>
+  <rect x="${PAD + 8}" y="${y + 10}" width="5" height="${boxH - 20}" rx="2.5" fill="#e5484d"/>
+  <text x="${textRight}" y="${y + BR_ITEM_PAD_TOP + 40}" font-size="24" font-weight="700" fill="#a75d55" text-anchor="end">${rtl(esc(it.source))}</text>
+  ${hasName ? `<text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#8f1420" text-anchor="end">${rtl(esc(it.faName!))}</text>` : ''}
+  ${faSvg}`;
+    y += boxH + BR_ITEM_GAP;
+    return box;
+  }).join('\n');
+
+  const footerY = H - 34;
+  const footer = `
+  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#8a5148" text-anchor="end">${rtl(`رصدبان • ${faDigits(String(clean.length))} پیام فوری در یک بسته`)}</text>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8f1420"/><stop offset="1" stop-color="#c62b3a"/>
+    </linearGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="#fdf1f0"/>
+  ${header}
+  ${boxes}
+  ${footer}
+</svg>`;
+}
+
+/** رندر کارت بستهٔ فوری به PNG — هم‌الگوی تک‌کارت؛ بلندتر از سقف بله → null صادقانه
+ *  (فراخواننده به گیف مستقل + کپشن کامل و سپس متن کامل می‌رود — هیچ فوری‌ای گم نمی‌شود) */
+export async function renderBreakingBatchCardPng(input: BreakingBatchInput): Promise<CardPng | null> {
+  try {
+    const svg = makeBreakingBatchSvg(input);
+    if (!svg) return null;
+    if (breakingBatchPngTooTall(input.items || [])) return null;
+    const sharp = (await import('sharp')).default;
+    const h = breakingBatchCardHeight(input.items || []);
+    const png = await sharp(Buffer.from(svg), { density: renderDensityFor(W, h) }).png().toBuffer();
+    const meta = await sharp(png).metadata();
+    if (!meta.width || !meta.height || png.length < 5000) return null;
+    return { png, width: meta.width, height: meta.height };
+  } catch {
+    return null;
+  }
+}
+
 // ---------- کارت فوری متحرک — چراغ گردان «داخل خودِ خبر» (تک‌پیام) ----------
 
 /** سقف حجم گیف کارت — بزرگ‌تر از این → null (فراخواننده به PNG ثابت برمی‌گردد) */
@@ -792,6 +924,43 @@ export async function renderBreakingCardGif(input: BreakingCardInput): Promise<C
       if (gif.slice(0, 3).toString('latin1') !== 'GIF') continue;
       if (gif.length < 5000 || gif.length > BREAKING_CARD_GIF_MAX_BYTES) continue; // نردبان: تراکم پایین‌تر
       if (density !== ladder[0]) console.log(`🎞 گیف فوری در تراکم ${density} بازانکود شد (نسخهٔ ${ladder[0]} از سقف ${BREAKING_CARD_GIF_MAX_BYTES} گذشت)`);
+      return { png: gif, width: meta.width, height: meta.height };
+    }
+    return null; // هر سه پله از سقف حجم گذشت — فراخواننده به PNG ثابت می‌رود (مسیر موجود)
+  } catch {
+    return null;
+  }
+}
+
+/** رندر کارت بستهٔ فوری (چندموردی) به GIF متحرک — عین نردبان تک‌کارت؛
+ *  کارت بلندتر از سقف گیف یا بیش از ۸MB → null (فراخواننده به PNG ثابت می‌رود). */
+export async function renderBreakingBatchCardGif(input: BreakingBatchInput): Promise<CardPng | null> {
+  try {
+    const svg0 = makeBreakingBatchSvg(input);
+    if (!svg0) return null;
+    if (breakingBatchCardHeight(input.items || []) > BREAKING_GIF_MAX_HEIGHT) return null;
+    const sharp = (await import('sharp')).default;
+    const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
+    const h0 = breakingBatchCardHeight(input.items || []);
+    const { DENSITY_15X, DENSITY_1X } = await import('./render-scale');
+    const ladder = [renderGifDensityFor(W, h0), DENSITY_15X, DENSITY_1X].filter((d, i, a) => a.indexOf(d) === i);
+    for (const density of ladder) {
+      const meta = await sharp(Buffer.from(svg0), { density }).metadata();
+      if (!meta.width || !meta.height) return null;
+      const encoder = GIFEncoder();
+      for (let i = 0; i < BREAKING_CARD_GIF_FRAMES; i++) {
+        const svg = makeBreakingBatchSvg(input, i);
+        const { data } = await sharp(Buffer.from(svg), { density }).raw().toBuffer({ resolveWithObject: true });
+        const u8 = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const palette = quantize(u8, 128);
+        const index = applyPalette(u8, palette);
+        encoder.writeFrame(index, meta.width, meta.height, { palette, delay: BREAKING_CARD_GIF_DELAY_MS });
+      }
+      encoder.finish();
+      const gif = Buffer.from(encoder.bytes());
+      if (gif.slice(0, 3).toString('latin1') !== 'GIF') continue;
+      if (gif.length < 5000 || gif.length > BREAKING_CARD_GIF_MAX_BYTES) continue; // نردبان: تراکم پایین‌تر
+      if (density !== ladder[0]) console.log(`🎞 گیف بستهٔ فوری در تراکم ${density} بازانکود شد (نسخهٔ ${ladder[0]} از سقف ${BREAKING_CARD_GIF_MAX_BYTES} گذشت)`);
       return { png: gif, width: meta.width, height: meta.height };
     }
     return null; // هر سه پله از سقف حجم گذشت — فراخواننده به PNG ثابت می‌رود (مسیر موجود)

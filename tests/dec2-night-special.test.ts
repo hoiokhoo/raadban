@@ -258,7 +258,7 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
     expect(yml).toContain('[ "$SLEEP_S" -lt 60 ] && SLEEP_S=60');
     expect(yml).toContain('[ "$SLEEP_S" -gt 660 ] && SLEEP_S=660');
     expect(yml).toContain('BOT_DISPATCH_TOKEN'); // زنجیره موتور اصلی — کرون گیت‌هاب ناپایدار است
-    expect(yml).toContain('timeout-minutes: 15');
+    expect(yml).toContain('timeout-minutes: 30'); // ربات + خواب تطبیقی تا ~۱۷ دقیقه؛ ۱۵ چرخه را لغو می‌کرد (آزمودهٔ ۲۲:۳۴ UTC)
     // ممیزی سهمیه مستند شده است — ریپوی عمومی = نامحدود
     expect(yml).toContain('رایگان و نامحدود');
     expect(yml).toContain('#212618'); // مرجع ناپایداری کرون

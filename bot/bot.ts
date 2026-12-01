@@ -147,8 +147,8 @@ import { fetchHourlyForecast, buildWeatherMessage, type HourlyEntry } from './we
 import { renderWeatherCardPng } from './weather-card';
 import { fetchTruthSocialArchive, type TruthPost } from './truth-social';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
-import { fetchRadarGif } from './radar-gif';
-// fetchForecastGif (نقشهٔ خام مدل عددی) دیگر ارسال نمی‌شود — حذف ۱ دسامبر ۲۰۲۶؛ ماژول سالم مانده
+import { fetchForecastGif } from './forecast-gif';
+// fetchRadarGif (رادار خام RainViewer) دیگر ارسال نمی‌شود — تصحیح ۲ دسامبر ۲۰۲۶؛ ماژول سالم مانده
 import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 import { isBreakingTweetText, isSpecialNewsText, renderBreakingGif, renderSpecialGif } from './breaking';
 import {
@@ -250,6 +250,16 @@ export const BREAKING_PRIORITY_DEFAULT = 10;
  *  دقیقه) می‌شد؛ با ۸ همان ~۵ چرخهٔ سابق (~۵۰ دقیقه) می‌ماند. خالص و تست‌پذیر. */
 export const TWEET_ACCOUNTS_PER_CYCLE_DEFAULT = 8;
 
+/** ساعت محیطی با مقدار پیش‌فرض — برخلاف الگوی `Number(env) || dflt` مقدار صفرِ صریح
+ *  (نیمه‌شب) هم پذیرفته می‌شود؛ فقط عدد نامعتبر به پیش‌فرض برمی‌گردد. خالص و تست‌پذیر. */
+export function envHour(name: string, dflt: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return dflt;
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < 0 || n > 24) return dflt;
+  return n;
+}
+
 const CFG = {
   token: process.env.BALE_BOT_TOKEN?.trim() || '',
   targets: parseTargets(process.env.BALE_CHAT_ID, process.env.BALE_CHANNEL_ID),
@@ -318,12 +328,23 @@ const CFG = {
   // ── ساعت سکوت + خلاصهٔ اخبار سحرگاهی — خواستهٔ کاربر (۱ دسامبر ۲۰۲۶): «از ساعت ۲۴ الی ۶
   //    صبح بجز اخبار خاصی که بعدا میگم هیچ خبری ارسال نشه بلکه کل اخبار مابین این ساعات
   //    جمع آوری ،خلاصه ،وتحلیل و ۵ و۳۰ هرصبح در قالب یک پیام با عنوان خلاصه اخبار سحرگاهی
-  //    ارائه بشه در ربات» — استثنای شب: «اخبار خاص» کلیدواژه‌دار نظامی (isSpecialNewsText)
-  //    با آلارم نارنجی گردان همان لحظه می‌روند (۲۴ ساعته). پیام صبحگاهی ۰۵:۴۵ خبر نیست و
-  //    می‌ماند؛ ترتیب: ۰۵:۳۰ خلاصهٔ سحرگاهی → ۰۵:۴۵ پیام صبحگاهی. ──
+  //    ارائه بشه در ربات» — ۲ دسامبر ۲۰۲۶: «اخبار خاص رو اول تحلیل کن اگر اخبار ضد و خورد
+  //    موشکی و حنگی بود اونم فق تو تایم شب ارسال کن» — خبر خاص: تحلیل اول + فقط پنجرهٔ شب
+  //    (SPECIAL_NIGHT_*). پیام صبحگاهی ۰۵:۴۵ خبر نیست و می‌ماند؛ ترتیب: ۰۵:۳۰ خلاصهٔ
+  //    سحرگاهی → ۰۵:۴۵ پیام صبحگاهی. ──
   quietStartHour: Math.max(0, Math.min(23, Math.floor(Number(process.env.QUIET_START_HOUR ?? 0)) || 0)),
   quietEndHour: Math.max(1, Math.min(24, Math.floor(Number(process.env.QUIET_END_HOUR ?? 6)) || 6)),
   dawnSlot: parseSlots(process.env.DAWN_SUMMARY_HHMM, '05:30')[0] || '05:30',
+  // ── پنجرهٔ ارسال «خبر خاص» جنگی/موشکی — خواستهٔ کاربر ۲ دسامبر ۲۰۲۶: «اخبار خاص رو اول
+  //    تحلیل کن اگر اخبار ضد و خورد موشکی و حنگی بود اونم فق تو تایم شب ارسال کن نه اینکه در
+  //    طول روز هم ارسال بشه!» — کاندیدای کلیدواژه‌دار نخست با هوش مصنوعی تحلیل می‌شود؛ موردِ
+  //    تأییدشدهٔ جنگی/موشکی «فقط» در همین پنجرهٔ شب نارنجی می‌شود؛ در طول روز در صف شب
+  //    انبار می‌شود (از بسته‌های روزی حذف — تکراری نمی‌آید) و نخستین چرخهٔ شب «یکجا» تحویل
+  //    می‌دهد. پیش‌فرض ۲۱ تا ۶: از پیام شبانگاهی ۲۱:۰۰ تا سپیده ۰۶:۰۰ — شامل کل ساعت
+  //    سکوت ۰-۶ (استثنای «بجز اخبار خاص» از خواستهٔ ۱ دسامبر همین بود). ساعت ۲۴تایی
+  //    قبلی حذف شد — «نه اینکه در طول روز هم ارسال بشه». ──
+  specialNightStartHour: envHour('SPECIAL_NIGHT_START_HOUR', 21),
+  specialNightEndHour: envHour('SPECIAL_NIGHT_END_HOUR', 6),
   // کانال‌های اطلاعیهٔ فروش/پیش‌فروش خودرو (t.me/s/<id>) — خواستهٔ کاربر: کانال آخرین خودرو
   saleChannels: (process.env.SALE_CHANNELS || 'Akharin_khodro').split(/[,\s]+/).map((s) => s.trim().replace(/^@/, '')).filter(Boolean),
   // تنظیمات پیام‌های روزانه (صبحگاهی/شبانگاهی) — فایل مدیریت‌شدهٔ اپلیکیشن، در ریپو کامیت می‌شود
@@ -408,6 +429,82 @@ export function dawnCorpus(
     lines.push(`[${lines.length + 1}] ${q.urgent ? 'فوری • ' : ''}${strip(q.source || 'توییت رصدشده')} — ${body}`);
   }
   return lines.slice(0, maxItems).join('\n');
+}
+
+// ---------- خبر خاص — تحلیل اول + فقط تایم شب (خواستهٔ کاربر ۲ دسامبر ۲۰۲۶) ----------
+// «در ضمن اخبار خاص رو اول تحلیل کن اگر اخبار ضد و خورد موشکی و حنگی بود اونم فق تو تایم
+//  شب ارسال کن نه اینکه در طول روز هم ارسال بشه!» — کاندیدای کلیدواژه‌دار (موشک/انفجار/…)
+// پیش از هر ارسال با هوش مصنوعی تحلیل می‌شود؛ حکمِ «زد و خورد موشکی و جنگی» فقط در پنجرهٔ
+// شب (SPECIAL_NIGHT_* — پیش‌فرض ۲۱ تا ۶ تهران) نارنجی می‌شود؛ در طول روز در صف شب انبار و
+// نخستین چرخهٔ شب «یکجا» تحویل می‌دهد. حکمِ غیرجنگی به مسیر عادی برمی‌گردد.
+
+/** حکم تحلیل هوش مصنوعی برای یک کاندیدای خبر خاص — war یعنی رویداد واقعیِ نظامی/امنیتی از
+ *  جنس کلیدواژه‌ها (شلیک، حمله، انفجار، درگیری، انهدام، آزمون موشکی، …)؛ summaryFa =
+ *  خلاصهٔ تحلیلی ۲ تا ۴ خطی برای روی کارت. حکم غایب = war محافظه‌کارانه (گیت کلیدواژه
+ *  خودش سخت است — خبری گم نمی‌شود؛ فقط زمان‌بندی شب اعمال می‌شود). */
+export interface SpecialVerdict { war: boolean; summaryFa?: string }
+
+/** مدخل شماره‌دار پاسخ JSON تحلیل‌گر — هم‌الگوی BatchTranslationEntry */
+export interface SpecialAnalysisEntry { n: number; war: boolean; summaryFa?: string }
+
+/** اعتبارسنجی پاسخ JSON تحلیل‌گر خبر خاص — خالص و تست‌پذیر. آرایهٔ خام یا {items:[…]}؛
+ *  مدخل نامعتبر حذف؛ خالی → null (فراخواننده به fallback «همه-war» برمی‌گردد). */
+export function validateSpecialAnalysis(x: unknown): SpecialAnalysisEntry[] | null {
+  let arr: unknown;
+  if (Array.isArray(x)) arr = x;
+  else if (typeof x === 'object' && x !== null) {
+    const o = x as Record<string, unknown>;
+    arr = Array.isArray(o.items) ? o.items : Array.isArray(o.t) ? o.t : null;
+  }
+  if (!Array.isArray(arr)) return null;
+  const out: SpecialAnalysisEntry[] = [];
+  for (const raw of arr) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const e = raw as Record<string, unknown>;
+    const n = Number(e.n);
+    const war = e.war === true || e.isWar === true || e.war === 'true' || e.isWar === 'true';
+    const s = typeof e.summaryFa === 'string' ? e.summaryFa.trim() : typeof e.summary === 'string' ? e.summary.trim() : '';
+    if (!Number.isInteger(n) || n < 1 || n > 200) continue;
+    if (!war && !s) continue; // نه حکم نه خلاصه — بی‌اعتبار
+    out.push({ n, war, ...(s ? { summaryFa: s.slice(0, 900) } : {}) });
+  }
+  return out.length ? out : null;
+}
+
+/** مسیریابی کاندیداهای خبر خاص پس از تحلیل — خالص و تست‌پذیر.
+ *  • حکم war + شب → همین چرخه نارنجی (immediate) — متن = خلاصهٔ تحلیلی در دسترس؛
+ *  • حکم war + روز → صف شب (queued) — ارسال در پنجرهٔ شب؛
+ *  • حکم غیرجنگی → مسیر عادی (regular) — خبر خاص نیست.
+ *  حکم غایب = war محافظه‌کارانه (fallback شکست مدل — رفتار پیشین ۱ دسامبر). */
+export function routeSpecialCandidates<T extends { text: string }>(
+  cands: T[],
+  verdicts: SpecialVerdict[],
+  nightNow: boolean,
+): { immediate: T[]; queued: T[]; regular: T[] } {
+  const immediate: T[] = [];
+  const queued: T[] = [];
+  const regular: T[] = [];
+  cands.forEach((c, i) => {
+    const v = verdicts[i] ?? { war: true };
+    if (!v.war) { regular.push(c); return; }
+    const item = v.summaryFa && v.summaryFa.length >= 30 ? { ...c, text: v.summaryFa.slice(0, 900) } : c;
+    if (nightNow) immediate.push(item);
+    else queued.push(item);
+  });
+  return { immediate, queued, regular };
+}
+
+/** هرس صف خبر خاص — خالص و تست‌پذیر: قلم بی‌متن حذف؛ قدیمی‌تر از ttlMs حذف (هم‌سنِ TTL
+ *  علامت‌های ضدتکرار ۳۶ ساعته — پس از مهلت، خودِ رویداد هم از پنجرهٔ منابع خارج است)؛
+ *  سقف cap با نگه‌داشتن تازه‌ها. تاریخ نامعتبر حذف نمی‌شود (محافظه‌کارانه — گم نمی‌شود). */
+export function trimSpecialQueue(q: SpecialQueueItem[], nowMs: number = Date.now(), ttlMs = 36 * 3600_000, cap = 60): SpecialQueueItem[] {
+  return (q || [])
+    .filter((x) => x && typeof x.text === 'string' && x.text.trim())
+    .filter((x) => {
+      const t = Date.parse(x.queuedAt || '');
+      return Number.isFinite(t) ? nowMs - t < ttlMs : true;
+    })
+    .slice(-cap);
 }
 
 const BALES_API_BASE = 'https://tapi.bale.ai';
@@ -769,6 +866,18 @@ export async function fetchAllSources(srcs: BotSource[]): Promise<{ items: BotIt
 
 // ---------- ضدتکرار بین‌چرخه‌ای (state در ریپو کامیت می‌شود) ----------
 
+/** قلم صف خبر خاص جنگی/موشکی — انباشتهٔ روز، تخلیهٔ شبانه (خواستهٔ ۲ دسامبر ۲۰۲۶) */
+export interface SpecialQueueItem {
+  /** برچسب منبع روی کارت — «خبرگزاری‌های A و B» یا «𝕏 حساب رصدشده» */
+  source: string;
+  /** نام فارسی توییت‌کننده (فقط مسیر توییت) */
+  faName?: string;
+  /** متن تحلیل‌شدهٔ فارسی برای روی کارت */
+  text: string;
+  /** زمان صف‌شدن (ISO) — مبنای مهلت ۳۶ ساعته */
+  queuedAt: string;
+}
+
 export interface BotState {
   sentIds: Record<string, number>;
   sentTitles: Record<string, number>;
@@ -801,6 +910,10 @@ export interface BotState {
   bundleQueue?: BundleItem[];
   /** صف توییت‌های افراد تأثیرگذار — بستهٔ جداگانه، یک ساعت بعد از بستهٔ خبر (خواستهٔ ۱۲ نوامبر ۲۰۲۶) */
   tweetQueue?: BundleItem[];
+  /** صف خبر خاص جنگی/موشکیِ انباشتهٔ روز (خواستهٔ کاربر ۲ دسامبر ۲۰۲۶: «فقط تو تایم شب ارسال
+   *  بشه نه اینکه در طول روز هم ارسال بشه») — موردِ تأییدشدهٔ تحلیل هوش مصنوعی در طول روز
+   * این‌جا می‌نشیند و نخستین چرخهٔ پنجرهٔ شب همه را در «یک» کارت نارنجی تحویل می‌دهد */
+  specialQueue?: SpecialQueueItem[];
   /** کلید آخرین اسلات بستهٔ خبری («2026-11-12T10:00» ساعت‌های زوج تهران) — ریتم قطعی ۲ساعته */
   lastNewsSlotKey?: string;
   /** شمارندهٔ روزانهٔ انتشار خبر — سپر سقف حجم روزانه (ممیزی ۲۷ نوامبر): با هر بستهٔ
@@ -870,11 +983,11 @@ export interface DailyBotState {
   lastWeatherKeys?: Record<string, string>;
   /** کلید آخرین ارسال گیف هواشناسی — یک گیف برای کل بخش در شب */
   lastWeatherGifKey?: string;
-  /** کلید آخرین ارسال نقشهٔ بارشی کشور — زیر پیام هواشناسی، یک بار در شب
-   *  (خواستهٔ کاربر ۲۰ نوامبر: «میخوام آخرین نقشه بارشی کشور هم زیر پیام هواشناسی بیاد»)
-   *  اکنون گیف رادار RainViewer (۲۴ نوامبر) */
+  /** میراث گیف رادار خام RainViewer — ارسالش حذف شد (تصحیح ۲ دسامبر: «خام رو نگه داشتی!»)؛
+   *  فقط برای سازگاری state قدیمی می‌ماند و دیگر نوشته نمی‌شود */
   lastRainMapKey?: string;
-  /** کلید آخرین ارسال گیف پیش‌بینی ۲۴ساعتهٔ بارش — مستقل از رادار تا شکست یکی، دوباره‌فرستِ دیگری نسازد (۲۴ نوامبر) */
+  /** کلید آخرین ارسال گیف پیش‌بینی ۲۴ساعتهٔ بارش — نقشهٔ رادار هواشناسی که کاربر می‌خواهد
+   *  (بازگشت ۲ دسامبر: «نقشه ای که رادار هواشناسی رو نشون میداد حذف کردی») — ضدتکرار مستقل */
   lastForecastMapKey?: string;
   /** احادیث استفاده‌شده — هرگز هرس نمی‌شود؛ ضدتکرار مطلق حتی پس از ری‌استارت (کامیت ریپو) */
   usedHadiths: Record<string, HadithUsage>;
@@ -1104,6 +1217,7 @@ export function loadState(path: string): BotState {
           : undefined,
       bundleQueue: Array.isArray(raw.bundleQueue) ? (raw.bundleQueue as BundleItem[]) : [],
       tweetQueue: Array.isArray(raw.tweetQueue) ? (raw.tweetQueue as BundleItem[]) : [],
+      specialQueue: Array.isArray(raw.specialQueue) ? (raw.specialQueue as SpecialQueueItem[]) : [],
       lastNewsSlotKey: typeof raw.lastNewsSlotKey === 'string' ? raw.lastNewsSlotKey : undefined,
       lastDawnKey: typeof raw.lastDawnKey === 'string' ? raw.lastDawnKey : undefined,
       newsDay:
@@ -1187,6 +1301,7 @@ export function mergeSentState(
     // فیلدهای بست/توییت/خودرو/اطلاعیه/روزانه — دست‌نخورده
     bundleQueue: st.bundleQueue,
     tweetQueue: st.tweetQueue,
+    specialQueue: st.specialQueue,
     lastNewsSlotKey: st.lastNewsSlotKey,
     lastDawnKey: st.lastDawnKey,
     newsDay: st.newsDay,
@@ -1913,6 +2028,71 @@ async function sendSpecialBatchNow(items: BreakingBatchSendItem[]): Promise<bool
     else console.error(`❌ ارسال بستهٔ خبر خاص متنی به ${t}: ${s.error}`);
   }
   return anyOk;
+}
+
+// ---------- تحلیل اول خبر خاص + تخلیهٔ صف شب — خواستهٔ ۲ دسامبر ۲۰۲۶ ----------
+
+/** پرامپت «تحلیلگر خبر خاص» — داوری پیش از ارسال (خواستهٔ کاربر: «اخبار خاص رو اول تحلیل کن»):
+ *  هر مورد یا رویداد واقعیِ نظامی/امنیتی از جنس کلیدواژه‌هاست (war=true) یا نیست؛ برای روی
+ *  کارت خلاصهٔ تحلیلی ۲ تا ۴ خطی فارسی روان می‌نویسد. خروجی JSON سخت‌گیرانه. */
+export const DEFAULT_SPECIAL_ANALYST_PROMPT = `شما «تحلیلگر ارشد خبر خاص» هستید در تیم خبری رصدبان.
+ورودی: فهرست شماره‌دار خبرهای کاندیدای «خبر خاص» (متن فارسی روان) که کلیدواژهٔ نظامی دارند (موشک، انفجار، انهدام، هوافضا، جنگ، هرمز، بمب، MQ-9، جنگنده، پهپاد و معادل‌ها).
+
+برای «هر» مورد دقیقاً دو چیز داوری کنید:
+۱) war — آیا این یک «رویداد واقعی نظامی/امنیتی» از جنس همین کلیدواژه‌هاست؟ شلیک یا پرتاب موشک، حمله، انفجار، درگیری یا زد و خورد، انهدام یا سرنگونی، آزمون موشکی، عملیات پهپادی، اظهارنظر تهدیدآمیز مقام مسئول دربارهٔ جنگ یا حملهٔ احتمالی، اعلام رسمی نیروهای مسلح — همه war=true هستند. اما ورزش، سینما و بازی، تاریخ و سالگرد، آگهی و تبلیغ، حادثهٔ عادی بدون بُعد نظامی، اشارهٔ اتفاقی به این واژه‌ها war=false هستند.
+۲) summaryFa — خلاصهٔ تحلیلی ۲ تا ۴ خطی فارسی روان و بی‌طرف: چه رخ داده، چه کسی، کجا، و یک جملهٔ جمع‌بندی. عدد و جزئیات مهم حفظ شود؛ بدون ایموجی و بدون علامت تزئینی.
+
+فقط یک JSON معتبر پاسخ دهید و هیچ متن دیگری ننویسید:
+{"items":[{"n":1,"war":true,"summaryFa":"…"},{"n":2,"war":false,"summaryFa":"…"}]}`;
+
+/** تحلیل اول کاندیداهای خبر خاص با کل زنجیرهٔ مدل — خواستهٔ کاربر ۲ دسامبر: «اخبار خاص
+ *  رو اول تحلیل کن». خروجی هم‌طول ورودی؛ شکست هر بچ → آن بچ روی پیش‌فرض war محافظه‌کارانه
+ *  می‌ماند (گیت کلیدواژه خودش سخت است — خبری گم نمی‌شود؛ فقط زمان‌بندی شب اعمال می‌شود). */
+export async function analyzeSpecialCandidates(texts: string[]): Promise<SpecialVerdict[]> {
+  if (!texts || texts.length === 0) return [];
+  const out: SpecialVerdict[] = texts.map(() => ({ war: true })); // پیش‌فرض محافظه‌کارانه
+  const BATCH = 8;
+  for (let base = 0; base < texts.length; base += BATCH) {
+    const batch = texts.slice(base, base + BATCH);
+    const corpus = batch.map((t, j) => `[${j + 1}] ${(t || '').slice(0, 1200).replace(/\n+/g, ' ')}`).join('\n');
+    if (!corpus.trim()) continue;
+    const r = await chainCall(DEFAULT_SPECIAL_ANALYST_PROMPT, corpus, { maxTokens: 3000 });
+    if (!r.ok || !r.content) continue; // این بچ روی fallback می‌ماند
+    const entries = extractJson(r.content, validateSpecialAnalysis);
+    if (!entries) continue;
+    for (const e of entries) {
+      const idx = base + e.n - 1;
+      if (idx < base || idx >= base + batch.length) continue; // شمارهٔ بیرون بچ
+      out[idx] = { war: e.war, ...(e.summaryFa ? { summaryFa: e.summaryFa } : {}) };
+    }
+  }
+  return out;
+}
+
+/** تخلیهٔ شبانهٔ صف خبر خاص — نخستین چرخهٔ پنجرهٔ شب، کل انباشتهٔ روز را در «یک» کارت
+ *  نارنجی تحویل می‌دهد (خواستهٔ ۲ دسامبر: جنگی/موشکی فقط تایم شب). شکست → صف می‌ماند و
+ *  چرخهٔ بعدِ همان پنجرهٔ شب دوباره تلاش می‌کند؛ هرس ۳۶ساعته در همان جریان. */
+async function flushSpecialNightQueue(
+  state: BotState,
+  summary: { specialSent?: number },
+  nightNow: boolean,
+  persist: () => void,
+): Promise<void> {
+  const q = Array.isArray(state.specialQueue) ? state.specialQueue : [];
+  if (q.length === 0) return;
+  state.specialQueue = trimSpecialQueue(q, Date.now());
+  if (state.specialQueue.length === 0) return;
+  if (!nightNow) return; // روز — صف می‌ماند تا پنجرهٔ شب
+  const pending = state.specialQueue;
+  const ok = await sendSpecialBatchNow(pending.map((x) => ({ source: x.source, faName: x.faName, text: x.text })));
+  if (ok) {
+    summary.specialSent = (summary.specialSent || 0) + pending.length;
+    state.specialQueue = [];
+    console.log(`🟠 تخلیهٔ شبانهٔ صف خبر خاص — ${enToFaDigits(String(pending.length))} موردِ انباشتهٔ روز در «یک» پیام (آلارم نارنجی گردان)`);
+    persist();
+  } else {
+    console.warn('⚠️ تخلیهٔ شبانهٔ صف خبر خاص ناموفق — چرخهٔ بعدِ همین پنجرهٔ شب دوباره تلاش می‌کند');
+  }
 }
 
 // ---------- زنجیرهٔ مدل (رایگان‌محور — فراوان و چرخشی) ----------
@@ -4273,37 +4453,38 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       trimDailyState(daily);
     }
 
-    // ---------- گیف رادار واقعی — خواستهٔ کاربر ۲۴ نوامبر + حذف نقشهٔ خام ۱ دسامبر ----------
-    // ۲۴ نوامبر: «از یه سایت هواشناسی که مدل پیشبینی ۲۴ ساعته رو داده کپیش کنی یا گیف
-    //  متحرکش رو بزاری که بهتره نه اینکه نقشه رو خودت بسازی» + «اسامی مرکز شهرها داخل
-    //  حیطهٔ هر استان قرار داده بشه طوری که بهم نخورن» — تصویر رادار «عیناً» از RainViewer
-    //  (سرویس حرفه‌ای، API عمومی) روی نقشهٔ استان‌ها با مراکز استان.
-    // ۱ دسامبر ۲۰۲۶: «الان دوتا نقشه هواشناسی داریم یکیش خامه ،اونو حذف کن» — از دو گیف
-    //  نقشه، گیف «پیش‌بینی ۲۴ساعته» (دادهٔ خام مدل Open-Meteo با لکه‌های خودساختهٔ رندر
-    //  شده) همان نقشهٔ خام/خودساخت است و حذف شد؛ رادار واقعی RainViewer (تصویر عیناً کپی
-    //  از سرویس حرفه‌ای — خواستهٔ اصلی ۲۴ نوامبر) می‌ماند. ماژول bot/forecast-gif.ts برای
-    //  بازگشت آینده سالم نگه داشته شده (فقط ارسالش حذف شد). شکست رادار فقط خودش را
-    //  می‌اندازد (کارت‌های شهرها قبلاً مستقل رفته‌اند).
-    const rainKey = dueSlotKey(Date.now(), [dSettings.weatherHour], daily.lastRainMapKey, pNow);
-    if (rainKey && anySent) {
+    // ---------- گیف نقشهٔ هواشناسی — تصحیح ۲ دسامبر ۲۰۲۶ ----------
+    // خواستهٔ ۲ دسامبر: «نقشه رو اشتباهی حذف کردی! نقشه ای که رادار هواشناسی رو نشون میدادو
+    //  حذف کردی و خام رو نگه داشتی!!!» — حذفِ ۱ دسامبر برعکس اجرا شده بود: گیف «پیش‌بینی
+    //  ۲۴ساعتهٔ بارش» (Open-Meteo، ۲۵ فریم ساعتی با لکه‌های روان بارش/برف/ابری) همان نقشه‌ای
+    //  است که رادار هواشناسی را نشان می‌داد و کاربر می‌خواست بماند — بازگردانده شد؛ گیف
+    //  «رادار بارشی» RainViewer همان نقشهٔ خام بود (کاشی‌های خام رادار روی ایران اغلب خالی —
+    //  پوشش راداری ایران در RainViewer تقریباً هیچ است) — ارسالش حذف شد. ماژول bot/radar-gif.ts
+    //  برای بازگشت آینده سالم نگه داشته شده (فقط ارسالش حذف شد). خواستهٔ اصلی ۲۴ نوامبر
+    //  (مدل پیش‌بینی ۲۴ ساعتهٔ متحرک + اسامی مراکز استان داخل حیطهٔ خودشان) همان این است.
+    //  شکست گیف فقط خودش را می‌اندازد (کارت‌های شهرها قبلاً مستقل رفته‌اند).
+    const fcRainKey = dueSlotKey(Date.now(), [dSettings.weatherHour], daily.lastForecastMapKey, pNow);
+    if (fcRainKey && anySent) {
       const rainDate = tripleDateOf(pNow.dateKey, dSettings.timezone, dSettings.qamariBasis);
-      // رادار واقعی RainViewer — گیف متحرک ۲ ساعت گذشته + پیش‌بینی ۳۰ دقیقه
-      const radar = await fetchRadarGif(rainDate).catch(() => null);
-      if (radar) {
-        let radarOk = false;
+      // پیش‌بینی ۲۴ ساعته — مدل عددی Open-Meteo، ۲۵ فریم ساعتی (اسلات ضدتکرار خودش)
+      const fc = await fetchForecastGif(rainDate).catch(() => null);
+      if (fc) {
+        let fcOk = false;
         for (const t of CFG.targets) {
-          const s = await sendBaleGifBytes(CFG.token, t, radar.gif, 'raadban-iran-radar.gif');
-          if (!s.ok) { console.error(`❌ ارسال گیف رادار ایران به ${t}: ${s.error || 'نامشخص'}`); continue; }
-          radarOk = true;
+          // ممیزی ۲۷ نوامبر — «open meteo» از تصویر حذف شد (خواستهٔ کاربر برای تصاویر
+          // هواشناسی)؛ ارجاع داده در کپشن زیر گیف می‌ماند (الزام منصفانهٔ اعتباردهی).
+          const s = await sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif', 'پیش‌بینی ساعتی بارش — داده: Open-Meteo');
+          if (!s.ok) { console.error(`❌ ارسال گیف پیش‌بینی ۲۴ساعته به ${t}: ${s.error || 'نامشخص'}`); continue; }
+          fcOk = true;
         }
-        if (radarOk) {
-          daily.lastRainMapKey = rainKey;
-          console.log(`✅ گیف رادار بارشی ایران (RainViewer) ارسال شد — ${radar.width}×${radar.height}`);
+        if (fcOk) {
+          daily.lastForecastMapKey = fcRainKey;
+          console.log(`✅ گیف پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی) ارسال شد — ${fc.width}×${fc.height}`);
         } else {
-          console.warn('⚠️ گیف رادار به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
+          console.warn('⚠️ گیف پیش‌بینی به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
         }
       } else {
-        console.warn('⚠️ گیف رادار RainViewer ساخته نشد (API/کاشی/رندر) — کارت‌های شهرها مستقل رفته‌اند');
+        console.warn('⚠️ گیف پیش‌بینی ۲۴ساعته ساخته نشد (دادهٔ Open-Meteo نیامد) — کارت‌های شهرها مستقل رفته‌اند');
       }
       trimDailyState(daily);
     }
@@ -4571,8 +4752,8 @@ async function main(): Promise<void> {
   // ── ساعت سکوت (خواستهٔ کاربر ۱ دسامبر ۲۰۲۶): «از ساعت ۲۴ الی ۶ صبح بجز اخبار خاصی …
   //    هیچ خبری ارسال نشه» — همهٔ مسیرهای ارسال عادی (بستهٔ خبر/توییت، فوریِ قرمزِ بی‌کلیدواژهٔ
   //    خاص، اطلاعیهٔ فروش) در این پنجره می‌خوابند و صف‌ها می‌انبارند؛ ۰۵:۳۰ «خلاصهٔ اخبار
-  //    سحرگاهی» همه را در یک پیام تحویل می‌دهد. استثنا: «اخبار خاص» کلیدواژه‌دار نظامی
-  //    (isSpecialNewsText) با آلارم نارنجی — شبانه‌روز همان لحظه. جمع‌آوری/ترجمه/آرشیو ادامه دارد. ──
+  //    سحرگاهی» همه را در یک پیام تحویل می‌دهد. «اخبار خاص» (isSpecialNewsText) پس از
+  //    تحلیل هوش مصنوعی فقط در پنجرهٔ شب ۲۱-۶ نارنجی می‌شوند؛ روز صف شب می‌شوند. جمع‌آوری/ترجمه/آرشیو ادامه دارد. ──
   const quietNow = isQuietHour(tehranParts(Date.now()).minutes, CFG.quietStartHour, CFG.quietEndHour);
   if (quietNow) console.log(`🌙 ساعت سکوت (${enToFaDigits(String(CFG.quietStartHour))} تا ${enToFaDigits(String(CFG.quietEndHour))} تهران) — خبر/توییت عادی ارسال نمی‌شود؛ جمع‌آوری ادامه دارد و ۰۵:۳۰ خلاصهٔ سحرگاهی تحویل می‌دهد`);
   // ── استخر تحلیل قدیم (state.pool) در بستهٔ یکپارچه ادغام و با DIGEST_HOURS='none' خاموش شد
@@ -4965,15 +5146,23 @@ async function main(): Promise<void> {
     if (k) sentMsgTexts.push(k);
   };
 
-  // ── خبر خاص فوری — آلارم نارنجی گردان (خواستهٔ کاربر ۱ دسامبر ۲۰۲۶): «اخباری که شامل
-  //    کلمات موشک، انفجار، انهدام ، هوافزا ،جنگ ،هرمز ،بمب ،mq9 , جنگنده، پهپاد باشه به عنوان
-  //    اخبار خاص فوری و با آلارم نارنجی گردان بلافاصله بعد از انتشار در هر کانال یا سایت ، و
-  //    بعد از تکراری زدایی بازنشر بشن» — خبر کانال/سایت با کلیدواژهٔ نظامی از همین‌جا (پیش از
-  //    صف/بسته) فوری می‌رود؛ شبانه‌روز — این همان استثنای ساعت سکوت است. تکراری‌زدایی:
-  //    ضدتکرارِ دروازه + پژواک هم‌چرخه‌ای خبرگزاری‌ها (۰٫۵۵) + علامت پس از ارسال موفق. ──
+  // ── خبر خاص — تحلیل اول + فقط تایم شب (خواستهٔ کاربر ۲ دسامبر ۲۰۲۶): «اخبار خاص رو اول
+  //    تحلیل کن اگر اخبار ضد و خورد موشکی و حنگی بود اونم فق تو تایم شب ارسال کن نه اینکه
+  //    در طول روز هم ارسال بشه!» — کاندیدای کلیدواژه‌دار نظامی (موشک/انفجار/انهدم/هوافزا/
+  //    جنگ/هرمز/بمب/MQ-9/جنگنده/پهپاد) پیش از هر ارسال با هوش مصنوعی تحلیل می‌شود
+  //    (analyzeSpecialCandidates — خواستهٔ «اول تحلیل کن»)؛ حکمِ جنگی/موشکی «فقط» در پنجرهٔ
+  //    شب (SPECIAL_NIGHT_* پیش‌فرض ۲۱ تا ۶ تهران) همان لحظه کارت نارنجی می‌شود؛ در طول روز
+  //    در صف شب انبار می‌شود (از بسته‌های روزی حذف — تکراری نمی‌آید) و نخستین چرخهٔ شب
+  //    «یکجا» تحویل می‌گیرد. حکمِ غیرجنگی (مثبت کاذب کلیدواژه: ورزش/تاریخ/تبلیغ) به مسیر
+  //    عادی برمی‌گردد. رفتار ۲۴ساعتهٔ ۱ دسامبر حذف شد — «نه اینکه در طول روز هم ارسال بشه».
+  //    تکراری‌زدایی: ضدتکرارِ دروازه + پژواک هم‌چرخه‌ای خبرگزاری‌ها (۰٫۵۵) + علامت پس از
+  //    ارسال/صف‌شدن موفق. ──
   const spSentGroups = new Set<ItemGroup>();
-  const spBatchNews: BreakingBatchSendItem[] = [];
+  const specialNightNow = isQuietHour(tehranParts(Date.now()).minutes, CFG.specialNightStartHour, CFG.specialNightEndHour);
+  // تخلیهٔ صف شب — پیش از کاندیداهای تازه تا انباشتهٔ روز/شبِ پیش از این چرخه معطل نماند
+  if (!CFG.dryRun && !overBudget()) await flushSpecialNightQueue(state, summary, specialNightNow, persistNow);
   const spCycleSets: Set<string>[] = [];
+  const spNewsCands: Array<{ g: ItemGroup; source: string; text: string }> = [];
   if (!CFG.dryRun && ordered.length > 0) {
     for (const g of ordered) {
       const raw = (g.primary.content || '').trim();
@@ -4986,23 +5175,59 @@ async function main(): Promise<void> {
       }
       if (!fa || needsTranslation(fa)) continue; // ترجمه ننشست → مسیر عادی صف (چرخهٔ بعد دوباره)
       if (spCycleSets.length > 0 && isSimilarToAny(fa, spCycleSets, 0.55)) {
-        spSentGroups.add(g); // پژواک خبرگزاری‌ها — اصلش همین چرخه نارنجی رفت
+        spSentGroups.add(g); // پژواک خبرگزاری‌ها — سرنوشتش با اصلِ همین چرخه
         continue;
       }
-      spBatchNews.push({ source: aggregateSourceLabel(g.members.map((m) => m.sourceName)), text: fa.slice(0, 900) });
+      spNewsCands.push({ g, source: aggregateSourceLabel(g.members.map((m) => m.sourceName)), text: fa.slice(0, 900) });
       spCycleSets.push(tokensOf(fa));
-      spSentGroups.add(g);
     }
-    if (spBatchNews.length > 0) {
-      const spOk = await sendSpecialBatchNow(spBatchNews);
-      if (spOk) {
-        summary.specialSent = (summary.specialSent || 0) + spBatchNews.length;
+    if (spNewsCands.length > 0) {
+      // تحلیل اول — داوری هوش مصنوعی پیش از هر ارسال (خواستهٔ ۲ دسامبر)
+      const verdicts = await analyzeSpecialCandidates(spNewsCands.map((c) => c.text));
+      const route = routeSpecialCandidates(spNewsCands, verdicts, specialNightNow);
+      const queueSpecial = (c: { source: string; text: string }): void => {
+        state.specialQueue = trimSpecialQueue([
+          ...(Array.isArray(state.specialQueue) ? state.specialQueue : []),
+          { source: c.source, text: c.text, queuedAt: new Date().toISOString() },
+        ]);
+      };
+      // جنگیِ روز → صف شب + علامت مصرف/متن (از بسته‌های روزی حذف — تکراری نمی‌آید)
+      for (const c of route.queued) {
+        queueSpecial(c);
+        markMsg(c.text); // هم‌الگوی مسیر توییت و مسیر شب — ضدتکرار متنی
+        spSentGroups.add(c.g);
+      }
+      if (route.queued.length > 0) {
+        console.log(`🌙 خبر خاص جنگی/موشکیِ روز — ${enToFaDigits(String(route.queued.length))} مورد در صف شب (تحویل نخستین چرخهٔ پنجرهٔ شب ${enToFaDigits(String(CFG.specialNightStartHour))} تا ${enToFaDigits(String(CFG.specialNightEndHour))} تهران)`);
+      }
+      // جنگیِ شب → همین چرخه نارنجی؛ شکست → صف شب همان پنجره (هیچ خاص‌ای گم نمی‌شود)
+      if (route.immediate.length > 0) {
+        const spOk = await sendSpecialBatchNow(route.immediate.map((c) => ({ source: c.source, text: c.text })));
+        if (spOk) {
+          summary.specialSent = (summary.specialSent || 0) + route.immediate.length;
+          for (const c of route.immediate) {
+            spSentGroups.add(c.g);
+            markMsg(c.text);
+          }
+          console.log(`🟠 بستهٔ خبر خاص شبانه ارسال شد — ${enToFaDigits(String(route.immediate.length))} مورد در «یک» پیام (آلارم نارنجی گردان)`);
+        } else {
+          for (const c of route.immediate) {
+            queueSpecial(c);
+            spSentGroups.add(c.g);
+          }
+          console.warn('⚠️ ارسال بستهٔ خبر خاص شبانه ناموفق — موارد به صف شبِ همین پنجره رفتند (چرخهٔ بعد دوباره)');
+        }
+      }
+      // غیرجنگی (مثبت کاذب کلیدواژه) → مسیر عادی صف — کارت نارنجی نمی‌شود
+      if (route.regular.length > 0) {
+        console.log(`↪️ ${enToFaDigits(String(route.regular.length))} کاندیدای خبر خاص پس از تحلیل «غیرجنگی» تشخیص داده شد — به مسیر عادی صف برگشت`);
+      }
+      // علامت مصرف گروه‌های خاص (ارسال‌شدهٔ شب + صف‌شدهٔ شب + پژواک‌ها) — از بسته‌های عادی
+      // حذف تا تکراری نیایند؛ هیچ جنگی‌ای نماند → پژواک‌ها آزاد می‌شوند (بستهٔ عادی می‌آیند)
+      if (route.immediate.length + route.queued.length > 0) {
         for (const g of spSentGroups) (bundleMode ? markConsume : mark)(g);
-        for (const i of spBatchNews) markMsg(i.text);
-        console.log(`🟠 بستهٔ خبر خاص ارسال شد — ${enToFaDigits(String(spBatchNews.length))} مورد در «یک» پیام (آلارم نارنجی گردان)`);
       } else {
-        spSentGroups.clear(); // شکست → مسیر عادی صف/ارسال (هیچ خاص‌ای گم نمی‌شود)
-        console.warn('⚠️ ارسال بستهٔ خبر خاص ناموفق — موارد به مسیر عادی برمی‌گردند');
+        spSentGroups.clear();
       }
     }
   }
@@ -5148,8 +5373,9 @@ async function main(): Promise<void> {
       // همرو تو یه پیام بفرست» — فوری‌های همین چرخه جمع می‌شوند و در «یک» کارت فوری
       // چندموردی (sendBreakingBatchNow) در یک پیام می‌روند؛ دیگر ۲-۴ پیام پشت‌سرهم نیست.
       const brBatch: { idKey: string; c: TweetCandidate; fa: string; orig?: string }[] = [];
-      // خبرهای خاص توییت (کلیدواژهٔ نظامی، بی‌خط قرمز ایران) — بستهٔ نارنجی «یک» پیامی
-      const spBatchTw: { idKey: string; c: TweetCandidate; fa: string; orig?: string }[] = [];
+      // کاندیداهای خبر خاص توییت (کلیدواژهٔ نظامی، بی‌خط قرمز ایران) — پس از حلقه:
+      // تحلیل اول + فقط تایم شب (خواستهٔ ۲ دسامبر ۲۰۲۶)
+      const spCandTw: { idKey: string; c: TweetCandidate; fa: string; orig?: string }[] = [];
       /** مسیر عادی توییت غیرفوری — صف بستهٔ توییت (حالت بست) یا ارسال مستقیم (حالت خبر).
        *  برای بازگشت موارد بستهٔ فوری/خاصِ ناموفق هم استفاده می‌شود (هیچ فوری‌ای گم نمی‌شود).
        *  urgent (۱ دسامبر): توییت فوریِ نگه‌داشتهٔ ساعت سکوت — در پیکرهٔ سحرگاهی برجسته می‌آید. */
@@ -5204,11 +5430,12 @@ async function main(): Promise<void> {
         if (fa !== c.tweet.text) c.tweet.text = fa;
         // متن اصلی فقط وقتی با ترجمه فرق دارد نگه داشته می‌شود (توییت فارسی = تک‌متن)
         const orig = c.orig && c.orig !== fa ? c.orig : undefined;
-        // ── پله‌های فوری/خاص (۱ دسامبر ۲۰۲۶) — قرمز مقدم بر نارنجی؛ استثنای شب = کلیدواژهٔ خاص ──
+        // ── پله‌های فوری/خاص (۲ دسامبر ۲۰۲۶) — قرمز مقدم بر نارنجی؛ نارنجی = فقط تایم شب ──
         //    • قرمز (۲۰ نوامبر — جنگ/ایران/جمهوری اسلامی، «بلافاصله بدون وقفه»): کارت قرمز؛
         //      در ساعت سکوت فقط وقتی می‌رود که کلیدواژهٔ خاص هم دارد (همان استثنای شب).
-        //    • نارنجی (۱ دسامبر — موشک/انفجار/انهدام/هوافزا/جنگ/هرمز/بمب/MQ-9/جنگنده/پهپاد):
-        //      کارت «خبر خاص» با آلارم نارنجی گردان — شبانه‌روز، حتی در ساعت سکوت.
+        //    • نارنجی (۲ دسامبر — موشک/انفجار/انهدم/هوافزا/جنگ/هرمز/بمب/MQ-9/جنگنده/پهپاد):
+        //      نخست تحلیل هوش مصنوعی؛ حکمِ جنگی فقط در پنجرهٔ شب (۲۱-۶) نارنجی می‌شود —
+        //      «فقط تو تایم شب ارسال کن نه اینکه در طول روز هم ارسال بشه»؛ روز → صف شب.
         //    • قرمزِ شبِ بی‌کلیدواژهٔ خاص → صف سحرگاهی با نشان فوری (۰۵:۳۰ تحویل می‌گیرد). ──
         const isRed = isBreakingTweetText(fa) || (orig ? isBreakingTweetText(orig) : false);
         const isSpec = isSpecialNewsText(fa) || (orig ? isSpecialNewsText(orig) : false);
@@ -5226,7 +5453,7 @@ async function main(): Promise<void> {
             continue;
           }
           if (isSpec) {
-            spBatchTw.push({ idKey, c, fa, orig }); // کارت نارنجی خبر خاص — ۲۴ ساعته
+            spCandTw.push({ idKey, c, fa, orig }); // کاندیدای نارنجی — تحلیل اول، بعد مسیر شب (۲ دسامبر)
             brCycleSets.push(tokensOf(fa));
             continue;
           }
@@ -5238,20 +5465,53 @@ async function main(): Promise<void> {
         await queueRegularTweet(c, fa, orig);
         await sleep(700);
       }
-      if (spBatchTw.length > 0) {
-        const spOk = await sendSpecialBatchNow(spBatchTw.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.fa })));
-        if (spOk) {
-          summary.specialSent = (summary.specialSent || 0) + spBatchTw.length;
-          for (const b of spBatchTw) {
-            sentIds.push(b.idKey);
-            sentTitleTexts.push(normalizeTitle(b.fa).slice(0, 160));
-            markMsg(b.fa);
+      if (spCandTw.length > 0) {
+        // تحلیل اول + فقط تایم شب (خواستهٔ ۲ دسامبر) — هم‌الگوی مسیر خبر کانال/سایت
+        const verdicts = await analyzeSpecialCandidates(spCandTw.map((b) => b.fa));
+        const route = routeSpecialCandidates(
+          spCandTw.map((b) => ({ idKey: b.idKey, c: b.c, text: b.fa, orig: b.orig })),
+          verdicts,
+          specialNightNow,
+        );
+        // غیرجنگی (مثبت کاذب کلیدواژه) → مسیر عادی توییت — خبر خاص نیست
+        for (const b of route.regular) {
+          await queueRegularTweet(b.c, b.text, b.orig);
+          await sleep(300);
+        }
+        /** جنگیِ روز → صف شب + علامت مصرف (از بستهٔ توییت روزی حذف — تکراری نمی‌آید) */
+        const queueSpecialTweet = (b: { idKey: string; c: TweetCandidate; text: string }): void => {
+          state.specialQueue = trimSpecialQueue([
+            ...(Array.isArray(state.specialQueue) ? state.specialQueue : []),
+            {
+              source: b.c.label,
+              ...(b.c.faName ? { faName: b.c.faName } : {}),
+              text: b.text,
+              queuedAt: new Date().toISOString(),
+            },
+          ]);
+          sentIds.push(b.idKey);
+          sentTitleTexts.push(normalizeTitle(b.text).slice(0, 160));
+          markMsg(b.text);
+        };
+        if (route.queued.length > 0) {
+          for (const b of route.queued) queueSpecialTweet(b);
+          console.log(`🌙 خبر خاص جنگی/موشکیِ روز (توییت) — ${enToFaDigits(String(route.queued.length))} مورد در صف شب (تحویل پنجرهٔ شب)`);
+        }
+        if (route.immediate.length > 0) {
+          const spOk = await sendSpecialBatchNow(route.immediate.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.text })));
+          if (spOk) {
+            summary.specialSent = (summary.specialSent || 0) + route.immediate.length;
+            for (const b of route.immediate) {
+              sentIds.push(b.idKey);
+              sentTitleTexts.push(normalizeTitle(b.text).slice(0, 160));
+              markMsg(b.text);
+            }
+            console.log(`🟠 بستهٔ خبر خاص شبانهٔ توییت‌ها ارسال شد — ${enToFaDigits(String(route.immediate.length))} مورد در «یک» پیام (آلارم نارنجی گردان)`);
+          } else {
+            // شکست شب → صف شب همان پنجره (چرخهٔ بعد دوباره) — هیچ خاص‌ای گم نمی‌شود
+            for (const b of route.immediate) queueSpecialTweet(b);
+            console.warn('⚠️ ارسال بستهٔ خبر خاص شبانهٔ توییت‌ها ناموفق — موارد به صف شبِ همین پنجره رفتند');
           }
-          console.log(`🟠 بستهٔ خبر خاص توییت‌ها ارسال شد — ${enToFaDigits(String(spBatchTw.length))} مورد در «یک» پیام (آلارم نارنجی گردان)`);
-        } else {
-          // ارسال بستهٔ خاص ناموفق → هر مورد به مسیر عادی صف برمی‌گردد (هیچ خاص‌ای گم نمی‌شود)
-          console.warn('⚠️ ارسال بستهٔ خبر خاص توییت‌ها ناموفق — هر مورد به مسیر عادی صف برمی‌گردد');
-          for (const b of spBatchTw) await queueRegularTweet(b.c, b.fa, b.orig);
         }
       }
       if (brBatch.length > 0) {

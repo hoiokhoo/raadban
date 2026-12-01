@@ -7,7 +7,7 @@
  *    پهپاد باشه به عنوان اخبار خاص فوری و با آلارم نارنجی گردان بلافاصله بعد از انتشار در
  *    هر کانال یا سایت ، و بعد از تکراری زدایی بازنشر بشن»
  * ۳) «الآن دوتا نقشه هواشناسی داریم یکیش خامه ،اونو حذف کن» — گیف پیش‌بینی ۲۴ساعتهٔ
- *    خودساخت حذف؛ رادار واقعی RainViewer می‌ماند.
+ *    خودساخت حذف؛ رادار واقعی RainViewer می‌ماند. ← تصحیح ۲ دسامبر: برعکس بود! گیف پیش‌بینی ۲۴ساعته (نقشهٔ رادار هواشناسی) بازگشت؛ رادار خام RainViewer حذف شد.
  *
  * پوشش: گیت کلیدواژهٔ خاص (FA/AR/EN/HE + مثبت/منفی کاذب) + هندسهٔ ساعت سکوت/اسلات سحرگاهی
  * + پیکرهٔ سحرگاهی + کارت نارنجی (SVG/PNG/GIF) + گیف چراغ گردان نارنجی + یکپارچگی خط لوله.
@@ -245,14 +245,14 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
   const src = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
   const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
 
-  test('بستهٔ خبر خاص از هر دو خط خبر و توییت ارسال می‌شود (نارنجی ۲۴ ساعته)', () => {
+  test('بستهٔ خبر خاص از هر دو خط خبر و توییت + تخلیهٔ صف شب (۲ دسامبر: فقط تایم شب)', () => {
     const calls = src.match(/await sendSpecialBatchNow\(/g) ?? [];
-    expect(calls.length).toBe(2); // خبرهای کانال/سایت + توییت‌های خاص
+    expect(calls.length).toBe(3); // خبر شبانه + توییت شبانه + تخلیهٔ صف انباشتهٔ روز
   });
 
-  test('پله‌های فوری/خاص — قرمز مقدم، نارنجی شبانه‌روز، قرمزِ شب به سحرگاهی', () => {
+  test('پله‌های فوری/خاص — قرمز مقدم، نارنجی کاندیدایی + تحلیل و مسیر شب، قرمزِ شب به سحرگاهی', () => {
     expect(src).toContain('if (isRed && (isSpec || !quietNow)) {');
-    expect(src).toContain('if (isSpec) {\n            spBatchTw.push({ idKey, c, fa, orig });');
+    expect(src).toContain('if (isSpec) {\n            spCandTw.push({ idKey, c, fa, orig });');
     expect(src).toContain('await queueRegularTweet(c, fa, orig, true);');
   });
 
@@ -275,13 +275,13 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).toContain('.filter((g) => !spSentGroups.has(g))');
   });
 
-  test('نقشهٔ خام پیش‌بینی حذف شد؛ رادار واقعی RainViewer می‌ماند', () => {
-    expect(src).not.toContain("sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif'");
-    expect(src).not.toContain('await fetchForecastGif(');
-    expect(src).toContain("'raadban-iran-radar.gif'");
-    expect(src).toContain('fetchRadarGif');
+  test('تصحیح ۲ دسامبر: نقشهٔ رادار هواشناسی (پیش‌بینی ۲۴ساعته) بازگشت؛ رادار خام RainViewer حذف شد', () => {
+    expect(src).toContain("sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif'");
+    expect(src).toContain('await fetchForecastGif(');
+    expect(src).not.toContain("'raadban-iran-radar.gif'");
+    expect(src).not.toContain('fetchRadarGif(');
+    expect(src).toContain('daily.lastForecastMapKey = fcRainKey;');
   });
-
   test('ورک‌فلو — ساعت سکوت و اسلات سحرگاهی پیکربندی شده‌اند', () => {
     expect(yml).toContain("QUIET_START_HOUR: '0'");
     expect(yml).toContain("QUIET_END_HOUR: '6'");

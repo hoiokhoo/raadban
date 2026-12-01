@@ -249,7 +249,8 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
   });
 
   test('سهمیهٔ گیتهاب — کرون تک‌خطی آفست‌دار؛ بدون زنجیرهٔ خودادامه و خواب داخل job', () => {
-    expect(yml).toContain("cron: '3-53/10 * * * *'");
+    expect(yml).toContain("cron: '3,13,23,33,43,53 * * * *'");
+    expect(yml).not.toContain("cron: '3-53/10"); // بازه+گام در پارسر کرون گیت‌هاب قابل اتکا نیست — فهرست صریح
     expect(yml).not.toContain('6,16,26,36,46,56');
     expect(yml).not.toContain('sleep 420');
     expect(yml).not.toContain('BOT_DISPATCH_TOKEN');

@@ -248,14 +248,19 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
     expect(yml).toContain("SPECIAL_NIGHT_END_HOUR: '6'");
   });
 
-  test('سهمیهٔ گیتهاب — کرون تک‌خطی آفست‌دار؛ بدون زنجیرهٔ خودادامه و خواب داخل job', () => {
+  test('سهمیهٔ گیتهاب — کرون فهرست صریح آفست‌دار؛ زنجیرهٔ خودادامه با «خواب تطبیقی» به‌جای خواب ثابت', () => {
     expect(yml).toContain("cron: '3,13,23,33,43,53 * * * *'");
     expect(yml).not.toContain("cron: '3-53/10"); // بازه+گام در پارسر کرون گیت‌هاب قابل اتکا نیست — فهرست صریح
     expect(yml).not.toContain('6,16,26,36,46,56');
+    // خواب ثابت ۷دقیقه‌ای حذف؛ خواب تطبیقی تا مرز ۱۰دقیقه‌ای بعدی (۶۰-۶۶۰s)
     expect(yml).not.toContain('sleep 420');
-    expect(yml).not.toContain('BOT_DISPATCH_TOKEN');
+    expect(yml).toContain('SLEEP_S=$(( NEXT - NOW_S ))');
+    expect(yml).toContain('[ "$SLEEP_S" -lt 60 ] && SLEEP_S=60');
+    expect(yml).toContain('[ "$SLEEP_S" -gt 660 ] && SLEEP_S=660');
+    expect(yml).toContain('BOT_DISPATCH_TOKEN'); // زنجیره موتور اصلی — کرون گیت‌هاب ناپایدار است
     expect(yml).toContain('timeout-minutes: 15');
     // ممیزی سهمیه مستند شده است — ریپوی عمومی = نامحدود
     expect(yml).toContain('رایگان و نامحدود');
+    expect(yml).toContain('#212618'); // مرجع ناپایداری کرون
   });
 });

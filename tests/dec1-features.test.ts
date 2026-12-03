@@ -179,9 +179,11 @@ describe('بستهٔ فوری — یکپارچگی خط لوله (ساختاری
   test('شکست بستهٔ فوری بی‌گم‌شدنی نیست — بازگشت به استخر تحلیل / مسیر عادی صف', () => {
     // حالت تحلیل: مواردِ ارسال‌نشده از brSentIds جا می‌مانند → استخر تحلیل
     expect(src).toContain('موارد به استخر تحلیل برمی‌گردند');
-    // حالت بست/خبر: هر مورد ناموفق به مسیر عادی صف برمی‌گردد
-    expect(src).toContain('هر مورد به مسیر عادی صف برمی‌گردد');
-    expect(src).toContain('for (const b of brBatch) await queueRegularTweet(b.c, b.fa, b.orig);');
+    // ۳ دسامبر: بستهٔ توییت حذف شد؛ موارد ناموفقِ کارت فوری با «پیام متنی فوری همان چرخه»
+    // می‌روند (sendUrgentTweetTextNow) — هیچ فوری‌ای تا اسلات بعد معلق نمی‌ماند
+    expect(src).toContain('پیام متنی فوری همان لحظه');
+    expect(src).toContain('for (const b of brBatch) await sendUrgentTweetTextNow(b.c, b.fa, b.orig);');
+    expect(src).toContain('const sendUrgentTweetTextNow = async (c: TweetCandidate');
   });
 
   test('علامت ارسال فقط پس از موفقیت بسته — نه هنگام جمع‌شدن در بسته', () => {

@@ -56,23 +56,24 @@ const FA_EVENT = 'روسیه و اوکراین پس از دو روز مذاکر�
 
 // ---------- سوپرپرامپت ----------
 
-describe('DEFAULT_SYSTEM_GEO — سوپرپرامپت تحلیل ۸ساعته (خواستهٔ کاربر)', () => {
-  test('ساختار الزامی کامل — همهٔ بخش‌ها و ایموجی‌ها (بستهٔ یکپارچه ۶۰/۳۰/۱۰ — ۲۰ نوامبر سوم)', () => {
+describe('DEFAULT_SYSTEM_GEO — سوپرپرامپت تحلیل جامع «فقط تحلیل» (خواستهٔ ۳ دسامبر)', () => {
+  test('ساختار الزامی کامل — «فقط تحلیل» بی‌فهرست خبر (خواستهٔ ۳ دسامبر ۲۰۲۶ — چهار بخش تحلیلی)', () => {
     expect(DEFAULT_SYSTEM_GEO.length).toBeGreaterThan(1500);
-    for (const marker of ['🧭', '🗂 رویدادهای کلیدی بازه', '🗓 پیوند با ۲۴ ساعت گذشته', '📆 چشم‌انداز یک‌هفته‌ای', '📊 روایت‌های دو طیف', '⚖️ اعتبارسنجی', '🔍 تحلیل', '🔮 نتیجه‌گیری', '🗞 منابع', GEO_MEMORY_TAG]) {
+    for (const marker of ['🧭', '🔍 تحلیل', '🔮 چشم‌انداز بازهٔ بعد', GEO_MEMORY_TAG, 'زبان ساده']) {
       expect(DEFAULT_SYSTEM_GEO).toContain(marker);
+    }
+    // «فاقد خبر» — هیچ فهرست رویداد و بخش خبری در پرامپت نیست (خواستهٔ ۳ دسامبر)
+    for (const banned of ['🗂 رویدادهای کلیدی', '🗞 منابع', '~۶۰٪']) {
+      expect(DEFAULT_SYSTEM_GEO).not.toContain(banned);
     }
   });
 
-  test('وزن‌دهی ۶۰/۳۰/۱۰ و تیک اعتبارسنجی و بی‌طرفی دو طیف صریح است (خواستهٔ ۲۰ نوامبر سوم)', () => {
-    expect(DEFAULT_SYSTEM_GEO).toContain('~۶۰٪');
-    expect(DEFAULT_SYSTEM_GEO).toContain('~۳۰٪');
-    expect(DEFAULT_SYSTEM_GEO).toContain('~۱۰٪');
-    expect(DEFAULT_SYSTEM_GEO).toContain('مرور ۲۴ ساعت گذشته');
-    expect(DEFAULT_SYSTEM_GEO).toContain('چشم‌انداز یک‌هفته‌ای');
-    expect(DEFAULT_SYSTEM_GEO).toContain('۲ منبع مستقل');
+  test('تحلیل خالص + وفاداری + بی‌طرفی صریح است (خواستهٔ ۳ دسامبر ۲۰۲۶)', () => {
+    expect(DEFAULT_SYSTEM_GEO).toContain('فقط تحلیل');
+    expect(DEFAULT_SYSTEM_GEO).toContain('هیچ فهرست رویداد');
     expect(DEFAULT_SYSTEM_GEO).toContain('بی‌طرفی مطلق');
-    expect(DEFAULT_SYSTEM_GEO).toContain('هیچ خبر، عدد، نام، نقل‌قول یا تاریخ از حافظهٔ خودتان اضافه نکنید');
+    expect(DEFAULT_SYSTEM_GEO).toContain('هیچ نام، عدد، تاریخ، سمت یا رویدادی که در ورودی نیست');
+    expect(DEFAULT_SYSTEM_GEO).toContain('رویداد تازه‌ای قابل‌تحلیل در این بازه نبود');
   });
 });
 
@@ -195,20 +196,23 @@ describe('زمان‌بندی ۸ساعتهٔ ژئوپلیتیک — ۰۶ صبح�
     expect(GEO_HISTORY_CAP).toBe(21);
   });
 
-  test('geoDaypartLabel — عنوان روزانهٔ هر اسلات (خواستهٔ ۲۰ نوامبر)', () => {
-    expect(geoDaypartLabel('2026-11-20T06:00')).toBe('صبحگاهی');
-    expect(geoDaypartLabel('2026-11-20T14:00')).toBe('ظهرگاهی');
-    expect(geoDaypartLabel('2026-11-20T22:00')).toBe('شبانگاهی');
+  test('geoDaypartLabel — عنوان چهارگانهٔ تحلیلی (خواستهٔ ۳ دسامبر: ۰۵/۰۹/۱۳/۲۱)', () => {
+    expect(geoDaypartLabel('2026-12-03T05:00')).toBe('سحرگاهی');
+    expect(geoDaypartLabel('2026-12-03T09:00')).toBe('صبحگاهی');
+    expect(geoDaypartLabel('2026-12-03T13:00')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T21:00')).toBe('شامگاهی');
   });
 
   test('geoDaypartLabel — پوشش ساعات دیگر شبانه‌روز و کلید force', () => {
-    expect(geoDaypartLabel('2026-11-20T04:00')).toBe('صبحگاهی');
-    expect(geoDaypartLabel('2026-11-20T10:59')).toBe('صبحگاهی');
-    expect(geoDaypartLabel('2026-11-20T11:00')).toBe('ظهرگاهی');
-    expect(geoDaypartLabel('2026-11-20T16:59')).toBe('ظهرگاهی');
-    expect(geoDaypartLabel('2026-11-20T17:00')).toBe('شبانگاهی');
-    expect(geoDaypartLabel('2026-11-20T03:00')).toBe('شبانگاهی');
-    expect(geoDaypartLabel('force-2026-11-20T22:40')).toBe('شبانگاهی');
+    expect(geoDaypartLabel('2026-12-03T04:00')).toBe('سحرگاهی');
+    expect(geoDaypartLabel('2026-12-03T07:59')).toBe('سحرگاهی');
+    expect(geoDaypartLabel('2026-12-03T08:00')).toBe('صبحگاهی');
+    expect(geoDaypartLabel('2026-12-03T11:00')).toBe('صبحگاهی');
+    expect(geoDaypartLabel('2026-12-03T12:00')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T16:59')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T17:00')).toBe('شامگاهی');
+    expect(geoDaypartLabel('2026-12-03T03:00')).toBe('شامگاهی');
+    expect(geoDaypartLabel('force-2026-12-03T22:40')).toBe('شامگاهی');
   });
 
   test('parseSlots پیش‌فرض ژئو — اسلات‌های ۰۶/۱۴/۲۲ تهران', () => {

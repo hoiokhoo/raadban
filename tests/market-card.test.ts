@@ -58,9 +58,9 @@ describe('carTableBlocks — شش‌ستونی: دو بلوک، نصف در ست
     expect(all.every((r) => r.title.includes('پژو') || r.title.includes('جک') || r.title.includes('تیبا'))).toBe(true);
   });
 
-  test('سقف ۴۰ خودرو + شمارش مازاد', () => {
-    const { right, left, more } = carTableBlocks(Array.from({ length: 43 }, (_, i) => car(i)));
-    expect(right.length + left.length).toBe(40);
+  test('سقف ۳۰ خودرو + شمارش مازاد — ۴۰→۳۰ (خواستهٔ ۳ دسامبر: متن درشت‌تر = کیفیت ادراکی بالاتر)', () => {
+    const { right, left, more } = carTableBlocks(Array.from({ length: 33 }, (_, i) => car(i)));
+    expect(right.length + left.length).toBe(30);
     expect(more).toBe(3);
   });
 

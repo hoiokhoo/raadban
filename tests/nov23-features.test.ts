@@ -145,9 +145,9 @@ describe('کارت بازار — سقف ردیف خودرو ۴۰ (کاملتر 
     expect(more).toBe(0);
   });
 
-  test('مازاد واقعی فقط با ۴۰+ ردیف — یادداشت «مدل دیگر»', () => {
-    const { right, left, more } = carTableBlocks(Array.from({ length: 43 }, (_, i) => mk(i)));
-    expect(right.length + left.length).toBe(40);
+  test('مازاد واقعی فقط با ۳۰+ ردیف — یادداشت «مدل دیگر» (۴۰→۳۰ — خواستهٔ ۳ دسامبر: متن درشت‌تر)', () => {
+    const { right, left, more } = carTableBlocks(Array.from({ length: 33 }, (_, i) => mk(i)));
+    expect(right.length + left.length).toBe(30);
     expect(more).toBe(3);
   });
 

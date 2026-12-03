@@ -40,6 +40,8 @@
 // ---------- نرمال‌سازی ارقام فارسی/عربی → لاتین (خالص) ----------
 
 /** ارقام فارسی (۰-۹) و عربی (٠-٩) به لاتین — پایهٔ همهٔ الگوهای عددی این ماژول. خالص. */
+import { isTopicKeywordText } from './breaking'; // خواستهٔ ۳ دسامبر — خبر کلیدواژه‌دار هرگز حذف نمی‌شود
+
 export function digitsToLatin(s: string): string {
   return (s || '').replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => {
     const fa = '\u06F0'.charCodeAt(0);
@@ -397,8 +399,14 @@ export interface IntakeOpts {
   threshold?: number;
 }
 
-/** حکم یکپارچهٔ یک متن خبر — ترتیب گیت‌ها: تبلیغ → توییت‌نما → ناساز تاریخی → کم‌اهمیت.
- *  هر رد با دلیل شفاف؛ خبر سالم ok=true با امتیاز. تابع خالص. */
+/** حکم یکپارچهٔ یک متن خبر — ترتیب گیت‌ها: تبلیغ → توییت‌نما → سپر کلیدواژه → ناساز
+ *  تاریخی → کم‌اهمیت. هر رد با دلیل شفاف؛ خبر سالم ok=true با امتیاز. تابع خالص.
+ *
+ * سپر کلیدواژه (خواستهٔ کاربر ۳ دسامبر ۲۰۲۶): «هیچ خبری که اون کلید واژه ها رو داره حذف
+ * نشه» — خبرِ دارای کلیدواژهٔ موضوعی (ایران/جنگ/موشک/صلح/تجاوز/انهدام/حماس/حوثی/
+ * حزب‌الله/هرمز/محاصره/نفت/بیتکوین + خویشاوندان) از گیت‌های «ناساز تاریخی» و «کم‌اهمیت»
+ * عبور بی‌قید می‌کند و مستقیم ok می‌شود. دو گیت نخست دست‌نخورده‌اند: تبلیغ، خبر نیست؛
+ * «بازنشر توییت» هم تکرارِ همان توییتِ خط لولهٔ توییت است (کلونگی کانال — خواستهٔ همان روز). */
 export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdict {
   const score = importanceScore(text);
   const ad = isAdOrPromo(text);
@@ -406,6 +414,9 @@ export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdic
   if (isTweetRelayNews(text)) return { ok: false, reason: 'بازنشر توییت (بخش توییت خودمان)', score };
   const hist = historyConsistencyOf(text);
   if (!hist.ok) return { ok: false, reason: `ناسازگاری تاریخی: ${hist.issue}`, score };
+  // سپر کلیدواژه — پس از گیت‌های «صحت» (تبلیغ/بازنشر/ناساز تاریخی = خبر نیست یا دروغ است)؛
+  // «واقعی و مهم» است — کلیدواژه‌دار از این‌جا به بعد هرگز حذف نمی‌شود.
+  if (isTopicKeywordText(text)) return { ok: true, score };
   if (opts.importance !== false && score < (opts.threshold ?? 55)) {
     return { ok: false, reason: `کم‌اهمیت (امتیاز ${score})`, score };
   }
@@ -442,8 +453,12 @@ export function filterNewsIntake<T extends { text: string }>(
     out.kept = survivors;
     return out;
   }
-  const imp = filterByImportance(survivors, { threshold: opts.threshold ?? 55, minKeep: opts.minKeep ?? 3 });
-  out.kept = imp.kept;
+  // سپر کلیدواژه (۳ دسامبر): خبر کلیدواژه‌دار از پالایهٔ اهمیت هم بی‌قید می‌گذرد؛
+  // اهمیت‌سنجی فقط برای بی‌کلیدواژه‌ها («اگر موضوع خبر مهم نیست منتشر نشه اصلا»).
+  const kwSurvivors = survivors.filter((it) => isTopicKeywordText(it.text));
+  const rest = survivors.filter((it) => !isTopicKeywordText(it.text));
+  const imp = filterByImportance(rest, { threshold: opts.threshold ?? 55, minKeep: opts.minKeep ?? 3 });
+  out.kept = [...kwSurvivors, ...imp.kept];
   out.droppedLowImportance = imp.dropped;
   return out;
 }

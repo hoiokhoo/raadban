@@ -11,9 +11,14 @@
  *  → ستون «بازار» = قیمت بازار + درصد تغییر ۲۴ساعته داخل پرانتز (ادغام ستون چهارم)؛
  *  → ستون «کارخانه» = قیمت کارخانه/نمایندگی باما + خط ریز اختلاف با بازار (مبلغ و درصد).
  *
- * همان معماری پیشین: SVG راست‌به‌چپ با فونت وزیرمتن → PNG با sharp (اکنون ۲× برای
- * شفافیت در زوم — خواستهٔ ۲۴ نوامبر). شکست رندر → null و فراخواننده پیام متنی کامل
- * می‌فرستد — هیچ کارت نیمه‌ساختگی.
+ * همان معماری پیشین: SVG راست‌به‌چپ با فونت وزیرمتن → PNG با sharp. شکست رندر → null و
+ * فراخواننده پیام متنی کامل می‌فرستد — هیچ کارت نیمه‌ساختگی.
+ *
+ * خواستهٔ کاربر ۳ دسامبر ۲۰۲۶ (بستهٔ دوم): «کیفیت عکس قیمت ماشینها خیلی کمه زیادش کن» —
+ * کیفیتِ ادراکی = متنِ درشت‌تر روی همان تراکم ۳×: همهٔ فونت‌های جدول ~۳۰٪ بزرگ‌تر شدند
+ * (نام/بازار ۲۱→۲۸، کارخانه ۱۸→۲۳، اختلاف ۱۴→۱۸، سرستون ۲۰→۲۴)، ردیف بلندتر (۷۸→۹۴)
+ * و سقف خودرو هر کارت ۴۰→۳۰ (۱۵ ردیف در هر بلوک) — کارت کوتاه‌تر + متن درشت‌تر =
+ * خواناتر در هر زوم؛ رندر همچنان ۳× (۳۲۴۰px عرض) زیر سقف ابعاد بله.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -52,16 +57,18 @@ const HEADER_H = 150;
 /** سطر عنوان ستون‌ها — «خودرو | بازار (۲۴ ساعت) | کارخانه» × دو بلوک */
 const COLHDR_H = 58;
 const SECTION_H = 54;
-/** سطر خودرو — تک‌خط در نام/بازار؛ کارخانه دو خط (قیمت + اختلاف ریز) */
-const ROW_H = 78;
+/** سطر خودرو — تک‌خط در نام/بازار؛ کارخانه دو خط (قیمت + اختلاف ریز)؛
+ *  ۷۸→۹۴ (۳ دسامبر): فونت‌های درشت‌تر جا بگیرند — متن خواناتر = کیفیت ادراکی بالاتر */
+const ROW_H = 94;
 const PAD = 32;
 /** فاصلهٔ میان دو بلوک سه‌ستونی */
 const BLOCK_GAP = 26;
 const FOOTER_H = 78;
-/** بیشینهٔ نویسهٔ نام مدل در ستون باریک بلوک */
-const TITLE_MAX_CHARS = 16;
-/** سقف ردیف خودرو روی کارت — ۱۰→۴۰ (۲۳ نوامبر)؛ نصفش در هر بلوک می‌نشیند (۲۴ نوامبر) */
-const MAX_CARS = 40;
+/** بیشینهٔ نویسهٔ نام مدل در ستون باریک بلوک — ۱۶→۱۳ (۳ دسامبر): فونت درشت‌تر */
+const TITLE_MAX_CHARS = 13;
+/** سقف ردیف خودرو روی کارت — ۴۰→۳۰ (۳ دسامبر): کارت کوتاه‌تر = متن درشت‌تر و خواناتر؛
+ *  مازاد همان‌جا «+N مدل دیگر» می‌شود و در گزارش متنی می‌آید */
+const MAX_CARS = 30;
 /** عرض هر بلوک سه‌ستونی */
 const BLOCK_W = Math.floor((W - PAD * 2 - BLOCK_GAP) / 2); // ۴۹۵
 
@@ -151,7 +158,7 @@ function blockRowsSvg(rows: MarketRow[], blockRight: number, yStart: number): st
   rows.forEach((r, i) => {
     const ry = yStart + i * ROW_H;
     const bg = i % 2 === 0 ? '#102941' : '#0d2135';
-    const cy = ry + 47; // خط تک‌متن نام/بازار
+    const cy = ry + 54; // خط تک‌متن نام/بازار — ۴۷→۵۴ با ردیف بلندتر ۹۴px (۳ دسامبر)
     const title = r.title.length > TITLE_MAX_CHARS ? `${r.title.slice(0, TITLE_MAX_CHARS - 1)}…` : r.title;
     // درصد ۲۴ساعته — داخل پرانتز کنار قیمت بازار (ادغام ستون چهارم — خواستهٔ ۲۴ نوامبر)؛
     // علامت +/− داخل پرانتز + رنگ سبز/قرمز جهت را می‌رساند (فلش برداری در این تنگا جا ندارد)
@@ -162,11 +169,11 @@ function blockRowsSvg(rows: MarketRow[], blockRight: number, yStart: number): st
     const gapColor = r.gapUp === null || r.gapUp ? '#fbbf24' : '#4ade80';
     out.push(`
   <rect x="${a.blockL}" y="${ry}" width="${BLOCK_W}" height="${ROW_H - 12}" rx="12" fill="${bg}"/>
-  <text x="${a.nameR}" y="${cy}" font-size="21" fill="#e8f1fa" text-anchor="end">${rtl(esc(title))}</text>
-  <text x="${a.mktR}" y="${cy}" font-size="21" font-weight="700" fill="#ffffff" text-anchor="end">${'\u202B'}${esc(r.value)} <tspan font-size="16" font-weight="400" fill="${pctColor}">(${pctInner})</tspan>${'\u202C'}</text>
+  <text x="${a.nameR}" y="${cy}" font-size="28" font-weight="600" fill="#e8f1fa" text-anchor="end">${rtl(esc(title))}</text>
+  <text x="${a.mktR}" y="${cy}" font-size="28" font-weight="700" fill="#ffffff" text-anchor="end">${'\u202B'}${esc(r.value)} <tspan font-size="21" font-weight="400" fill="${pctColor}">(${pctInner})</tspan>${'\u202C'}</text>
   ${r.official
-    ? `<text x="${a.offR}" y="${ry + 33}" font-size="18" fill="#9fc3e8" text-anchor="end">${rtl(esc(r.official))}</text>${r.gapAbs && r.gapPct && r.gapUp !== null ? `<text x="${a.offR}" y="${ry + 58}" font-size="14" fill="${gapColor}" text-anchor="end">${rtl(`اختلاف ${esc(r.gapAbs)} (${esc(r.gapPct)})`)}</text>` : ''}`
-    : `<text x="${a.offR}" y="${cy}" font-size="21" fill="#7fa8c6" text-anchor="end">${rtl('—')}</text>`}`);
+    ? `<text x="${a.offR}" y="${ry + 36}" font-size="23" font-weight="600" fill="#9fc3e8" text-anchor="end">${rtl(esc(r.official))}</text>${r.gapAbs && r.gapPct && r.gapUp !== null ? `<text x="${a.offR}" y="${ry + 68}" font-size="18" fill="${gapColor}" text-anchor="end">${rtl(`اختلاف ${esc(r.gapAbs)} (${esc(r.gapPct)})`)}</text>` : ''}`
+    : `<text x="${a.offR}" y="${cy}" font-size="28" fill="#7fa8c6" text-anchor="end">${rtl('—')}</text>`}`);
   });
   return out.join('\n');
 }
@@ -185,24 +192,24 @@ export function makeMarketCardSvg(input: MarketCardInput): string {
   // سربرگ — عنوان + تاریخ + اسلات
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
-  <text x="${W - PAD}" y="74" font-size="42" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('گزارش بازار خودرو — رصدبان')}</text>
-  <text x="${W - PAD}" y="124" font-size="25" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}`)}</text>`;
+  <text x="${W - PAD}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('گزارش بازار خودرو — رصدبان')}</text>
+  <text x="${W - PAD}" y="126" font-size="28" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}`)}</text>`;
 
   // سطر عنوان ستون‌های هر دو بلوک — «خودرو | بازار (۲۴ ساعت) | کارخانه»
   const rightA = blockAnchors(W - PAD);
   const leftA = blockAnchors(PAD + BLOCK_W);
   const colHdr = (a: { nameR: number; mktR: number; offR: number; blockL: number }) => `
   <rect x="${a.blockL}" y="${HEADER_H + 6}" width="${BLOCK_W}" height="${COLHDR_H - 12}" rx="12" fill="#123a5e"/>
-  <text x="${a.nameR}" y="${HEADER_H + 40}" font-size="20" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('خودرو')}</text>
-  <text x="${a.mktR}" y="${HEADER_H + 40}" font-size="20" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('بازار (۲۴ ساعت)')}</text>
-  <text x="${a.offR}" y="${HEADER_H + 40}" font-size="20" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('کارخانه')}</text>`;
+  <text x="${a.nameR}" y="${HEADER_H + 40}" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('خودرو')}</text>
+  <text x="${a.mktR}" y="${HEADER_H + 40}" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('بازار (۲۴ ساعت)')}</text>
+  <text x="${a.offR}" y="${HEADER_H + 40}" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('کارخانه')}</text>`;
 
   // سربرگ بخش — سهمگون روی هر دو بلوک
   const secY = HEADER_H + COLHDR_H;
   const section = `
   <rect x="${PAD}" y="${secY}" width="${W - PAD * 2}" height="${SECTION_H - 14}" rx="12" fill="#164a75"/>
-  <text x="${W - PAD - 20}" y="${secY + 31}" font-size="25" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('خودرو — بازار آزاد • مرتب از ارزان به گران')}</text>
-  <text x="${PAD + 20}" y="${secY + 31}" font-size="20" fill="#9fc3e8" text-anchor="start">${rtl('ستون‌های راست: ارزان‌تر • چپ: گران‌تر')}</text>`;
+  <text x="${W - PAD - 20}" y="${secY + 34}" font-size="28" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('خودرو — بازار آزاد • مرتب از ارزان به گران')}</text>
+  <text x="${PAD + 20}" y="${secY + 34}" font-size="22" fill="#9fc3e8" text-anchor="start">${rtl('ستون‌های راست: ارزان‌تر • چپ: گران‌تر')}</text>`;
 
   const rowsStart = secY + SECTION_H;
   const bodySvg = blockRowsSvg(right, W - PAD, rowsStart) + '\n' + blockRowsSvg(left, PAD + BLOCK_W, rowsStart);
@@ -210,13 +217,13 @@ export function makeMarketCardSvg(input: MarketCardInput): string {
   const rowsEnd = rowsStart + rowsMax * ROW_H;
   const moreSvg =
     more > 0
-      ? `<text x="${W / 2}" y="${rowsEnd + 32}" font-size="22" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(more))} مدل دیگر در گزارش متنی`)}</text>`
+      ? `<text x="${W / 2}" y="${rowsEnd + 34}" font-size="24" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(more))} مدل دیگر در گزارش متنی`)}</text>`
       : '';
 
   const footerY = H - 30;
   const footer = `
-  <text x="${W - PAD}" y="${footerY}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • کارخانه/نمایندگی: باما')}</text>
-  <text x="${PAD}" y="${footerY}" font-size="19" fill="#6f93b4" text-anchor="start">${rtl('درصد داخل پرانتز = تغییر نسبت به دیروز ساعت ۱۵')}</text>`;
+  <text x="${W - PAD}" y="${footerY}" font-size="22" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • کارخانه/نمایندگی: باما')}</text>
+  <text x="${PAD}" y="${footerY}" font-size="22" fill="#6f93b4" text-anchor="start">${rtl('درصد داخل پرانتز = تغییر نسبت به دیروز ساعت ۱۵')}</text>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
   <defs>

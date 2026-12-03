@@ -271,9 +271,12 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).not.toContain('flushSpecialNightQueue');
   });
 
-  test('ساعت سکوت — هر دو اسلات بسته (خبر/توییت) و اطلاعیهٔ فروش گیت سکوت دارند', () => {
+  test('ساعت سکوت — اسلات بستهٔ خبر و اطلاعیهٔ فروش گیت سکوت دارند (اسلات بستهٔ توییت حذف شد — ۳ دسامبر)', () => {
     expect(src).toContain('Boolean(newsSlotKey) && !quietNow && queue.length > 0');
-    expect(src).toContain('if (tweetSlotKey && !quietNow && tweetQueue.length > 0) {');
+    // ۳ دسامبر: بستهٔ جداگانهٔ توییت حذف شد — توییت‌های کلیدواژه‌ای بلافاصله می‌روند و
+    // نگه‌داشتنی‌های شب فقط صف سحرگاهی را پر می‌کنند؛ اسلات توییت دیگر وجود ندارد
+    expect(src).not.toContain('if (tweetSlotKey && !quietNow && tweetQueue.length > 0) {');
+    expect(src).toContain('بستهٔ جداگانهٔ توییت حذف شد');
     expect(src).toContain('if (bundleMode && !quietNow) await runSaleAlerts(state, summary);');
   });
 
@@ -297,9 +300,10 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).not.toContain('fetchRadarGif(');
     expect(src).toContain('daily.lastForecastMapKey = fcRainKey;');
   });
-  test('ورک‌فلو — ساعت سکوت و اسلات سحرگاهی پیکربندی شده‌اند', () => {
+  test('ورک‌فلو — ساعت سکوت و اسلات سحرگاهی پیکربندی شده‌اند (۰۵:۰۰ — خواستهٔ ۳ دسامبر)', () => {
     expect(yml).toContain("QUIET_START_HOUR: '0'");
     expect(yml).toContain("QUIET_END_HOUR: '6'");
-    expect(yml).toContain("DAWN_SUMMARY_HHMM: '05:30'");
+    expect(yml).toContain("DAWN_SUMMARY_HHMM: '05:00'"); // «سحرگاهی در ساعت 5 صبح» — ۳ دسامبر
+    expect(yml).toContain("NEWS_SLOT_MINUTES: '30'"); // بستهٔ خبری هر ۳۰ دقیقه — ۳ دسامبر
   });
 });

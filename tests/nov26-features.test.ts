@@ -277,25 +277,39 @@ describe('intakeVerdict — حکم یکپارچهٔ ورودی', () => {
 });
 
 describe('filterNewsIntake — پالایهٔ یکپارچهٔ دسته‌ای (نمونه‌های واقعی کاربر)', () => {
-  test('تفکیک چهار دستهٔ رد + نگه‌داشتن سالم‌ها + سهمیهٔ حداقل', () => {
+  test('تفکیک دسته‌های رد + سپر کلیدواژه (خواستهٔ ۳ دسامبر: «هیچ خبر کلیدواژه‌دار حذف نشه»)', () => {
     const items = [
-      { text: ISNA_HOSPITAL },      // کم‌اهمیت (۴۰) — اما با سهمیهٔ حداقل (۳) بهترینِ زیر آستانه می‌ماند
+      { text: ISNA_HOSPITAL },      // کم‌اهمیت (۴۰) و بی‌کلیدواژه — حذف (minKeep=0 استقرار)
       { text: DONATION_AD },        // تبلیغ
       { text: 'ترامپ در توییتر نوشت: ایران آماده مذاکره است.' }, // توییت‌نما
-      { text: ETEKAF },              // کم‌اهمیت (۱۳) — حذف قطعی
-      { text: TANKER },              // مهم — می‌ماند
-      { text: BESSENT },             // مهم — می‌ماند
-      { text: 'جنگ جهانی دوم در سال ۲۰۰۳ آغاز شد و کشتار و ویرانی گسترده به بار آورد و تاریخ جهان عوض شد' }, // ناساز تاریخی
+      { text: ETEKAF },              // کم‌اهمیت (۱۳) و بی‌کلیدواژه — حذف قطعی
+      { text: TANKER },              // مهم + کلیدواژهٔ نفت — می‌ماند
+      { text: BESSENT },             // مهم + کلیدواژه — می‌ماند
+      { text: 'جنگ جهانی دوم در سال ۲۰۰۳ آغاز شد و کشتار و ویرانی گسترده به بار آورد و تاریخ جهان عوض شد' }, // ناساز تاریخی (کلیدواژه هم دارد — دروغ، حذف)
     ];
-    const r = filterNewsIntake(items, { threshold: 55, minKeep: 3 });
+    const r = filterNewsIntake(items, { threshold: 55, minKeep: 0 });
     expect(r.droppedAds.length).toBe(1);
     expect(r.droppedTweetRelay.length).toBe(1);
     expect(r.droppedHistory.length).toBe(1);
-    expect(r.droppedLowImportance.length).toBe(1); // فقط اعتکاف (۱۳) — ایسنا (۴۰) بهترینِ زیر آستانه و با سهمیهٔ حداقل ماند
-    expect(r.kept.length).toBe(3);
+    expect(r.droppedLowImportance.length).toBe(2); // ایسنا (۴۰) + اعتکاف (۱۳) — هر دو بی‌کلیدواژه
+    expect(r.kept.length).toBe(2);
     expect(r.kept.map((x) => x.text)).toContain(TANKER);
     expect(r.kept.map((x) => x.text)).toContain(BESSENT);
-    expect(r.kept.map((x) => x.text)).toContain(ISNA_HOSPITAL); // سهمیهٔ حداقل — گرسنگی ممنوع
+  });
+
+  test('سپر کلیدواژه — خبرِ کلیدواژه‌دارِ «کم‌اهمیت» هرگز حذف نمی‌شود (خواستهٔ ۳ دسامبر)', () => {
+    const r = filterNewsIntake(
+      [
+        { text: 'نفت خام رو به افزایش گذاشت' },          // امتیاز پایین + کلیدواژهٔ نفت
+        { text: 'بیتکوین امروز رکورد زد' },             // کلیدواژهٔ بیتکوین
+        { text: 'ثبت‌نام مسابقه فرهنگی آغاز شد' },        // بی‌کلیدواژه کم‌اهمیت
+      ],
+      { threshold: 55, minKeep: 0 },
+    );
+    expect(r.kept.length).toBe(2);
+    expect(r.kept.map((x) => x.text)).toContain('نفت خام رو به افزایش گذاشت');
+    expect(r.kept.map((x) => x.text)).toContain('بیتکوین امروز رکورد زد');
+    expect(r.droppedLowImportance.length).toBe(1); // فقط بی‌کلیدواژه
   });
 
   test('بدون سهمیهٔ حداقل (minKeep=0) همهٔ زیر آستانه می‌افتند', () => {
@@ -323,7 +337,7 @@ describe('تنظیمات موتور ورودی خبر (bale-bot.yml + CFG)', () 
     // ممیزی ۲۷ نوامبر — سهمیهٔ حداقل ۳→۰ («اخبار بی‌اهمیت رو دیگه منتشر نکنی») +
     // سپر سوم حجم: سقف روزانهٔ انتشار خبر
     expect(yml).toContain("NEWS_INTAKE_MIN_KEEP: '0'");
-    expect(yml).toContain("NEWS_DAILY_MAX_ITEMS: '96'");
+    expect(yml).toContain("NEWS_DAILY_MAX_ITEMS: '200'"); // ۹۶→۲۰۰ (۳ دسامبر) — اسلات‌های نیم‌ساعته
     expect(yml).toContain("ATTRIBUTION_VERIFY_MAX: '6'");
     expect(yml).not.toContain("NEWS_BUNDLE_MAX_ITEMS: '24'");
   });

@@ -48,14 +48,15 @@ describe('منبع @khabarnamehir + خط لولهٔ راستی‌آزمایی (�
     expect(sources.length).toBeGreaterThanOrEqual(80);
   });
 
-  test('سوپرپرامپت تحلیل جامع — «راستی‌آزمایی» و تطبیق اجباری صریح است (یکبار با هوش مصنوعی)', () => {
-    expect(DEFAULT_SYSTEM_GEO).toContain('تطبیق');
-    expect(DEFAULT_SYSTEM_GEO).toContain('به‌اجبار با منبع تطبیق');
-    expect(DEFAULT_SYSTEM_GEO).toContain('موردِ بی‌خاستگاه');
-    // پیکرهٔ یکپارچه: کانال‌های چپ و راست + خبرگزاری‌ها و توییت‌ها (وزن ~۶۰٪)
-    expect(DEFAULT_SYSTEM_GEO).toContain('کانال‌های چپ و راست');
-    expect(DEFAULT_SYSTEM_GEO).toContain('خبرگزاری‌ها/توییت‌ها');
-    expect(DEFAULT_SYSTEM_GEO).toContain('وزن ~۶۰٪');
+  test('سوپرپرامپت تحلیل جامع — «فقط تحلیل» خالص؛ وفاداری و بی‌طرفی صریح (خواستهٔ ۳ دسامبر)', () => {
+    expect(DEFAULT_SYSTEM_GEO).toContain('فقط تحلیل');
+    expect(DEFAULT_SYSTEM_GEO).toContain('هیچ فهرست رویداد');
+    expect(DEFAULT_SYSTEM_GEO).toContain('بی‌طرفی مطلق');
+    expect(DEFAULT_SYSTEM_GEO).toContain('کانال‌های چپ و راست'); // رصد دو طیف همچنان محور است
+    expect(DEFAULT_SYSTEM_GEO).toContain('زبان ساده');
+    // «فاقد خبر» — نشانه‌های فهرست خبری حذف شده‌اند (خواستهٔ ۳ دسامبر)
+    expect(DEFAULT_SYSTEM_GEO).not.toContain('🗂 رویدادهای کلیدی');
+    expect(DEFAULT_SYSTEM_GEO).not.toContain('وزن ~۶۰٪');
   });
 });
 
@@ -165,11 +166,11 @@ describe('خاموشی صریح اسلات‌ها و حافظهٔ وزنی (خو
     expect(wm.weekCount).toBe(0);
   });
 
-  test('workflow — DIGEST_HOURS و NIGHTLY_HOURS با none خاموش؛ GEO_HOURS سه‌تایی ۰۶/۱۴/۲۲', () => {
+  test('workflow — DIGEST_HOURS و NIGHTLY_HOURS با none خاموش؛ GEO_HOURS سه‌گانهٔ ۰۹/۱۳/۲۱ (خواستهٔ ۳ دسامبر)', () => {
     const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
     expect(yml).toContain("DIGEST_HOURS: 'none'");
     expect(yml).toContain("NIGHTLY_HOURS: 'none'");
-    expect(yml).toContain("GEO_HOURS: '6,14,22'");
+    expect(yml).toContain("GEO_HOURS: '9,13,21'"); // صبحگاهی ۰۹ / ظهرگاهی ۱۳ / شامگاهی ۲۱ (سحرگاهی ۰۵ = خلاصهٔ سحرگاهی)
   });
 
   test('نقد زمان‌بندی — بازار و نمودار فقط یکبار در روز ساعت ۱۵ (خواستهٔ ۲۳ نوامبر)؛ صبح ۰۵:۴۵؛ هواشناسی ۲۱:۳۰', () => {

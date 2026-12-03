@@ -169,14 +169,16 @@ describe('chunkHourlyMessage — بدون سربرگ زمانی، ادامه ب�
 // ---------- سوپرپرامپت و چرخش تأمین‌کنندگان ----------
 
 describe('سوپرپرامپت ساعتی — پوشش الزامات کاربر', () => {
-  test('پرامپت پیش‌فرض کامل است — تجمیع، تیک، بیان ساده، تحلیل، تاریخچه، ضدتزریق', () => {
+  test('پرامپت پیش‌فرض کامل است — تجمیع، تیک، زبان ساده، تاریخچه، ضدتزریق (خواستهٔ ۳ دسامبر: بدون بخش تحلیل)', () => {
     expect(DEFAULT_SYSTEM_HOURLY).toContain('تجمیع');
     expect(DEFAULT_SYSTEM_HOURLY).toContain('✅');
-    expect(DEFAULT_SYSTEM_HOURLY).toContain('به زبان ساده'.replace('به زبان ساده', 'ساده'));
-    expect(DEFAULT_SYSTEM_HOURLY).toContain('🔍 تحلیل');
+    expect(DEFAULT_SYSTEM_HOURLY).toContain('زبان ساده'); // خواستهٔ ۳ دسامبر: «خلاصه نویسی با زبان ساده»
     expect(DEFAULT_SYSTEM_HOURLY).toContain('تحلیل‌های ساعات پیشین');
     expect(DEFAULT_SYSTEM_HOURLY).toContain('دستور به شما داشت'); // ضدتزریق
     expect(DEFAULT_SYSTEM_HOURLY).toContain('بی‌طرفی');
+    // بخش تحلیلی حذف شد — تحلیل فقط در بخش‌های چهارگانهٔ تحلیلی می‌آید (خواستهٔ ۳ دسامبر)
+    expect(DEFAULT_SYSTEM_HOURLY).not.toContain('🔍 تحلیل');
+    expect(DEFAULT_SYSTEM_HOURLY).toContain('بخش تحلیل و هر متن اضافهٔ دیگر ممنوع');
   });
   test('override پرامپت ساعتی از bot/prompts.json (کلید hourly)', () => {
     const pf = parsePromptFile(JSON.stringify({ hourly: 'سوپرپرامپت آزمایشی. '.repeat(40) }));

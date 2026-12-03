@@ -1,0 +1,264 @@
+/**
+ * خواستهٔ کاربر ۳ دسامبر ۲۰۲۶ — بستهٔ دوم (تست‌های ساختاری و خالص):
+ *  ۱) توییت‌ها: «کل توییتهای افراد تاثیر گذار شامل کلمات: ایران یا جنگ یا موشک یا صلح یا تجاوز یا
+ *     انهدام یا حماس یا حوثی یا حزب الله یا هرمز یا محاصره یا نفت یا بیتکوین یا هرچی بنظرت به
+ *     اینها مربوطه رو هر 10 دقیقه دریافت کن و چک کن و اگر اینها داخلشون بود بلافاصله منتشر کن …
+ *     دیگه توییتهای غیر مرتبط و مهم رو نمیخوام بازنشر کنی» — حذف کامل بستهٔ ۲-۳ساعتهٔ توییت.
+ *  ۲) «کیفیت عکس قیمت ماشینها خیلی کمه زیادش کن» — متن درشت‌تر + کارت کوتاه‌تر.
+ *  ۳) «اطلاعیه فروش خودرو نمیخوام عکس باشه همون متن باشه … لینک بخشنامه رو هم در آخر بزار».
+ *  ۴) چهار بخش تحلیلی «فاقد خبر» (۰۵/۰۹/۱۳/۲۱) + بستهٔ خبری تصویری هر ۳۰ دقیقه با عکس خودِ خبر.
+ */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { isTopicKeywordText, isWarNewsText, isBreakingTweetText } from '../bot/breaking';
+import { intakeVerdict, filterNewsIntake } from '../bot/news-intake';
+import { periodicSlotKey } from '../bot/bundle';
+import { makeMarketCardSvg } from '../bot/market-card';
+import { DEFAULT_SYSTEM_GEO, geoDaypartLabel } from '../bot/geo';
+import { DEFAULT_SYSTEM_HOURLY } from '../bot/hourly';
+import { DEFAULT_SYSTEM_DAWN } from '../bot/bot';
+import { renderNewsCardPng } from '../bot/news-card';
+
+const SRC = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
+const YML = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
+const BREAKING = readFileSync(resolve(import.meta.dir, '../bot/breaking.ts'), 'utf8');
+
+// ---------- (۱) گیت کلیدواژهٔ موضوعی — ۱۳ واژهٔ کاربر + خویشاوندان ----------
+
+describe('گیت کلیدواژهٔ موضوعی — ۱۳ واژهٔ کاربر (خواستهٔ ۳ دسامبر)', () => {
+  test('هر ۱۳ واژهٔ نام‌بردهٔ کاربر — فارسی', () => {
+    const words = ['ایران', 'جنگ', 'موشک', 'صلح', 'تجاوز', 'انهدام', 'حماس', 'حوثی', 'حزب الله', 'هرمز', 'محاصره', 'نفت', 'بیتکوین'];
+    for (const w of words) {
+      expect(isTopicKeywordText(`گزارش تازه درباره ${w} منتشر شد`)).toBe(true);
+    }
+  });
+
+  test('خویشاوندان نزدیک — «هرچی بنظرت به اینها مربوطه»', () => {
+    for (const t of [
+      'آتش بس غزه امضا شد', 'رمزارزها امروز صعودی شدند', 'ارز دیجیتال رکورد زد',
+      'پدافند اسرائیل موشک‌ها را رهگیری کرد', 'غزه زیر بمباران', 'صهیونیست‌ها اعلام کردند',
+      'اوپک تولید نفت را کاهش داد', 'بشکه نفت گران شد', 'تهاجم نظامی جدید',
+      'کریپتو سقوط کرد', 'جنگنده‌های دشمن پهپاد شلیک کردند', 'بلوکه شدن تنگه',
+    ]) {
+      expect(isTopicKeywordText(t)).toBe(true);
+    }
+  });
+
+  test('چندزبانه — انگلیسی/عربی/عبری', () => {
+    expect(isTopicKeywordText('Bitcoin hits new all-time high')).toBe(true);
+    expect(isTopicKeywordText('Oil prices surge after OPEC meeting')).toBe(true);
+    expect(isTopicKeywordText('Hamas and Israel reach ceasefire in Gaza')).toBe(true);
+    expect(isTopicKeywordText('Houthi forces target ship near Hormuz')).toBe(true);
+    expect(isTopicKeywordText('Peace talks resume in the region')).toBe(true);
+    expect(isTopicKeywordText('هدنة جديدة في غزة')).toBe(true);
+    expect(isTopicKeywordText('الحوثي يعلن استهداف سفينة')).toBe(true);
+    expect(isTopicKeywordText('نفط الخليج يرتفع')).toBe(true);
+    expect(isTopicKeywordText('החיזבאללה תקף בטילים')).toBe(true);
+  });
+
+  test('منفی‌های کاذب — واژه‌های مشابه اما بی‌ربط رد می‌شوند', () => {
+    for (const t of [
+      'هشدار هوای آلوده شهر — warning hardware', // war درون warning
+      'جشنواره فیلم فجر با حماسه حماسی آغاز شد', // حماسه/حماسی ≠ حماس
+      'السلام علیکم ورحمة الله وبرکاته', // تعارف ≠ صلح
+      'ایران‌خودرو پیش‌فروش دیگو را آغاز کرد', // برند تجاری
+      'تورم بازار سهام رکورد زد', // اقتصاد عمومی
+      'مسابقه دوچرخه‌ای جنگل‌های شمال', // جنگل
+    ]) {
+      expect(isTopicKeywordText(t)).toBe(false);
+    }
+  });
+
+  test('گیت موضوعی فراگیرتر از گیت‌های جنگ و فوری است (فراصفت)', () => {
+    // نفت/بیتکوین/صلح/حماس فقط در گیت موضوعی‌اند؛ جنگ/ایران در همه
+    expect(isTopicKeywordText('نفت گران شد') && !isWarNewsText('نفت گران شد')).toBe(true);
+    expect(isTopicKeywordText('صلح نزدیک است') && !isBreakingTweetText('صلح نزدیک است')).toBe(true);
+    expect(isWarNewsText('بمباران پدافندی')).toBe(true); // گیت جنگ سر جایش
+    expect(isBreakingTweetText('Iran attacked')).toBe(true); // گیت فوری سر جایش
+  });
+
+  test('گیت در breaking.ts تعریف و در bot.ts مصرف می‌شود', () => {
+    expect(BREAKING).toContain('export function isTopicKeywordText');
+    expect(SRC).toContain('isTopicKeywordText(fa)');
+    expect(SRC).toContain('isTopicKeywordText,');
+  });
+});
+
+// ---------- (۲) خط لولهٔ توییت — فقط کلیدواژه‌ای، بلافاصله، بدون بسته ----------
+
+describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصله (خواستهٔ ۳ دسامبر)', () => {
+  test('توییت بدون کلیدواژه هرگز منتشر/صف نمی‌شود — فقط «دیده‌شده» علامت می‌خورد', () => {
+    expect(SRC).toContain('if (!isTopicKeywordText(fa) && !(orig ? isTopicKeywordText(orig) : false)) {');
+    expect(SRC).toContain('offTopicTweets++');
+    expect(SRC).toContain('هیچ صف، هیچ بسته، هیچ انتشار');
+  });
+
+  test('کارت توییت کلیدواژه‌ای همان چرخه — «بلافاصله» (≤ ۱۰ دقیقه)', () => {
+    expect(SRC).toContain('kwTweets.push({ idKey, c, fa, orig }); // کارت توییت همین چرخه — «بلافاصله»');
+    expect(SRC).toContain('renderTweetCardPng({ date: kwDate, items: paged[kp]!');
+  });
+
+  test('بستهٔ جداگانهٔ توییت (۲-۳ساعته) به‌کلی حذف شد', () => {
+    expect(SRC).not.toContain('if (tweetSlotKey && !quietNow && tweetQueue.length > 0) {');
+    expect(SRC).toContain('بستهٔ جداگانهٔ توییت حذف شد');
+    expect(YML).not.toContain('TWEET_OFFSET_HOURS');
+    expect(SRC).not.toContain('CFG.tweetOffsetHours');
+  });
+
+  test('همهٔ حساب‌ها هر چرخهٔ ۱۰دقیقه‌ای چک می‌شوند — «هر 10 دقیقه دریافت کن و چک کن»', () => {
+    expect(YML).toContain("TWEET_ACCOUNTS_PER_CYCLE: '40'");
+    expect(SRC).toContain('Math.min(60, Number(process.env.TWEET_ACCOUNTS_PER_CYCLE');
+  });
+
+  test('نگه‌داشتنیِ ساعت سکوت به صف سحرگاهی می‌رود (پشتیبان‌های شکست = پیام متنی فوری، نه صف)', () => {
+    expect(SRC).toContain('await queueRegularTweet(c, fa, orig, true);');
+    expect(SRC).toContain('for (const b of brBatch) await sendUrgentTweetTextNow(b.c, b.fa, b.orig);');
+  });
+});
+
+// ---------- (۳) بستهٔ خبری تصویری ۳۰دقیقه‌ای با عکس خودِ خبر ----------
+
+describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خود خبر + خلاصهٔ ۳خطی (خواستهٔ ۳ دسامبر)', () => {
+  test('دورهٔ اسلات ۳۰ دقیقه — اسلات‌های :۰۰ و :۳۰', () => {
+    expect(SRC).toContain('newsSlotMinutes');
+    expect(YML).toContain("NEWS_SLOT_MINUTES: '30'");
+    expect(periodicSlotKey('2026-12-03', 10, 0, 30)).toBe('2026-12-03T00:00');
+    expect(periodicSlotKey('2026-12-03', 29, 0, 30)).toBe('2026-12-03T00:00');
+    expect(periodicSlotKey('2026-12-03', 31, 0, 30)).toBe('2026-12-03T00:30');
+    expect(periodicSlotKey('2026-12-03', 59, 0, 30)).toBe('2026-12-03T00:30');
+    expect(periodicSlotKey('2026-12-03', 75, 0, 30)).toBe('2026-12-03T01:00');
+    expect(periodicSlotKey('2026-12-03', 90, 0, 30)).toBe('2026-12-03T01:30');
+  });
+
+  test('عکس خودِ خبر — فیلد imageUrl از صف تا عکس+کپشن', () => {
+    expect(SRC).toContain('imageUrl: q.imageUrl');
+    expect(SRC).toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
+    expect(SRC).toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
+    expect(SRC).toContain('عکس خودِ خبر'); // لاگ ارسال
+  });
+
+  test('هیچ کارت بنفش «متن کامل» و هیچ بست خام در مسیر خبر — «گفتم فقط کلید واژها - بعدش خلاصه نویسی … بعد با عکس انتشار»', () => {
+    const saleStart = SRC.indexOf('export async function runSaleAlerts');
+    const newsBlock = SRC.slice(SRC.indexOf('const newsSlotKey = dailyCapReached'), SRC.indexOf('// ── بستهٔ جداگانهٔ توییت حذف شد'));
+    expect(newsBlock).not.toContain('renderFullTextCardPages'); // کارت بنفش حذف
+    expect(newsBlock).not.toContain('FULLTEXT_NEWS_TITLE');
+    expect(newsBlock).toContain('هیچ خام‌ارسالی'); // شکست مدل = صف می‌ماند
+    expect(saleStart).toBeGreaterThan(0);
+  });
+
+  test('خبر کلیدواژه‌دار از گیت اهمیت عبور بی‌قید می‌کند — «هیچ خبری که اون کلید واژه ها رو داره حذف نشه»', () => {
+    expect(intakeVerdict('جنگ تجاری نفت شدت گرفت', { threshold: 90 })).toEqual(expect.objectContaining({ ok: true }));
+    expect(intakeVerdict('نمایشگاه گل و گیاه استان', { threshold: 55 }).ok).toBe(false);
+    const r = filterNewsIntake(
+      [{ text: 'هرمز دوباره بسته شد' }, { text: 'ثبت‌نام مسابقه استانی' }, { text: 'بیتکوین صعود کرد' }],
+      { threshold: 55, minKeep: 0 },
+    );
+    expect(r.kept.length).toBe(2);
+    expect(r.droppedLowImportance.length).toBe(1);
+  });
+
+  test('پرامپت ساعتی: خلاصهٔ ۳خطی ساده، بدون بخش تحلیل', () => {
+    expect(DEFAULT_SYSTEM_HOURLY).toContain('زبان ساده');
+    expect(DEFAULT_SYSTEM_HOURLY).toContain('بخش تحلیل و هر متن اضافهٔ دیگر ممنوع');
+    expect(DEFAULT_SYSTEM_HOURLY).not.toContain('🔍 تحلیل\n');
+  });
+});
+
+// ---------- (۴) چهار بخش تحلیلی «فاقد خبر» ----------
+
+describe('چهار بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / شامگاهی ۲۱', () => {
+  test('اسلات‌های ورک‌فلو', () => {
+    expect(YML).toContain("GEO_HOURS: '9,13,21'");
+    expect(YML).toContain("DAWN_SUMMARY_HHMM: '05:00'");
+    expect(YML).toContain('(۰۵ سحرگاهی/۰۹ صبحگاهی/۱۳ ظهرگاهی/۲۱ شامگاهی)');
+  });
+
+  test('برچسب چهارگانه', () => {
+    expect(geoDaypartLabel('2026-12-03T05:00')).toBe('سحرگاهی');
+    expect(geoDaypartLabel('2026-12-03T09:00')).toBe('صبحگاهی');
+    expect(geoDaypartLabel('2026-12-03T13:00')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T21:00')).toBe('شامگاهی');
+  });
+
+  test('پرامپت‌های تحلیلی «فاقد خبر» — فقط تحلیل بی‌طرفانه به زبان ساده', () => {
+    for (const p of [DEFAULT_SYSTEM_GEO, DEFAULT_SYSTEM_DAWN]) {
+      expect(p).toContain('فقط تحلیل');
+      expect(p).toContain('هیچ فهرست رویداد');
+      expect(p).toContain('زبان ساده');
+      expect(p).toContain('بی‌طرفی مطلق');
+      expect(p).not.toContain('🗂 رویدادهای کلیدی');
+      expect(p).not.toContain('📌 رویدادهای کلیدی شب');
+    }
+  });
+});
+
+// ---------- (۵) کیفیت کارت قیمت خودرو ----------
+
+describe('کیفیت کارت قیمت خودرو — متن درشت‌تر (خواستهٔ ۳ دسامبر: «زیادش کن»)', () => {
+  test('فونت‌های درشت‌تر — نام/بازار ۲۸ (قبلاً ۲۱)، کارخانه ۲۳ (قبلاً ۱۸)', () => {
+    const svg = makeMarketCardSvg({
+      date: { weekdayFa: 'دوشنبه', shamsi: '۱۴۰۵/۰۹/۱۲', miladi: '2026-12-03' } as never,
+      slotLabel: 'گزارش روزانه (ساعت ۱۵)',
+      quotes: Array.from({ length: 8 }, (_, i) => ({
+        key: `car:m${i}`, title: `خودروی ${i}`, value: 1e9, unit: 'toman', srcLabel: 'باما', emoji: '🚗',
+        changePct: i, factoryToman: i % 2 ? 8e8 : undefined,
+      })),
+    });
+    expect(svg).toContain('font-size="28"'); // نام/بازار — قبلاً ۲۱
+    expect(svg).toContain('font-size="23"'); // کارخانه — قبلاً ۱۸
+    expect(svg).toContain('font-size="24"'); // سرستون‌ها — قبلاً ۲۰
+    expect(svg).not.toContain('font-size="14"'); // خط اختلاف قدیمی ۱۴ حذف شد
+    expect(svg).not.toContain('font-size="16"'); // درصد داخل پرانتز قدیمی ۱۶ حذف شد
+  });
+});
+
+// ---------- (۶) اطلاعیهٔ فروش — فقط متن + بخشنامه در آخر ----------
+
+describe('اطلاعیهٔ فروش خودرو — متن خالص + لینک بخشنامه (خواستهٔ ۳ دسامبر)', () => {
+  test('هیچ کارت تصویری — فقط پیام متنی', () => {
+    const start = SRC.indexOf('export async function runSaleAlerts');
+    const end = SRC.indexOf('// ---------- پیام‌های روزانه', start);
+    const block = SRC.slice(start, end);
+    expect(block).not.toContain('renderFullTextCardPages');
+    expect(block).not.toContain('sendBalePhotoBytes');
+    expect(block).toContain('sendBaleMessage(CFG.token, t, msg)');
+  });
+
+  test('سه خط زیر متن + بخشنامه در آخر — «هر سه رو بزار … لینک بخشنامه رو هم در آخر بزار»', () => {
+    const start = SRC.indexOf('export async function runSaleAlerts');
+    const end = SRC.indexOf('// ---------- پیام‌های روزانه', start);
+    const block = SRC.slice(start, end);
+    expect(block).toContain('const linkLine = portal');
+    expect(block).toContain('لینک خرید/ثبت‌نام');
+    expect(block).toContain('قیمت فروش کارخانه');
+    expect(block).toContain('قیمت بازار آزاد');
+    expect(block).toContain('const bulletinLine = `📎 بخشنامه: https://t.me/${esc(p.dataPost)}`');
+    const msgAt = block.indexOf('const msg = [');
+    const msgEnd = block.indexOf('].join(', msgAt);
+    const msgBody = block.slice(msgAt, msgEnd);
+    // در «آرایهٔ پیام»: متن ← لینک/کارخانه/بازار (زیر متن) ← بخشنامه (در آخر)
+    expect(msgBody.indexOf('linkLine,')).toBeGreaterThan(msgBody.indexOf('esc(clean.slice'));
+    expect(msgBody.indexOf('factoryLine,')).toBeGreaterThan(msgBody.indexOf('esc(clean.slice'));
+    expect(msgBody.indexOf('marketLine,')).toBeGreaterThan(msgBody.indexOf('esc(clean.slice'));
+    expect(msgBody.indexOf('bulletinLine,')).toBeGreaterThan(msgBody.indexOf('linkLine,'));
+    expect(msgBody.indexOf('bulletinLine,')).toBeGreaterThan(msgBody.indexOf('marketLine,'));
+  });
+});
+
+// ---------- (۷) پشتیبان صادقانه — کارت خبر واقعی رندر می‌شود ----------
+
+describe('پشتیبان تصویری — کارت خبر سرمه‌ای همچنان رندر می‌شود', () => {
+  test('کارت خبر با خلاصهٔ ۳خطی رندر واقعی', async () => {
+    const card = await renderNewsCardPng({
+      date: { weekdayFa: 'چهارشنبه', shamsi: '۱۴۰۵/۰۹/۱۲', miladi: '2026-12-03' } as never,
+      items: [
+        { text: 'موشک‌های جدید در رزمایش امروزی از پایگاهی در جنوب کشور رونمایی شدند.', tick: true, source: 'ایسنا' },
+        { text: 'بیتکوین با عبور از مرز تازه به بالاترین قیمت تاریخ خود رسید.', tick: false, source: 'کریپتونیوز' },
+      ],
+    });
+    expect(card).not.toBeNull();
+    expect(card!.width).toBeGreaterThanOrEqual(1080); // ۳× = ۳۲۴۰
+    expect(card!.png.length).toBeGreaterThan(10_000);
+  });
+});

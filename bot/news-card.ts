@@ -93,7 +93,7 @@ const HEADER_H = 190;
 const BANNER_H = 62;
 const PAD = 36;
 const FOOTER_H = 88;
-const MAX_CHARS_PER_LINE = 56;
+export const MAX_CHARS_PER_LINE = 56;
 
 /** سقف خطوط هر خبر — دو خط معمول + سطر سوم برای کامل‌بودن معنا (خواستهٔ کاربر ۲۰ نوامبر:
  *  «کل کامل اون خبر در ۲ـ۳ خط خلاصه بشه با معنی کامل نه ناقص») */

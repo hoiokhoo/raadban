@@ -18,7 +18,8 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, capitalsSvg, capitalsSvgMeasured, mercProject,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg,
+  capitalsSvg, placeCapitalLabels, placeCapitalLabelsMeasured, provinceNamesSvgMeasured, mercProject,
 } from './iran-map-base';
 import { buildIranGrid, classifyRadarSample, radarColor, num, type RadarCell, type RadarSample } from './iran-radar';
 import { renderGifDensityFor, DENSITY_15X, DENSITY_1X } from './render-scale';
@@ -41,9 +42,13 @@ const TOTAL_H = HEADER_H + MAP_H + FOOTER_H;
  *  دادهٔ واکشی هم‌چنان ساعتی است (forecast_hours=25) — فقط گام نمایش ساعتی شد. */
 export const FORECAST_STEPS: readonly number[] = Array.from({ length: 25 }, (_, i) => i);
 
-/** ضلع لکهٔ «فعلی» بر پایهٔ شدت — بزرگ‌تر از رادار ایستا برای پوشش پیوستهٔ نرم */
+/** ضلع لکهٔ «فعلی» بر پایهٔ شدت — ریز‌تر از نسل پیشین برای نقشهٔ نرم‌تر.
+ *  خواستهٔ ۴ دسامبر ۲۰۲۶: «هر پیکسل رو کوچیک‌تر کن تا نقشهٔ هواشناسی نرم‌تر بشه» —
+ *  گرید ۰٫۷°→۰٫۴° (لکه‌های ~۳ برابر کوچک‌تر و ~۳ برابر بیشتر) + همان تارِ گاوسی
+ *  = میدان پیوستهٔ بارش به‌جای خشم مربع‌های درشت. ضلع ≥ فاصلهٔ گرید (۰٫۴° ≈ ۲۱-۲۷px)
+ *  تا پوشش همیشه پیوسته بماند. */
 export function blobRadius(level: 0 | 1 | 2): number {
-  return [46, 54, 62][level]!;
+  return [28, 34, 40][level]!;
 }
 
 // ---------- واکشی ساعتی چندنقطه‌ای — خالصِ ساختِ نشانی ----------
@@ -92,21 +97,28 @@ export function parseForecastFrames(json: unknown, grid: Array<{ lat: number; lo
 
 // ---------- لایهٔ دادهٔ SVG — خالص ----------
 
-/** لکه‌های نرم بارش/برف/ابری یک فریم — هم‌پوشان و تار (فیلتر گاوسی در SVG فریم). خالص. */
+/** لکه‌های نرم بارش/برف/ابری یک فریم — هم‌پوشان و تار (فیلتر گاوسی در SVG فریم).
+ *  نکتهٔ هم‌مقیاسی ۴ دسامبر (خواستهٔ «نرم‌تر»): کدر بودن هر لایه روی «گروه» نشسته
+ *  نه هر مربع — آلفای گروه بعد از مسطح‌شدن اعمال می‌شود و هم‌پوشانی مربع‌های
+ *  همسایه هیچ کدرشدنِ پلکانی/شطرنجی نمی‌سازد؛ میدان ابری پیوسته و یکدست درمی‌آید.
+ *  خالص. */
 export function makeForecastCellsSvg(cells: RadarCell[]): string {
-  const L: string[] = [];
+  const clouds: string[] = [];
+  const rainSnow: string[] = [];
   for (const c of cells) {
     const [x, y] = mercProject(c.lon, c.lat);
     const cur = classifyRadarSample(c.cur);
     if (cur.kind === 'cloud') {
-      L.push(`<rect x="${(x - 30).toFixed(1)}" y="${(y - 30).toFixed(1)}" width="60" height="60" rx="16" fill="#8ea6bd" opacity="0.22"/>`);
+      clouds.push(`<rect x="${(x - 17).toFixed(1)}" y="${(y - 17).toFixed(1)}" width="34" height="34" rx="10" fill="#8ea6bd"/>`);
     } else if (cur.kind === 'rain' || cur.kind === 'snow') {
       const fill = radarColor(cur.kind, cur.level);
       const s = blobRadius(cur.level);
-      L.push(`<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" rx="${Math.round(s * 0.32)}" fill="${fill}" opacity="0.88"/>`);
+      rainSnow.push(`<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" rx="${Math.round(s * 0.32)}" fill="${fill}"/>`);
     }
   }
-  return L.join('\n  ');
+  const cloudBlock = clouds.length ? `<g opacity="0.22">\n  ${clouds.join('\n  ')}\n  </g>` : '';
+  const rainBlock = rainSnow.length ? `<g opacity="0.88">\n  ${rainSnow.join('\n  ')}\n  </g>` : '';
+  return [cloudBlock, rainBlock].filter(Boolean).join('\n  ');
 }
 
 function esc(s: string): string {
@@ -134,8 +146,11 @@ export function frameClockFromTimes(times: string[] | undefined, t: number): str
 }
 
 /** SVG کامل یک فریم پیش‌بینی — خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده
- *  (capitalsSvgMeasured) — در نبودش همان چینش تخمینی. */
-export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string): string {
+ *  (capitalsSvgMeasured) — در نبودش همان چینش تخمینی. provBlock اختیاری: لایهٔ نام
+ *  استان‌ها درون قلمرو خویش (provinceNamesSvgMeasured).
+ *  ساعت (خواستهٔ ۴ دسامبر: «ساعت رو بزرگ‌تر کن و بیار سمت چپ») — ساعتِ فریم
+ *  بزرگ (فونت ۴۰ ≈ عنوان) در سمت چپ سربرگ؛ برچسب گام زمانی همان‌جا زیرش. */
+export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string, provBlock?: string): string {
   const legendY = HEADER_H - 38;
   const chip = (x: number, color: string) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${color}"/>`;
   const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
@@ -144,7 +159,9 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
   ${txt(MAP_W - 154, 'باران')}${chip(MAP_W - 244, '#f97316')}
   ${txt(MAP_W - 284, 'شدید')}${chip(MAP_W - 354, '#dc2626')}
   ${txt(MAP_W - 394, 'ابری')}${chip(MAP_W - 466, '#8ea6bd')}
-  <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc('پیش‌بینی ۲۴ ساعت آینده — گام ساعتی'))}</text>`;
+  <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc(`${label} • گام ساعتی تا ۲۴ ساعت`))}</text>`;
+  // ساعت فریم — بزرگ و سمت چپ (کنار عنوانِ سمت راست)
+  const clockText = clockFa ? `ساعت ${clockFa}` : label;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W}" height="${TOTAL_H}" viewBox="0 0 ${MAP_W} ${TOTAL_H}">
   <defs>
     ${iranMapClipPath()}
@@ -156,7 +173,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
   <rect width="${MAP_W}" height="${HEADER_H}" fill="#122f4f"/>
   <text x="${MAP_W - 24}" y="56" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('پیش‌بینی ۲۴ ساعتهٔ بارش ایران')}</text>
   <text x="${MAP_W - 24}" y="104" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
-  <text x="${MAP_W - 24}" y="${HEADER_H - 76}" font-family="${FONT_FA}" font-size="23" font-weight="700" fill="#8ef0c0" text-anchor="end">${rtl(esc(`${label}${clockFa ? ` — ساعت ${clockFa}` : ''}`))}</text>
+  <text x="24" y="${HEADER_H - 70}" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#8ef0c0" text-anchor="start">${rtl(esc(clockText))}</text>
   ${legend}
   <g transform="translate(0, ${HEADER_H})">
     ${graticuleSvg()}
@@ -166,6 +183,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
     </g>
     ${provinceBordersSvg()}
     ${iranOutlineSvg()}
+    ${provBlock ?? ''}
     ${capsBlock ?? capitalsSvg()}
   </g>
   <text x="${MAP_W - 24}" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • فقط ایران')}</text>
@@ -187,7 +205,11 @@ export const FORECAST_LAST_DELAY_MS = 1300;
 /** گیف پیش‌بینی ۲۴ساعته — شکست هر مرحله → null صادقانه. */
 export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Promise<ForecastGif | null> {
   try {
-    const grid = buildIranGrid(0.7);
+    // گرید ریزتر (خواستهٔ ۴ دسامبر: «هر پیکسل رو کوچیک‌تر کن تا نقشهٔ هواشناسی
+    // نرم‌تر بشه») — گام ۰٫۷°→۰٫۴°: ~۳ برابر نقطهٔ داده (لکه‌های کوچک‌ترِ بیشتر =
+    // میدان نرم‌تر و دقیق‌تر همان مدل عددی). فاصلهٔ واکشی هم‌چنان تکه‌های ۳۵۰نقطه‌ای
+    // با مکث ۲۵۰ms — مهربان با سرویس عمومی.
+    const grid = buildIranGrid(0.4);
     if (grid.length < 20) return null;
     const perChunk = 350;
     const points: Array<{ lat: number; lon: number }> = grid;
@@ -211,8 +233,11 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
     if (frames.length < 3) return null;
     const sharp = (await import('sharp')).default;
     const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
-    // برچسب‌ها با عرض واقعی اندازه‌گیری‌شده (یک بار برای همهٔ فریم‌ها)
-    const capsBlock = await capitalsSvgMeasured().catch(() => capitalsSvg());
+    // برچسب‌ها با عرض واقعی اندازه‌گیری‌شده (یک بار برای همهٔ فریم‌ها) + لایهٔ نام
+    // استان‌ها درون قلمرو خویش (خواستهٔ ۴ دسامبر) — همین چینش مراکز در هر دو لایه
+    const capsPlaced = await placeCapitalLabelsMeasured().catch(() => placeCapitalLabels());
+    const capsBlock = capitalsSvg(capsPlaced);
+    const provBlock = await provinceNamesSvgMeasured(capsPlaced).catch(() => '');
     // ── کیفیت (خواستهٔ ۲۵ نوامبر: «عکسها کیفیتشون کمه») — فریم‌ها یک بار ساخته می‌شوند و
     //    انکود در بزرگ‌ترین تراکمِ ممکن (۲× → ۱٫۵× → ۱×) تکرار می‌شود تا حجم گیف در سقف
     //    ۸MB بماند: نقشهٔ استان‌ها/متن برداری است؛ ۲× واقعاً شارپ‌تر است؛ ۲۵فریمِ ۲× اگر
@@ -222,7 +247,7 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
       const cells = frames[i];
       if (!cells || cells.length < 10) continue;
       const t = FORECAST_STEPS[i]!;
-      frameSvgs.push(makeForecastFrameSvg(date, cells, frameClockFromTimes(timesRef.v, t), stepLabelFa(t), capsBlock));
+      frameSvgs.push(makeForecastFrameSvg(date, cells, frameClockFromTimes(timesRef.v, t), stepLabelFa(t), capsBlock, provBlock));
     }
     if (frameSvgs.length < 3) return null;
     const encodeAt = async (density: number): Promise<ForecastGif | null> => {

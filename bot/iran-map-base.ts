@@ -256,18 +256,22 @@ export function placeCapitalLabels(caps: ProvinceCap[] = [...PROVINCE_CAPS], wid
 // اندازه می‌گیریم و عرض واقعی (+۸px هالهٔ stroke=۳) به چینش می‌دهیم. شکست اندازه‌گیری →
 // بازگشت به تخمین (همان رفتار قبلی). کش ماژولی — در هر فرایند فقط یک رندر کوچک.
 
-let WIDTH_CACHE: Map<string, number> | null = null;
+/** کش هر اندازهٔ فونت → نام → عرض (برچسب مرکز ۱۷ / نام استان ۱۵ و ۱۳) */
+const WIDTH_CACHES = new Map<number, Map<string, number>>();
 
-/** اندازه‌گیری عرض واقعی نام‌ها با رندر یک SVG خطی — خروجی: نام → عرض px (+۸ هاله). */
-export async function measureLabelWidths(names: string[]): Promise<Map<string, number>> {
-  if (WIDTH_CACHE) return WIDTH_CACHE;
+/** اندازه‌گیری عرض واقعی نام‌ها با رندر یک SVG خطی — خروجی: نام → عرض px (+هالهٔ stroke).
+ *  fontPx: اندازهٔ فونتی که برچسب با آن رندر می‌شود (پیش‌فرض ۱۷ = مراکز استان). */
+export async function measureLabelWidths(names: string[], fontPx = 17): Promise<Map<string, number>> {
+  if (!names.length) return new Map<string, number>();
+  const cached = WIDTH_CACHES.get(fontPx);
+  if (cached) return cached;
   try {
     const sharp = (await import('sharp')).default;
-    const ROW = 34;
-    const W = 400;
-    const MID = 200;
+    const ROW = Math.max(34, Math.round(fontPx * 2));
+    const W = Math.max(400, fontPx * 26);
+    const MID = W / 2;
     const rows = names
-      .map((n, i) => `<text x="${MID}" y="${i * ROW + 24}" font-family="${FONT_FA}" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl(esc(n))}</text>`)
+      .map((n, i) => `<text x="${MID}" y="${i * ROW + 24}" font-family="${FONT_FA}" font-size="${fontPx}" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl(esc(n))}</text>`)
       .join('\n  ');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${names.length * ROW}"><rect width="${W}" height="${names.length * ROW}" fill="#000000"/>\n  ${rows}\n</svg>`;
     const { data, info } = await sharp(Buffer.from(svg)).raw().toBuffer({ resolveWithObject: true });
@@ -283,10 +287,12 @@ export async function measureLabelWidths(names: string[]): Promise<Map<string, n
           if (data[idx]! > 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
         }
       }
-      if (x1 >= x0 && x1 >= 0) map.set(n, x1 - x0 + 1 + 8); // +۸px هالهٔ stroke=۳ از دو طرف
+      // پهنای هالهٔ تیره متن — هم‌مقیاس با فونت (۱۷ → ~۸px از دو طرف)
+      const halo = Math.round(fontPx * 0.47);
+      if (x1 >= x0 && x1 >= 0) map.set(n, x1 - x0 + 1 + halo); // +هالهٔ stroke از دو طرف
     });
     if (map.size === names.length) {
-      WIDTH_CACHE = map;
+      WIDTH_CACHES.set(fontPx, map);
       return map;
     }
     return new Map();
@@ -295,12 +301,18 @@ export async function measureLabelWidths(names: string[]): Promise<Map<string, n
   }
 }
 
+/** چینش مراکز استان با «عرض واقعی اندازه‌گیری‌شده» — شکست اندازه‌گیری → چینش تخمینی.
+ *  جدا از رندر تا چینش نام استان‌ها هم دقیقاً همین برچسب‌ها را رعایت کند. */
+export async function placeCapitalLabelsMeasured(): Promise<PlacedLabel[]> {
+  const m = await measureLabelWidths(PROVINCE_CAPS.map((c) => c.name));
+  const widthOf = (n: string) => m.get(n) ?? estLabelWidth(n);
+  return placeCapitalLabels([...PROVINCE_CAPS], widthOf);
+}
+
 /** برچسب مراکز استان با «عرض واقعی اندازه‌گیری‌شده» — نسخهٔ async برای خط تولید؛
  *  در صورت شکست اندازه‌گیری، همان چینش تخمینی (رفتار قبلی). */
 export async function capitalsSvgMeasured(): Promise<string> {
-  const m = await measureLabelWidths(PROVINCE_CAPS.map((c) => c.name));
-  const widthOf = (n: string) => m.get(n) ?? estLabelWidth(n);
-  return capitalsSvg(placeCapitalLabels([...PROVINCE_CAPS], widthOf));
+  return capitalsSvg(await placeCapitalLabelsMeasured());
 }
 
 // ---------- SVG — خالص ----------
@@ -383,4 +395,226 @@ export function capitalsSvg(placed: PlacedLabel[] = placeCapitalLabels()): strin
   <text x="${p.x.toFixed(1)}" y="${by.toFixed(1)}" font-family="${FONT_FA}" font-size="17" font-weight="700" fill="#f2f8ff" text-anchor="middle">${rtl(esc(p.cap.name))}</text>`;
     })
     .join('\n  ');
+}
+
+// ---------- نام استان‌ها درون قلمرو خویش — خواستهٔ کاربر ۴ دسامبر ۲۰۲۶: ----------
+// «اسم هر استان رو هم تا جای ممکن بنداز داخل محدوده ی استان» — لایهٔ دوم برچسب،
+// آرام‌تر (فونت کوچک‌تر/محوتر) از مراکز استان؛ جعبهٔ نام باید «کاملاً» درون مضلع
+// همان استان بماند و با برچسب مرکز استان و نام استان‌های دیگر برخورد نکند؛
+// استان‌هایی که نامشان با برچسب مرکزشان یکی است (تهران/قم/یزد/…) تکرار نمی‌شوند؛
+// استان‌های ریز که نمی‌گنجند حذف می‌شوند («تا جای ممکن»).
+
+/** برچسب نام استان — یک یا دو خط (نام‌های مرکب دو خطی می‌شوند تا در استان‌های کشیده جا شوند) */
+export interface ProvinceNameLabel {
+  name: string;
+  /** مرکز جعبهٔ متن */
+  x: number;
+  y: number;
+  w: number;
+  size: number;
+  /** خطوط رندر — یک یا دو خط */
+  lines: string[];
+}
+
+/** اندازه‌های فونت نام استان — از بزرگ به کوچک؛ نمی‌گنجد → رد (البرز/چهارمحال/
+ *  کهگیلویه ریزترین استان‌های‌اند — «تا جای ممکن») */
+export const PROVINCE_NAME_SIZES = [15, 13, 12] as const;
+
+/** چیدمان‌های خطی نام — تک‌خطی + همهٔ شکست‌های دوعبده (نمونه: «خراسان رضوی» →
+ *  [«خراسان», «رضوی»])؛ ترتیب: تک‌خطی اول، بعد دوعبدها. خالص تست‌پذیر. */
+export function splitNameLines(name: string): string[][] {
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [[name]];
+  const opts: string[][] = [[name]];
+  for (let i = 1; i < words.length; i++) {
+    opts.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
+  }
+  return opts;
+}
+
+/** مساحت پیکسلی یک حلقه (shoelace) — خالص */
+export function ringAreaPixel(poly: Array<[number, number]>): number {
+  let s = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    s += poly[j]![0]! * poly[i]![1]! - poly[i]![0]! * poly[j]![1]!;
+  }
+  return Math.abs(s) / 2;
+}
+
+/** فاصلهٔ نقطه تا پاره‌خط — خالص */
+export function pointSegDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/** مرکز دیدی (pole of inaccessibility) حلقه — نقطه‌ای درون مضلع با بیشترین فاصله
+ *  تا مرز؛ جست‌وجوی گرید ۸px روی جعبهٔ محصور. جعبهٔ نام استان را حول همین نقطه
+ *  می‌چینیم تا «داخل محدودهٔ استان» بماند. خالص تست‌پذیر. */
+export function polyVisualCenter(poly: Array<[number, number]>): [number, number] {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of poly) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return [0, 0];
+  const STEP = 8;
+  let best: [number, number] = [(minX + maxX) / 2, (minY + maxY) / 2];
+  let bestD = -1;
+  for (let y = minY + STEP / 2; y <= maxY; y += STEP) {
+    for (let x = minX + STEP / 2; x <= maxX; x += STEP) {
+      if (!pointInPolygon(x, y, poly)) continue;
+      let d = Infinity;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        d = Math.min(d, pointSegDist(x, y, poly[j]![0]!, poly[j]![1]!, poly[i]![0]!, poly[i]![1]!));
+        if (d <= bestD) break; // بدتر از بهترینِ فعلی — ادامه بی‌معنی
+      }
+      if (d > bestD) {
+        bestD = d;
+        best = [x, y];
+      }
+    }
+  }
+  return best;
+}
+
+/** کش کاندیدهای داخلی هر حلقه (گام پیش‌فرض ۱۰) — چینش چند اندازه/چیدمان، اسکنِ تکراری بی‌فایده است */
+const INTERIOR_CACHE = new WeakMap<object, Array<[number, number, number]>>();
+const INTERIOR_CACHE_STEP = 10;
+
+/** نقاط کاندید داخل حلقه — همهٔ نقاط گریدِ درون مضلع با «فاصله تا مرز»، مرتب نزولی.
+ *  کاندیدِ نخست همان مرکز دیدی است؛ نقاط بعدی ترتیب «داخلی‌ترین اول» را دارند تا
+ *  استان‌هایی که مرکزشان اشغال شده (برچسب مرکز استان) جای دیگری درون قلمرو بیابند.
+ *  خالص تست‌پذیر. */
+export function interiorCandidates(poly: Array<[number, number]>, step = 10): Array<[number, number, number]> {
+  const useCache = step === INTERIOR_CACHE_STEP;
+  if (useCache) {
+    const cached = INTERIOR_CACHE.get(poly);
+    if (cached) return cached;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of poly) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return [];
+  const out: Array<[number, number, number]> = [];
+  for (let y = minY + step / 2; y <= maxY; y += step) {
+    for (let x = minX + step / 2; x <= maxX; x += step) {
+      if (!pointInPolygon(x, y, poly)) continue;
+      let d = Infinity;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        d = Math.min(d, pointSegDist(x, y, poly[j]![0]!, poly[j]![1]!, poly[i]![0]!, poly[i]![1]!));
+      }
+      out.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, d]);
+    }
+  }
+  out.sort((a, b) => b[2]! - a[2]!);
+  if (useCache) INTERIOR_CACHE.set(poly, out);
+  return out;
+}
+
+/** چینش نام استان‌ها درون قلمرو خودشان — «تا جای ممکن»:
+ *  برای هر استان (به ترتیب مساحت، تنگ‌ترها اول) جعبهٔ متن را روی کاندیدهای داخلیِ
+ *  حلقهٔ بزرگش (داخلی‌ترین نقطه اول — همان مرکز دیدی؛ بعد نقاط بعدی) می‌آزماییم؛
+ *  چیدمان تک‌خطی اول، بعد دوخطی (نام‌های مرکب — جعبهٔ مربع‌تر در استان‌های کشیده
+ *  جا می‌شود)؛ جعبه باید گوشه‌ها + مرکزش درون همان استان بماند و با برچسب
+ *  مراکز استان و نام استان‌های قبلی برخورد نکند. اندازه ۱۵ → ۱۳؛ نمی‌گنجد → حذف.
+ *  خالص تست‌پذیر. */
+export function placeProvinceNameLabels(
+  widthOf: (line: string, size: number) => number,
+  caps: PlacedLabel[] = placeCapitalLabels(),
+  provinces = IRAN_PROVINCES,
+): ProvinceNameLabel[] {
+  const placed: ProvinceNameLabel[] = [];
+  const polysOf = provincePolys();
+  // نام‌هایی که برچسب مرکز استان همین متن را نشان می‌دهد — تکرار لازم نیست
+  const capNames = new Set(caps.map((c) => c.cap.name));
+  const order = [...provinces].sort((a, b) => provincePixelArea(a.nameFa) - provincePixelArea(b.nameFa));
+  for (const prov of order) {
+    if (capNames.has(prov.nameFa)) continue; // «قم» مرکز، «قم» استان — یک برچسب کافی است
+    const polys = polysOf.get(prov.nameFa) || [];
+    if (!polys.length) continue;
+    // حلقه‌های قابل‌اتکا (مساحت ≥ ۲۵۰۰px²) به ترتیب بزرگی — کاندیدهای هرکدام جدا
+    const rings = polys
+      .map((poly) => ({ poly, area: ringAreaPixel(poly) }))
+      .filter((r) => r.area >= 2500)
+      .sort((a, b) => b.area - a.area);
+    if (!rings.length) continue;
+    let done = false;
+    for (const size of PROVINCE_NAME_SIZES) {
+      if (done) break;
+      const lineH = Math.round(size * 1.35);
+      for (const lines of splitNameLines(prov.nameFa)) {
+        if (done) break;
+        const w = Math.max(10, ...lines.map((l) => widthOf(l, size)));
+        const h = lines.length * lineH;
+        for (const { poly } of rings) {
+          if (done) break;
+          const cands = interiorCandidates(poly, 10);
+          for (const [cx, cy, d] of cands) {
+            if (d! < h / 2) break; // کاندیدهای بعدی باز هم کنار مرزترند — بی‌فایده
+            const box = { x: cx! - w / 2, y: cy! - h / 2, w, h };
+            if (box.x < 4 || box.x + box.w > MAP_W - 4 || box.y < 4 || box.y + box.h > MAP_H - 4) continue;
+            if (!boxInsideProvinceStrict(box, polys)) continue; // گوشه‌ها + مرکز درون همان استان
+            if (caps.some((p) => boxesHit(box, { x: p.x - p.w / 2, y: p.y - 11, w: p.w, h: 22 }))) continue;
+            const pH = (p: ProvinceNameLabel) => p.lines.length * Math.round(p.size * 1.35);
+            if (placed.some((p) => boxesHit(box, { x: p.x - p.w / 2, y: p.y - pH(p) / 2, w: p.w, h: pH(p) }))) continue;
+            placed.push({ name: prov.nameFa, x: cx!, y: cy!, w, size, lines });
+            done = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+  return placed;
+}
+
+/** لایهٔ نام استان‌ها — متن آرام‌تر/ریز‌تر از مراکز استان، هالهٔ تیره، روی لایهٔ مرزها؛
+ *  نام‌های مرکب دوخطی با فاصلهٔ خطِ هم‌اندازهٔ فونت. خالص. */
+export function provinceNamesSvg(placed: ProvinceNameLabel[]): string {
+  return placed
+    .map((p) => {
+      const lineH = Math.round(p.size * 1.35);
+      const halo = Math.max(1.8, p.size * 0.18).toFixed(1);
+      const n = p.lines.length;
+      const parts = p.lines.map((line, i) => {
+        const cy = p.y + (i - (n - 1) / 2) * lineH; // مرکز عمودی خط i
+        const by = cy + Math.round(p.size * 0.38); // خط مبنا ≈ مرکز + نیم‌فونت
+        return `<text x="${p.x.toFixed(1)}" y="${by.toFixed(1)}" font-family="${FONT_FA}" font-size="${p.size}" font-weight="600" fill="#0a1c30" stroke="#0a1c30" stroke-width="${halo}" text-anchor="middle" opacity="0.92">${rtl(esc(line))}</text>
+  <text x="${p.x.toFixed(1)}" y="${by.toFixed(1)}" font-family="${FONT_FA}" font-size="${p.size}" font-weight="600" fill="#a7c6e4" text-anchor="middle" opacity="0.96">${rtl(esc(line))}</text>`;
+      });
+      return `
+  ${parts.join('\n  ')}`;
+    })
+    .join('\n  ');
+}
+
+/** نام استان‌ها با «عرض واقعی اندازه‌گیری‌شده» — نسخهٔ async خط تولید؛ caps اختیاری:
+ *  همان چینش مراکزی که رندر می‌شود تا نام استان دقیقاً دور همان برچسب‌ها بچیند.
+ *  همهٔ خطوط ممکن (تک‌خطی/دوخطی) در هر دو اندازه اندازه‌گیری می‌شوند. شکست اندازه‌گیری
+ *  → تخمین هم‌مقیاس estLabelWidth. */
+export async function provinceNamesSvgMeasured(caps?: PlacedLabel[]): Promise<string> {
+  const capLabels = caps ?? (await placeCapitalLabelsMeasured().catch(() => placeCapitalLabels()));
+  const names = IRAN_PROVINCES.map((p) => p.nameFa).filter((n) => !capLabels.some((c) => c.cap.name === n));
+  const lineSet = new Set<string>();
+  for (const n of names) for (const ls of splitNameLines(n)) for (const l of ls) lineSet.add(l);
+  const lineArr = [...lineSet];
+  const m15 = await measureLabelWidths(lineArr, 15);
+  const m13 = await measureLabelWidths(lineArr, 13);
+  const widthOf = (l: string, size: number) => (size <= 13 ? m13 : m15).get(l) ?? estLabelWidth(l) * (size / 17);
+  return provinceNamesSvg(placeProvinceNameLabels(widthOf, capLabels));
 }

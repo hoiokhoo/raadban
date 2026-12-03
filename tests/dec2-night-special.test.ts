@@ -1,17 +1,16 @@
 /**
- * خواستهٔ کاربر — ۲ دسامبر ۲۰۲۶:
- * ۱) «نقشه رو اشتباهی حذف کردی! نقشه ای که رادار هواشناسی رو نشون میدادو حذف کردی و خام رو
- *    نگه داشتی!!!» — گیف پیش‌بینی ۲۴ساعتهٔ بارش (نقشهٔ رادار هواشناسی) بازگشت؛ گیف رادار
- *    خام RainViewer (کاشی‌های تقریباً خالی روی ایران) حذف شد.
- * ۲) «در ضمن اخبار خاص رو اول تحلیل کن اگر اخبار ضد و خورد موشکی و حنگی بود اونم فق تو تایم
- *    شب ارسال کن نه اینکه در طول روز هم ارسال بشه!» — تحلیل اول با هوش مصنوعی؛ حکم جنگی فقط
- *    در پنجرهٔ شب (پیش‌فرض ۲۱ تا ۶ تهران)؛ روز → صف شب با تخلیهٔ یکجا در نخستین چرخهٔ شب.
- * ۳) «کل اخبار زمان بندی شده و توییتها رو بررسی کن ببین زمان بندشون جوری نباشه که سهمیهٔ
- *    گیتهاب رایگان رو تموم کنه!!!» — ریپو عمومی = دقایق نامحدود؛ با این حال زنجیرهٔ
- *    خودادامه + خواب ۷دقیقه‌ای داخل job + کرون دوم حذف شد (کرون تک‌خطی آفست‌دار).
+ * خواستهٔ کاربر — ۳ دسامبر ۲۰۲۶:
+ * «عنوان خبر خاص رو عوض کن بزار اخبار جنگ - لازم نیست هیچ خبری رو صف کنی - کلا این بخش اخبار
+ * فقط مختص 11 شب الی 5 صبح هستن - اگر در اون ساعات اخباری از زد و خورد موشکی و پدافندی بین
+ * ایران اسرایی و آمریکا بود میخوام ظرف حداکثر 10 دقیقه بدون آلارم متحرک و به شکل آلارم قرمر
+ * ثابت با پس زمینه قرمز کمرنگ نمایش داده بشه - چون اون تایم اسکوته و نباید هیچ خبری بیاد باید
+ * این اخبار هم واقعی و مهم باشن و از کانالهای اخبار جنگ و خبرگزاریهای داخلی و بین المللی با
+ * حذف تکراری و غیر مهم بیان»
  *
- * پوشش: هندسهٔ پنجرهٔ شب + envHour + داوری JSON تحلیل‌گر + مسیریابی سه‌راهی + هرس صف شب
- * + ماندگاری صف در merge + یکپارچگی ساختاری خط لوله و ورک‌فلو (کرون/تایم‌آوت/پنجرهٔ شب).
+ * پوشش: هندسهٔ پنجرهٔ شب ۲۳→۵ + envHour (صفر صریح) + داوری JSON تحلیل‌گر جنگ + مسیریابی
+ * دوجهتهٔ بدون صف + یکپارچگی ساختاری خط لولهٔ خبر و توییت (گیت پنجره، حذف کامل صف) +
+ * ورک‌فلو (WAR_NIGHT_* ۲۳/۵) + ریتم ~۱۰دقیقه‌ای (زنجیره + کرون) برای «حداکثر ۱۰ دقیقه».
+ * ادامهٔ پوشش کارت/آلارم قرمز ثابت و گیت کلیدواژه: tests/dec1-quiet-special.test.ts.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -19,79 +18,77 @@ import { resolve } from 'node:path';
 import {
   isQuietHour,
   envHour,
-  validateSpecialAnalysis,
-  routeSpecialCandidates,
-  trimSpecialQueue,
+  validateWarAnalysis,
+  routeWarCandidates,
   mergeSentState,
-  DEFAULT_SPECIAL_ANALYST_PROMPT,
-  type SpecialQueueItem,
-  type SpecialVerdict,
+  DEFAULT_WAR_ANALYST_PROMPT,
+  type WarVerdict,
 } from '../bot/bot';
 
-// ---------- پنجرهٔ شب خبر خاص — هندسهٔ خالص (۲۱ تا ۶) ----------
+// ---------- پنجرهٔ شب اخبار جنگ — هندسهٔ خالص (۲۳ تا ۵) ----------
 
-describe('پنجرهٔ شب خبر خاص (SPECIAL_NIGHT ۲۱→۶) — isQuietHour', () => {
-  const NIGHT: [number, number] = [21, 6];
+describe('پنجرهٔ شب اخبار جنگ (WAR_NIGHT ۲۳→۵) — isQuietHour', () => {
+  const NIGHT: [number, number] = [23, 5];
 
-  test('شب از ۲۱:۰۰ آغاز می‌شود — ۲۰:۵۹ هنوز روز است', () => {
-    expect(isQuietHour(20 * 60 + 59, ...NIGHT)).toBe(false);
-    expect(isQuietHour(21 * 60, ...NIGHT)).toBe(true); // اولین دقیقهٔ شب
+  test('شب از ۲۳:۰۰ آغاز می‌شود — ۲۲:۵۹ هنوز بیرون است', () => {
+    expect(isQuietHour(22 * 60 + 59, ...NIGHT)).toBe(false);
+    expect(isQuietHour(23 * 60, ...NIGHT)).toBe(true); // اولین دقیقهٔ شب
   });
 
-  test('تمام نیمه‌شب تا بامداد داخل پنجره است (همپوشان با ساعت سکوت ۰-۶)', () => {
+  test('تمام نیمه‌شب تا بامداد داخل پنجره است', () => {
     expect(isQuietHour(23 * 60 + 59, ...NIGHT)).toBe(true);
-    expect(isQuietHour(0, ...NIGHT)).toBe(true);
+    expect(isQuietHour(0, ...NIGHT)).toBe(true); // نیمه‌شب
     expect(isQuietHour(3 * 60, ...NIGHT)).toBe(true);
-    expect(isQuietHour(5 * 60 + 59, ...NIGHT)).toBe(true);
+    expect(isQuietHour(4 * 60 + 59, ...NIGHT)).toBe(true);
   });
 
-  test('سپیدهٔ ۰۶:۰۰ پنجره می‌بندد — روزِ کامل بیرون است', () => {
+  test('بامدادِ ۰۵:۰۰ پنجره می‌بندد — روزِ کامل بیرون است', () => {
+    expect(isQuietHour(5 * 60, ...NIGHT)).toBe(false);
     expect(isQuietHour(6 * 60, ...NIGHT)).toBe(false);
-    expect(isQuietHour(9 * 60, ...NIGHT)).toBe(false);
     expect(isQuietHour(12 * 60, ...NIGHT)).toBe(false); // ظهر
-    expect(isQuietHour(17 * 60, ...NIGHT)).toBe(false);
+    expect(isQuietHour(21 * 60, ...NIGHT)).toBe(false); // شبانگاهی ۲۱ — خواستهٔ ۲ دسامبر ملغی شد
   });
 
   test('برابری آغاز/پایان = پنجرهٔ خاموش', () => {
-    expect(isQuietHour(0, 21, 21)).toBe(false);
-    expect(isQuietHour(23 * 60, 21, 21)).toBe(false);
+    expect(isQuietHour(0, 23, 23)).toBe(false);
+    expect(isQuietHour(23 * 60, 23, 23)).toBe(false);
   });
 });
 
 // ---------- envHour — مقدار صریح صفرِ نیمه‌شب هم پذیرفته می‌شود ----------
 
-describe('envHour — پنجرهٔ شب قابل تنظیم با محیط', () => {
-  test('بدون متغیر → پیش‌فرض؛ رشتهٔ خالی → پیش‌فرض', () => {
+describe('envHour — پنجرهٔ شب جنگ قابل تنظیم با محیط', () => {
+  test('بدون متغیر → پیش‌فرض؛ رشتهٔ خالی/زباله/بیرون بازه → پیش‌فرض', () => {
     const saved = { ...process.env };
-    delete process.env.TEST_SP_NIGHT;
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(21);
-    process.env.TEST_SP_NIGHT = '';
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(21);
-    process.env.TEST_SP_NIGHT = '   ';
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(21);
-    process.env.TEST_SP_NIGHT = 'abc';
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(21);
-    process.env.TEST_SP_NIGHT = '99'; // بیرون از ۰..۲۴
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(21);
+    delete process.env.TEST_WAR_NIGHT;
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(23);
+    process.env.TEST_WAR_NIGHT = '';
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(23);
+    process.env.TEST_WAR_NIGHT = '   ';
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(23);
+    process.env.TEST_WAR_NIGHT = 'abc';
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(23);
+    process.env.TEST_WAR_NIGHT = '99'; // بیرون از ۰..۲۴
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(23);
     // بازگرداندن محیط
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
   });
 
   test('صفرِ صریح (نیمه‌شب) پذیرفته می‌شود — الگوی Number||dflt این را می‌بلعید', () => {
-    process.env.TEST_SP_NIGHT = '0';
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(0);
-    process.env.TEST_SP_NIGHT = '22';
-    expect(envHour('TEST_SP_NIGHT', 21)).toBe(22);
-    delete process.env.TEST_SP_NIGHT;
+    process.env.TEST_WAR_NIGHT = '0';
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(0);
+    process.env.TEST_WAR_NIGHT = '22';
+    expect(envHour('TEST_WAR_NIGHT', 23)).toBe(22);
+    delete process.env.TEST_WAR_NIGHT;
   });
 });
 
-// ---------- داوری تحلیل‌گر خبر خاص — JSON خالص ----------
+// ---------- داوری تحلیل‌گر اخبار جنگ — JSON خالص ----------
 
-describe('validateSpecialAnalysis — پاسخ تحلیلگر هوش مصنوعی', () => {
+describe('validateWarAnalysis — پاسخ تحلیلگر هوش مصنوعی', () => {
   test('شکل {items:[…]} با war و summaryFa', () => {
-    const v = validateSpecialAnalysis({ items: [
+    const v = validateWarAnalysis({ items: [
       { n: 1, war: true, summaryFa: 'موشک کروز امروز از جنوب کشور شلیک شد؛ هدف مواضع دشمن اعلام شده است.' },
       { n: 2, war: false, summaryFa: 'مسابقهٔ فوتبال با توپ‌های مشابه...' },
     ] });
@@ -103,118 +100,81 @@ describe('validateSpecialAnalysis — پاسخ تحلیلگر هوش مصنوع�
   });
 
   test('آرایهٔ خام و کلید t و رشته‌ای war هم پذیرفته می‌شوند', () => {
-    expect(validateSpecialAnalysis([{ n: 1, war: true }])!.length).toBe(1);
-    expect(validateSpecialAnalysis({ t: [{ n: 1, war: 'true' }] })![0]!.war).toBe(true);
-    expect(validateSpecialAnalysis([{ n: 1, isWar: true }])![0]!.war).toBe(true);
+    expect(validateWarAnalysis([{ n: 1, war: true }])!.length).toBe(1);
+    expect(validateWarAnalysis({ t: [{ n: 1, war: 'true' }] })![0]!.war).toBe(true);
+    expect(validateWarAnalysis([{ n: 1, isWar: true }])![0]!.war).toBe(true);
   });
 
   test('مدخل نامعتبر حذف؛ n بیرون بازه حذف؛ خالی/زباله → null', () => {
-    expect(validateSpecialAnalysis({ items: [{ n: 0, war: true }, { n: 201, war: true }] })).toBeNull(); // بدون مدخل معتبر — n بیرون ۱..۲۰۰
-    expect(validateSpecialAnalysis({ items: [{ n: 1, war: false, summaryFa: 'فوتبال' }] })).not.toBeNull(); // خلاصه هست
-    expect(validateSpecialAnalysis('نویشه')).toBeNull();
-    expect(validateSpecialAnalysis(null)).toBeNull();
-    expect(validateSpecialAnalysis({})).toBeNull();
+    expect(validateWarAnalysis({ items: [{ n: 0, war: true }, { n: 201, war: true }] })).toBeNull(); // بدون مدخل معتبر
+    expect(validateWarAnalysis({ items: [{ n: 1, war: false, summaryFa: 'فوتبال' }] })).not.toBeNull(); // خلاصه هست
+    expect(validateWarAnalysis('نویشه')).toBeNull();
+    expect(validateWarAnalysis(null)).toBeNull();
+    expect(validateWarAnalysis({})).toBeNull();
   });
 
-  test('پرامپت تحلیلگر — قرارداد JSON و مرز جنگ/غیرجنگ صریح است', () => {
-    expect(DEFAULT_SPECIAL_ANALYST_PROMPT).toContain('"war"');
-    expect(DEFAULT_SPECIAL_ANALYST_PROMPT).toContain('summaryFa');
-    expect(DEFAULT_SPECIAL_ANALYST_PROMPT).toContain('ورزش');
-    expect(DEFAULT_SPECIAL_ANALYST_PROMPT).toContain('زد و خورد');
+  test('پرامپت تحلیل‌گر جنگ — قرارداد JSON و معیار «واقعی و مهم» صریح است', () => {
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('"war"');
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('summaryFa');
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('ورزش'); // مثبت کاذب کلیدواژه
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('زد و خورد موشکی و پدافندی'); // عین خواستهٔ کاربر
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('واقعی و مهم'); // عین خواستهٔ کاربر
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('ایران، اسرائیل و آمریکا');
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('پدافند');
   });
 });
 
-// ---------- مسیریابی سه‌راهی — شب/روز/غیرجنگی ----------
+// ---------- مسیریابی دوجهته — جنگ همان چرخه، غیرجنگی عادی (صف وجود ندارد) ----------
 
-describe('routeSpecialCandidates — شب فوری، روز صف، غیرجنگی عادی', () => {
+describe('routeWarCandidates — جنگ→همان چرخه، غیرجنگی→عادی؛ بدون هیچ صفی', () => {
   const cands = [
     { id: 1, text: 'شلیک موشک بالستیک به پایگاه دشمن' },
     { id: 2, text: 'انفجار مهیب در بندر' },
     { id: 3, text: 'بازی فوتبال با توپ‌های ام‌کیو نوجوانان' },
   ];
-  const verdicts: SpecialVerdict[] = [
+  const verdicts: WarVerdict[] = [
     { war: true, summaryFa: 'موشک بالستیک به سمت پایگاه دشمن شلیک شد؛ منبع رسمی تأیید کرده و تلفات اعلام نشده است.' },
     { war: true }, // بدون خلاصه
     { war: false, summaryFa: 'رویداد ورزشی است' },
   ];
 
-  test('شب → هر دو جنگی همین چرخه نارنجی؛ غیرجنگی عادی؛ خلاصهٔ تحلیلی جای متن می‌نشیند', () => {
-    const r = routeSpecialCandidates(cands, verdicts, true);
-    expect(r.immediate.length).toBe(2);
-    expect(r.queued.length).toBe(0);
+  test('جنگی → همان چرخه؛ غیرجنگی → عادی؛ خلاصهٔ تحلیلی جای متن می‌نشیند', () => {
+    const r = routeWarCandidates(cands, verdicts);
+    expect(r.war.length).toBe(2);
     expect(r.regular.length).toBe(1);
     expect(r.regular[0]!.id).toBe(3);
+    expect(r).not.toHaveProperty('queued'); // صف جنگی وجود ندارد — «لازم نیست هیچ خبری رو صف کنی»
     // خلاصهٔ تحلیلی (≥۳۰ نویسه) جایگزین متن خام می‌شود — «اول تحلیل کن»
-    expect(r.immediate[0]!.text).toContain('موشک بالستیک به سمت پایگاه');
-    expect(r.immediate[0]!.text).not.toBe(cands[0]!.text);
+    expect(r.war[0]!.text).toContain('موشک بالستیک به سمت پایگاه');
+    expect(r.war[0]!.text).not.toBe(cands[0]!.text);
     // بدون خلاصه → همان متن ترجمه‌شده
-    expect(r.immediate[1]!.text).toBe(cands[1]!.text);
+    expect(r.war[1]!.text).toBe(cands[1]!.text);
   });
 
-  test('روز → جنگی صف شب (ارسال نمیشود)؛ غیرجنگی همچنان عادی', () => {
-    const r = routeSpecialCandidates(cands, verdicts, false);
-    expect(r.immediate.length).toBe(0);
-    expect(r.queued.length).toBe(2);
-    expect(r.regular.length).toBe(1);
-  });
-
-  test('حکم غایب (شکست مدل) → war محافظه‌کارانه — شب فوری/روز صف؛ چیزی گم نمیشود', () => {
-    const none: SpecialVerdict[] = [];
-    const night = routeSpecialCandidates(cands, none, true);
-    expect(night.immediate.length).toBe(3); // همه-war
-    const day = routeSpecialCandidates(cands, none, false);
-    expect(day.queued.length).toBe(3);
-    expect(day.immediate.length).toBe(0);
+  test('حکم غایب (شکست مدل) → war محافظه‌کارانه — چیزی گم نمیشود، اما بازهم صف وجود ندارد', () => {
+    const none: WarVerdict[] = [];
+    const r = routeWarCandidates(cands, none);
+    expect(r.war.length).toBe(3); // همه-war
+    expect(r.regular.length).toBe(0);
   });
 
   test('خلاصهٔ کوتاهتر از ۳۰ نویسه کنار گذاشته می‌شود — متن اصلی می‌ماند', () => {
     const short = [{ text: 'انفجار در هرمز' }];
-    const v: SpecialVerdict[] = [{ war: true, summaryFa: 'کوتاه' }];
-    const r = routeSpecialCandidates(short, v, true);
-    expect(r.immediate[0]!.text).toBe('انفجار در هرمز');
+    const v: WarVerdict[] = [{ war: true, summaryFa: 'کوتاه' }];
+    const r = routeWarCandidates(short, v);
+    expect(r.war[0]!.text).toBe('انفجار در هرمز');
   });
 });
 
-// ---------- هرس صف شب — TTL و سقف ----------
+// ---------- state — صف جنگ به‌کلی حذف شد ----------
 
-describe('trimSpecialQueue — مهلت ۳۶ ساعته و سقف ۶۰', () => {
-  const now = Date.parse('2026-12-02T12:00:00Z');
-  const item = (text: string, iso: string): SpecialQueueItem => ({ source: 'خبرگزاری تست', text, queuedAt: iso });
-
-  test('قلم تازه می‌ماند؛ قدیمیتر از ۳۶ ساعت حذف', () => {
-    const q = [
-      item('کهنه', '2026-11-30T23:00:00Z'), // ~۳۷ ساعت قبل
-      item('تازه', '2026-12-02T09:00:00Z'),
-    ];
-    const out = trimSpecialQueue(q, now);
-    expect(out.length).toBe(1);
-    expect(out[0]!.text).toBe('تازه');
-  });
-
-  test('سقف ۶۰ — تازهها می‌مانند؛ قلم بی‌متن و تاریخ نامعتبر حذف نمیشود/میشود درست', () => {
-    const many: SpecialQueueItem[] = [];
-    for (let i = 0; i < 65; i++) many.push(item(`خبر ${i}`, new Date(now - i * 60_000).toISOString()));
-    const capped = trimSpecialQueue(many, now);
-    expect(capped.length).toBe(60);
-    expect(capped[0]!.text).toBe('خبر 5'); // ۶۰ تازهترین
-    expect(capped[59]!.text).toBe('خبر 64');
-    const messy = trimSpecialQueue([item('', '2026-12-02T10:00:00Z'), { source: 'x', text: 'بدون تاریخ', queuedAt: 'not-a-date' }], now);
-    expect(messy.length).toBe(1); // بی‌متن حذف؛ تاریخ نامعتبر محافظه‌کارانه نگه داشته می‌شود
-    expect(messy[0]!.text).toBe('بدون تاریخ');
-  });
-});
-
-// ---------- ماندگاری صف شب در state ----------
-
-describe('mergeSentState — صف خبر خاص در ادغام state گم نمیشود', () => {
-  test('specialQueue دستنخورده منتقل می‌شود', () => {
+describe('mergeSentState — دیگر کلید specialQueue ندارد (صف حذف شد)', () => {
+  test('ادغام state بدون صف جنگ — کلید specialQueue در خروجی نیست', () => {
     const st = {
       sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {},
-      specialQueue: [{ source: 'خبرگزاری تست', text: 'حملهٔ موشکی', queuedAt: '2026-12-02T09:00:00Z' }],
     } as Parameters<typeof mergeSentState>[0];
     const merged = mergeSentState(st, ['a'], ['t'], Date.now());
-    expect(merged.specialQueue?.length).toBe(1);
-    expect(merged.specialQueue![0]!.text).toBe('حملهٔ موشکی');
+    expect(merged).not.toHaveProperty('specialQueue');
   });
 });
 
@@ -224,43 +184,51 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
   const src = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
   const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
 
-  test('تحلیل اول + پنجرهٔ شب در هر دو خط خبر و توییت', () => {
-    expect(src).toContain('specialNightNow = isQuietHour(');
-    expect(src).toContain('await analyzeSpecialCandidates(spNewsCands.map((c) => c.text))');
-    expect(src).toContain('await analyzeSpecialCandidates(spCandTw.map((b) => b.fa))');
-    expect(src).toContain('const route = routeSpecialCandidates(spNewsCands, verdicts, specialNightNow);');
+  test('تحلیل اول + گیت پنجرهٔ شب در هر دو خط خبر و توییت', () => {
+    expect(src).toContain('warNightNow && ordered.length > 0'); // گیت پنجره در خط خبر — بیرون پنجره کل بخش خاموش
+    expect(src).toContain('await analyzeWarCandidates(warNewsCands.map((c) => c.text))');
+    expect(src).toContain('await analyzeWarCandidates(warCandTw.map((b) => b.fa))');
+    expect(src).toContain('const route = routeWarCandidates(warNewsCands, verdicts);');
+    expect(src).toContain('if (isWarKw && warNightNow) {'); // گیت پنجره در خط توییت
   });
 
-  test('صف شب + تخلیهٔ شبانه سیم‌کشی شده است', () => {
-    expect(src).toContain('await flushSpecialNightQueue(state, summary, specialNightNow, persistNow);');
-    expect(src).toContain('state.specialQueue = trimSpecialQueue([');
-    expect(src).toContain('specialQueue: st.specialQueue,'); // mergeSentState
-    expect(src).toContain('specialNightStartHour: envHour(\'SPECIAL_NIGHT_START_HOUR\', 21)');
+  test('صف جنگ به‌کلی حذف شد — «لازم نیست هیچ خبری رو صف کنی»', () => {
+    expect(src).not.toContain('specialQueue');
+    expect(src).not.toContain('trimSpecialQueue');
+    expect(src).not.toContain('flushSpecialNightQueue');
+    expect(src).not.toContain('queueSpecial');
+    // شکست ارسال → مسیر عادی همین چرخه (نه صف شب)
+    expect(src).toContain('موارد به مسیر عادی همین چرخه رفتند');
   });
 
-  test('رفتار ۲۴ساعتهٔ خبر خاص حذف شد — روز صف می‌شود', () => {
-    expect(src).not.toContain('نارنجی گردان — شبانه‌روز');
-    expect(src).toContain('مورد در صف شب');
+  test('پیکربندی پنجرهٔ ۲۳→۵ و پیش‌فرض‌ها', () => {
+    expect(src).toContain("warNightStartHour: envHour('WAR_NIGHT_START_HOUR', 23)");
+    expect(src).toContain("warNightEndHour: envHour('WAR_NIGHT_END_HOUR', 5)");
+    expect(src).not.toContain('SPECIAL_NIGHT');
   });
 
-  test('ورک‌فلو — پنجرهٔ شب خبر خاص پیکربندی شده', () => {
-    expect(yml).toContain("SPECIAL_NIGHT_START_HOUR: '21'");
-    expect(yml).toContain("SPECIAL_NIGHT_END_HOUR: '6'");
+  test('ورک‌فلو — پنجرهٔ ۲۳/۵ پیکربندی شده؛ متغیرهای قدیمی حذف', () => {
+    expect(yml).toContain("WAR_NIGHT_START_HOUR: '23'");
+    expect(yml).toContain("WAR_NIGHT_END_HOUR: '5'");
+    expect(yml).not.toContain('SPECIAL_NIGHT_START_HOUR');
+    expect(yml).not.toContain('SPECIAL_NIGHT_END_HOUR');
   });
 
-  test('سهمیهٔ گیتهاب — کرون فهرست صریح آفست‌دار؛ زنجیرهٔ خودادامه با «خواب تطبیقی» به‌جای خواب ثابت', () => {
-    expect(yml).toContain("cron: '3,13,23,33,43,53 * * * *'");
-    expect(yml).not.toContain("cron: '3-53/10"); // بازه+گام در پارسر کرون گیت‌هاب قابل اتکا نیست — فهرست صریح
-    expect(yml).not.toContain('6,16,26,36,46,56');
-    // خواب ثابت ۷دقیقه‌ای حذف؛ خواب تطبیقی تا مرز ۱۰دقیقه‌ای بعدی (۶۰-۶۶۰s)
-    expect(yml).not.toContain('sleep 420');
-    expect(yml).toContain('SLEEP_S=$(( NEXT - NOW_S ))');
-    expect(yml).toContain('[ "$SLEEP_S" -lt 60 ] && SLEEP_S=60');
-    expect(yml).toContain('[ "$SLEEP_S" -gt 660 ] && SLEEP_S=660');
-    expect(yml).toContain('BOT_DISPATCH_TOKEN'); // زنجیره موتور اصلی — کرون گیت‌هاب ناپایدار است
-    expect(yml).toContain('timeout-minutes: 30'); // ربات + خواب تطبیقی تا ~۱۷ دقیقه؛ ۱۵ چرخه را لغو می‌کرد (آزمودهٔ ۲۲:۳۴ UTC)
-    // ممیزی سهمیه مستند شده است — ریپوی عمومی = نامحدود
-    expect(yml).toContain('رایگان و نامحدود');
+  test('ریتم «حداکثر ۱۰ دقیقه» — زنجیرهٔ ۱۰دقیقه‌ای + کرون فهرست صریح؛ ارسال در همان چرخه', () => {
+    expect(yml).toContain("cron: '3,13,23,33,43,53 * * * *'"); // هر ۱۰ دقیقه
+    expect(yml).toContain('BOT_DISPATCH_TOKEN'); // زنجیره موتور اصلی (کرون ناپایدار)
+    expect(yml).toContain('SLEEP_S=$(( NEXT - NOW_S ))'); // خواب تطبیقی تا مرز ۱۰دقیقه‌ای بعدی
+    // ارسال جنگ «همان چرخه» است — کشف در چرخهٔ ۱۰دقیقه‌ای → حداکثر ۱۰ دقیقه تا نمایش
+    expect(src).toContain('آلارم قرمز ثابت، همان چرخه');
+    expect(src).toContain('حداکثر ۱۰ دقیقه');
+  });
+
+  test('سهمیهٔ گیتهاب — رژیم نامحدود عمومی حفظ شد؛ هیچ زمان‌بندی تازه‌ای اضافه نشد', () => {
+    expect(yml).toContain('رایگان و نامحدود'); // ممیزی سهمیه ۲ دسامبر همچون‌هست
     expect(yml).toContain('#212618'); // مرجع ناپایداری کرون
+    expect(yml).toContain('timeout-minutes: 30');
+    expect(yml).not.toContain('sleep 420'); // خواب ثابت حذف مانده
+    const crons = yml.match(/cron: '[^']+'/g) ?? [];
+    expect(crons.length).toBe(1); // فقط همان کرون ۱۰دقیقه‌ای — بار زمان‌بندی جدیدی نیست
   });
 });

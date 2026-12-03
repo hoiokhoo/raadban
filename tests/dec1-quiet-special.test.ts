@@ -9,25 +9,22 @@
  * ۳) «الآن دوتا نقشه هواشناسی داریم یکیش خامه ،اونو حذف کن» — گیف پیش‌بینی ۲۴ساعتهٔ
  *    خودساخت حذف؛ رادار واقعی RainViewer می‌ماند. ← تصحیح ۲ دسامبر: برعکس بود! گیف پیش‌بینی ۲۴ساعته (نقشهٔ رادار هواشناسی) بازگشت؛ رادار خام RainViewer حذف شد.
  *
- * پوشش: گیت کلیدواژهٔ خاص (FA/AR/EN/HE + مثبت/منفی کاذب) + هندسهٔ ساعت سکوت/اسلات سحرگاهی
- * + پیکرهٔ سحرگاهی + کارت نارنجی (SVG/PNG/GIF) + گیف چراغ گردان نارنجی + یکپارچگی خط لوله.
+ * پوشش: گیت کلیدواژهٔ جنگ (FA/AR/EN/HE + مثبت/منفی کاذب) + هندسهٔ ساعت سکوت/اسلات سحرگاهی
+ * + پیکرهٔ سحرگاهی + کارت «اخبار جنگ» قرمز ثابت (SVG/PNG — بدون نسخهٔ متحرک) + آلارم قرمز
+ * ثابت مستقل + یکپارچگی خط لوله. (۳ دسامبر: «عنوان خبر خاص رو عوض کن بزار اخبار جنگ»)
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  isSpecialNewsText,
-  makeSpecialGifFrameSvg,
-  renderSpecialGif,
-  BREAKING_GIF_FRAMES,
-  makeBreakingGifFrameSvg,
+  isWarNewsText,
+  makeWarAlarmSvg,
+  renderWarAlarmPng,
 } from '../bot/breaking';
 import {
   breakingBatchCardHeight,
-  makeSpecialBatchSvg,
-  renderSpecialBatchCardPng,
-  renderSpecialBatchCardGif,
-  BREAKING_GIF_MAX_HEIGHT,
+  makeWarBatchSvg,
+  renderWarBatchCardPng,
 } from '../bot/news-card';
 import { tripleDateOf } from '../bot/calendar';
 import { renderDensityFor } from '../bot/render-scale';
@@ -37,61 +34,61 @@ const DATE = tripleDateOf('2026-12-01', 'Asia/Tehran', 'umalqura');
 
 describe('گیت خبر خاص — کلیدواژه‌های نظامی (خواستهٔ ۱ دسامبر)', () => {
   test('هر ده کلیدواژهٔ فارسی کاربر می‌گیرد + تصرف‌های رایج', () => {
-    expect(isSpecialNewsText('آمریکا موشک‌های جدیدی را به منطقه گسیل داشت')).toBe(true);
-    expect(isSpecialNewsText('انفجار مهیب در شرق بغداد گزارش شده است')).toBe(true);
-    expect(isSpecialNewsText('انهدام یک پهپاد مهاجم توسط پدافند')).toBe(true);
-    expect(isSpecialNewsText('نیروی هوافضای سپاه بیانیه داد')).toBe(true);
-    expect(isSpecialNewsText('وضعیت جنگ در منطقه تشدید شد')).toBe(true);
-    expect(isSpecialNewsText('تنگه هرمز و تهدید بستن آن')).toBe(true);
-    expect(isSpecialNewsText('بمب‌گذاری در مرکز شهر')).toBe(true);
-    expect(isSpecialNewsText('پهپاد شناسایی مرز را رد کرد')).toBe(true);
-    expect(isSpecialNewsText('جنگنده‌های رژیم صهیونیستی')).toBe(true);
-    expect(isSpecialNewsText('پهپاد MQ-9 آمریکا سرنگون شد')).toBe(true); // mq9 لاتین
-    expect(isSpecialNewsText('پهپاد ام‌کیو۹ آمریکا')).toBe(true); // ام‌کیو فارسی
-    expect(isSpecialNewsText('بمباران مواضع دششمند ادامه دارد')).toBe(true); // بمب → بمباران
-    expect(isSpecialNewsText('آزمون موشکی جدید')).toBe(true); // موشک → موشکی
+    expect(isWarNewsText('آمریکا موشک‌های جدیدی را به منطقه گسیل داشت')).toBe(true);
+    expect(isWarNewsText('انفجار مهیب در شرق بغداد گزارش شده است')).toBe(true);
+    expect(isWarNewsText('انهدام یک پهپاد مهاجم توسط پدافند')).toBe(true);
+    expect(isWarNewsText('نیروی هوافضای سپاه بیانیه داد')).toBe(true);
+    expect(isWarNewsText('وضعیت جنگ در منطقه تشدید شد')).toBe(true);
+    expect(isWarNewsText('تنگه هرمز و تهدید بستن آن')).toBe(true);
+    expect(isWarNewsText('بمب‌گذاری در مرکز شهر')).toBe(true);
+    expect(isWarNewsText('پهپاد شناسایی مرز را رد کرد')).toBe(true);
+    expect(isWarNewsText('جنگنده‌های رژیم صهیونیستی')).toBe(true);
+    expect(isWarNewsText('پهپاد MQ-9 آمریکا سرنگون شد')).toBe(true); // mq9 لاتین
+    expect(isWarNewsText('پهپاد ام‌کیو۹ آمریکا')).toBe(true); // ام‌کیو فارسی
+    expect(isWarNewsText('بمباران مواضع دششمند ادامه دارد')).toBe(true); // بمب → بمباران
+    expect(isWarNewsText('آزمون موشکی جدید')).toBe(true); // موشک → موشکی
   });
 
   test('معادل عربی — روی متن خام پیش از ترجمه (رسم‌الخط‌های مختلف)', () => {
-    expect(isSpecialNewsText('إطلاق صاروخ باليستي نحو تل أبيب')).toBe(true); // صاروخ (ي عربی)
-    expect(isSpecialNewsText('انفجار عنيف في ميناء')).toBe(true);
-    expect(isSpecialNewsText('تدمير مستودعات الأسلحة')).toBe(true); // تدمير → تدمیر
-    expect(isSpecialNewsText('القوة الجوفضائية الإيرانية')).toBe(true); // جوفضائي
-    expect(isSpecialNewsText('استمرار الحرب في المنطقة')).toBe(true); // حرب
-    expect(isSpecialNewsText('مضيق هرمز')).toBe(true);
-    expect(isSpecialNewsText('إلقاء قنابل على المواقع')).toBe(true); // قنابل
-    expect(isSpecialNewsText('طائرة مقاتلة أسقطت')).toBe(true); // مقاتلة + أسقطت
-    expect(isSpecialNewsText('تحليق طائرة مسيرة فوق')) .toBe(true); // مسيرة
-    expect(isSpecialNewsText('إسقاط طائرة ام كيو-9')).toBe(true); // ام كيو
+    expect(isWarNewsText('إطلاق صاروخ باليستي نحو تل أبيب')).toBe(true); // صاروخ (ي عربی)
+    expect(isWarNewsText('انفجار عنيف في ميناء')).toBe(true);
+    expect(isWarNewsText('تدمير مستودعات الأسلحة')).toBe(true); // تدمير → تدمیر
+    expect(isWarNewsText('القوة الجوفضائية الإيرانية')).toBe(true); // جوفضائي
+    expect(isWarNewsText('استمرار الحرب في المنطقة')).toBe(true); // حرب
+    expect(isWarNewsText('مضيق هرمز')).toBe(true);
+    expect(isWarNewsText('إلقاء قنابل على المواقع')).toBe(true); // قنابل
+    expect(isWarNewsText('طائرة مقاتلة أسقطت')).toBe(true); // مقاتلة + أسقطت
+    expect(isWarNewsText('تحليق طائرة مسيرة فوق')) .toBe(true); // مسيرة
+    expect(isWarNewsText('إسقاط طائرة ام كيو-9')).toBe(true); // ام كيو
   });
 
   test('معادل انگلیسی و عبری — منابع خارجی خام', () => {
-    expect(isSpecialNewsText('Iran test-fires new ballistic missile')).toBe(true);
-    expect(isSpecialNewsText('Large explosion heard near the strait of Hormuz')).toBe(true);
-    expect(isSpecialNewsText('Israeli warplanes crossed into Lebanese airspace')).toBe(true);
-    expect(isSpecialNewsText('The drone was shot down over the sea')).toBe(true);
-    expect(isSpecialNewsText('MQ-9 Reaper conducted a surveillance flight')).toBe(true);
-    expect(isSpecialNewsText('Aerospace Force unveils new systems')).toBe(true);
-    expect(isSpecialNewsText('Tehran warns of all-out war')).toBe(true);
-    expect(isSpecialNewsText('צה"ל תקף במטוס קרב וכטב"ם בדרום לבנון')).toBe(true); // כטב + מטוס קרב
-    expect(isSpecialNewsText('נערך ניסוי בטיל שיוט')).toBe(true); // טיל
+    expect(isWarNewsText('Iran test-fires new ballistic missile')).toBe(true);
+    expect(isWarNewsText('Large explosion heard near the strait of Hormuz')).toBe(true);
+    expect(isWarNewsText('Israeli warplanes crossed into Lebanese airspace')).toBe(true);
+    expect(isWarNewsText('The drone was shot down over the sea')).toBe(true);
+    expect(isWarNewsText('MQ-9 Reaper conducted a surveillance flight')).toBe(true);
+    expect(isWarNewsText('Aerospace Force unveils new systems')).toBe(true);
+    expect(isWarNewsText('Tehran warns of all-out war')).toBe(true);
+    expect(isWarNewsText('צה"ל תקף במטוס קרב וכטב"ם בדרום לבנון')).toBe(true); // כטב + מטוס קרב
+    expect(isWarNewsText('נערך ניסוי בטיל שיוט')).toBe(true); // טיל
   });
 
   test('منفی‌های کاذب — جنگل/مسیر/حوادث عادی هرگز آلارم نارنجی نمی‌سازند', () => {
-    expect(isSpecialNewsText('کاشت نهال در جنگل‌های شمال انجام شد')).toBe(false); // جنگل ≠ جنگ
-    expect(isSpecialNewsText('مسیر تازه‌ای برای صادرات میوه باز شد')).toBe(false); // مسیر ≠ مسیرة
-    expect(isSpecialNewsText('The economy grew 2% this quarter')).toBe(false);
-    expect(isSpecialNewsText('بازار سرمایه امروز با رشد ملایم همراه بود')).toBe(false);
-    expect(isSpecialNewsText('ثبت‌نام اعتکاف استانی آغاز شد')).toBe(false);
-    expect(isSpecialNewsText('')).toBe(false);
-    expect(isSpecialNewsText('   ')).toBe(false);
+    expect(isWarNewsText('کاشت نهال در جنگل‌های شمال انجام شد')).toBe(false); // جنگل ≠ جنگ
+    expect(isWarNewsText('مسیر تازه‌ای برای صادرات میوه باز شد')).toBe(false); // مسیر ≠ مسیرة
+    expect(isWarNewsText('The economy grew 2% this quarter')).toBe(false);
+    expect(isWarNewsText('بازار سرمایه امروز با رشد ملایم همراه بود')).toBe(false);
+    expect(isWarNewsText('ثبت‌نام اعتکاف استانی آغاز شد')).toBe(false);
+    expect(isWarNewsText('')).toBe(false);
+    expect(isWarNewsText('   ')).toBe(false);
   });
 
   test('استقلال از گیت قرمز — خاص بدون خط قرمز ایران هم می‌گیرد؛ قرمز بدون خاص هم می‌ماند', () => {
     // خاصِ بی‌ایران: موشک بدون واژهٔ جنگ/ایران — نارنجی می‌شود (قرمز نمی‌شد)
-    expect(isSpecialNewsText('آزمون موشکی کره شمالی')).toBe(true);
+    expect(isWarNewsText('آزمون موشکی کره شمالی')).toBe(true);
     // قرمزِ بی‌خاص: ایران بدون کلیدواژهٔ نظامی — فقط مسیر قرمزِ توییت، نه نارنجی خبر
-    expect(isSpecialNewsText('بیانیهٔ رهبر انقلاب دربارهٔ اقتصاد مقاومتی')).toBe(false);
+    expect(isWarNewsText('بیانیهٔ رهبر انقلاب دربارهٔ اقتصاد مقاومتی')).toBe(false);
   });
 });
 
@@ -167,93 +164,111 @@ describe('پیکرهٔ سحرگاهی — dawnCorpus خالص', () => {
   });
 });
 
-describe('کارت خبر خاص — نارنجی چندموردی', () => {
+describe('کارت اخبار جنگ — قرمز ثابت چندموردی (بدون آلارم متحرک)', () => {
   const ITEMS = [
     { source: 'خبرگزاری تسنیم', text: 'پدافند هوایی موشک دشمن را در آسمان استان هرمز منهدم کرد؛ بقایای آن در حاشیهٔ شهر یافت شد.' },
     { source: 'Al Arabiya', text: 'انفجار در شرق بغداد گزارش شده و منابع امنیتی از انهدام یک پهپاد مسلح خبر می‌دهند.' },
     { source: '𝕏 CENTCOM', faName: 'فرماندهی مرکزی آمریکا (سنتکام)', text: 'نیروهای ما در حال رصد جنگنده‌ها و حرکت در تنگه هرمز هستند.' },
   ];
 
-  test('SVG — عنوان «خبر خاص»، پالت نارنجی، متن کامل بدون «…»، پانوشت شمارش', () => {
-    const svg = makeSpecialBatchSvg({ items: ITEMS, date: DATE });
+  test('SVG — عنوان «اخبار جنگ»، سربرگ قرمز، زمینهٔ قرمز کم‌رنگ، متن کامل، پانوشت شمارش', () => {
+    const svg = makeWarBatchSvg({ items: ITEMS, date: DATE });
     expect(svg).not.toBe('');
-    expect(svg).toContain('خبر خاص'); // عنوان سربرگ
-    expect(svg).toContain('#9a4a0c'); // گرادیان سربرگ نارنجی تیره
-    expect(svg).toContain('#fdf4e7'); // زمینهٔ نارنجی کم‌رنگ
-    expect(svg).not.toContain('#8f1420'); // سربرگ قرمزِ فوری نیست
+    expect(svg).toContain('اخبار جنگ'); // عنوان سربرگ — خواستهٔ ۳ دسامبر
+    expect(svg).not.toContain('خبر خاص'); // عنوان قدیمی حذف شد
+    expect(svg).toContain('#8f1420'); // گرادیان سربرگ قرمز تیره
+    expect(svg).toContain('#fdf1f0'); // زمینهٔ قرمز کم‌رنگ — «پس زمینه قرمز کمرنگ»
     for (const it of ITEMS) {
       expect(svg).toContain(it.source);
       if (it.faName) expect(svg).toContain(it.faName!);
     }
     expect(svg).not.toContain('…'); // هیچ بریدگی
     expect(svg).toContain(`height="${breakingBatchCardHeight(ITEMS)}"`); // هم‌هندسهٔ کارت فوری
-    expect(svg).toContain('۳ خبر خاص در یک بسته'); // پانوشت
+    expect(svg).toContain('۳ خبر جنگ در یک بسته'); // پانوشت
     expect(svg).not.toContain('فوری •'); // نشان «فوری •» فقط در پیکرهٔ سحرگاهی است، نه کارت
   });
 
-  test('لیست تهی → رشتهٔ خالی؛ مورد تهی نادیده', () => {
-    expect(makeSpecialBatchSvg({ items: [] })).toBe('');
-    expect(makeSpecialBatchSvg({ items: [{ source: 'x', text: ' ' }] })).toBe('');
+  test('آلارم ثابت — بدون پرتو چرخان/تپش؛ دو حلقهٔ هشدار ایستا', () => {
+    const svg = makeWarBatchSvg({ items: ITEMS, date: DATE });
+    // حلقه‌های هشدار ثابت دور گنبد — امضای چراغ گردان «ایستا»
+    expect(svg).toContain('stroke="#e5484d"');
+    // هیچ پرتوی چرخان (امضای نسخهٔ متحرک) در کارت جنگ نیست
+    expect(svg).not.toContain('opacity="0.32');
+    expect(svg).not.toContain('beam');
   });
 
-  test('بدون تاریخ — سربرگ جایگزین «رصدبان — خبر خاص فوری»', () => {
-    expect(makeSpecialBatchSvg({ items: [{ source: 'x', text: 'موشک' }] })).toContain('رصدبان — خبر خاص فوری');
+  test('لیست تهی → رشتهٔ خالی؛ مورد تهی نادیده', () => {
+    expect(makeWarBatchSvg({ items: [] })).toBe('');
+    expect(makeWarBatchSvg({ items: [{ source: 'x', text: ' ' }] })).toBe('');
+  });
+
+  test('بدون تاریخ — سربرگ جایگزین «رصدبان — اخبار جنگ»', () => {
+    expect(makeWarBatchSvg({ items: [{ source: 'x', text: 'موشک' }] })).toContain('رصدبان — اخبار جنگ');
   });
 
   test('PNG واقعی — ابعاد درست × تراکم؛ بیش از سقف → null صادقانه', async () => {
-    const card = await renderSpecialBatchCardPng({ items: ITEMS, date: DATE });
+    const card = await renderWarBatchCardPng({ items: ITEMS, date: DATE });
     expect(card).not.toBeNull();
     const scale = renderDensityFor(1080, breakingBatchCardHeight(ITEMS)) / 72;
     expect(card!.width).toBe(Math.round(1080 * scale));
     expect(card!.png.length).toBeGreaterThan(5000);
+    expect(card!.png.slice(1, 4).toString('latin1')).toBe('PNG');
     const huge = Array.from({ length: 12 }, () => ({ source: '𝕏 x', text: Array.from({ length: 150 }, (_, i) => `واژه${i}`).join(' ') }));
     expect(breakingBatchCardHeight(huge)).toBeGreaterThan(8720);
-    expect(await renderSpecialBatchCardPng({ items: huge })).toBeNull();
+    expect(await renderWarBatchCardPng({ items: huge })).toBeNull();
   }, 60_000);
-
-  test('GIF واقعی متحرک — امضای GIF + سقف ارتفاع', async () => {
-    const gif = await renderSpecialBatchCardGif({ items: ITEMS, date: DATE });
-    expect(gif).not.toBeNull();
-    expect(gif!.png.slice(0, 3).toString('latin1')).toBe('GIF');
-    expect(gif!.png.length).toBeGreaterThan(5000);
-    expect(breakingBatchCardHeight(ITEMS)).toBeLessThanOrEqual(BREAKING_GIF_MAX_HEIGHT);
-  }, 120_000);
 });
 
-describe('گیف چراغ گردان نارنجی «خاص» — مستقل', () => {
-  test('فریم نارنجی — عنوان «خاص» و پالت نارنجی؛ متمایز از فریم قرمز «فوری»', () => {
-    for (let i = 0; i < BREAKING_GIF_FRAMES; i += 4) {
-      const sp = makeSpecialGifFrameSvg(i);
-      const br = makeBreakingGifFrameSvg(i);
-      expect(sp).toContain('خاص');
-      expect(sp).toContain('#ff8c00'); // گنبد نارنجی
-      expect(sp).toContain('#fff8ef'); // زمینهٔ نارنجی کم‌رنگ روشن
-      expect(sp).not.toBe(br); // نه کپیِ قرمز
-    }
+describe('آلارم قرمز «ثابت» جنگ — مستقل (بدون گیف متحرک)', () => {
+  test('SVG ایستا — عنوان «جنگ»، گنبد قرمز، زمینهٔ قرمز کم‌رنگ، بدون پرتو چرخان', () => {
+    const svg = makeWarAlarmSvg();
+    expect(svg).toContain('جنگ'); // عنوان قرص
+    expect(svg).toContain('#ff3b30'); // گنبد قرمز
+    expect(svg).toContain('#fff4f3'); // زمینهٔ قرمز کم‌رنگ روشن
+    expect(svg).toContain('stroke="#e5484d"'); // حلقه‌های هشدار ثابت
+    expect(svg).not.toContain('<animate'); // هیچ انیمیشنی
+    expect(svg).not.toContain('beam'); // هیچ پرتو چرخانی (امضای چراغ گردان متحرک)
   });
 
-  test('رندر واقعی — GIF چندفریمی معتبر', async () => {
-    const g = await renderSpecialGif();
-    expect(g).not.toBeNull();
-    expect(g!.gif.slice(0, 3).toString('latin1')).toBe('GIF');
-    expect(g!.width).toBe(800);
-    expect(g!.gif.length).toBeGreaterThan(3000);
-  }, 90_000);
+  test('رندر واقعی — PNG تک‌ثابت معتبر (نه GIF چندفریمی)', async () => {
+    const a = await renderWarAlarmPng();
+    expect(a).not.toBeNull();
+    expect(a!.png.slice(1, 4).toString('latin1')).toBe('PNG');
+    expect(a!.width).toBe(800);
+    expect(a!.height).toBe(800);
+    expect(a!.png.length).toBeGreaterThan(3000);
+  }, 60_000);
+
+  test('نسخهٔ متحرک حذف شد — نه در کارت، نه در آلارم مستقل', () => {
+    const nc = readFileSync(resolve(import.meta.dir, '../bot/news-card.ts'), 'utf8');
+    const br = readFileSync(resolve(import.meta.dir, '../bot/breaking.ts'), 'utf8');
+    expect(nc).not.toContain('renderSpecialBatchCardGif');
+    expect(nc).not.toContain('makeSpecialBatchSvg');
+    expect(br).not.toContain('makeSpecialGifFrameSvg');
+    expect(br).not.toContain('renderSpecialGif');
+  });
 });
 
 describe('یکپارچگی خط لوله (ساختاری)', () => {
   const src = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
   const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
 
-  test('بستهٔ خبر خاص از هر دو خط خبر و توییت + تخلیهٔ صف شب (۲ دسامبر: فقط تایم شب)', () => {
-    const calls = src.match(/await sendSpecialBatchNow\(/g) ?? [];
-    expect(calls.length).toBe(3); // خبر شبانه + توییت شبانه + تخلیهٔ صف انباشتهٔ روز
+  test('بستهٔ اخبار جنگ از هر دو خط خبر و توییت — بدون تخلیهٔ صف (صف جنگی حذف شد)', () => {
+    const calls = src.match(/await sendWarBatchNow\(/g) ?? [];
+    expect(calls.length).toBe(2); // خبر شبانه + توییت شبانه — تخلیهٔ صف وجود ندارد
+    expect(src).toContain('warNightNow && ordered.length > 0'); // گیت پنجره در خط خبر
   });
 
-  test('پله‌های فوری/خاص — قرمز مقدم، نارنجی کاندیدایی + تحلیل و مسیر شب، قرمزِ شب به سحرگاهی', () => {
-    expect(src).toContain('if (isRed && (isSpec || !quietNow)) {');
-    expect(src).toContain('if (isSpec) {\n            spCandTw.push({ idKey, c, fa, orig });');
+  test('پله‌های فوری/جنگ — جنگ داخل پنجره، قرمز بیرون سکوت، قرمزِ شب به سحرگاهی', () => {
+    expect(src).toContain('if (isWarKw && warNightNow) {');
+    expect(src).toContain('if (isRed && !quietNow) {');
     expect(src).toContain('await queueRegularTweet(c, fa, orig, true);');
+  });
+
+  test('صف جنگ به‌کلی حذف شد — «لازم نیست هیچ خبری رو صف کنی» (۳ دسامبر)', () => {
+    expect(src).not.toContain('specialQueue');
+    expect(src).not.toContain('trimSpecialQueue');
+    expect(src).not.toContain('flushSpecialNightQueue');
   });
 
   test('ساعت سکوت — هر دو اسلات بسته (خبر/توییت) و اطلاعیهٔ فروش گیت سکوت دارند', () => {
@@ -269,10 +284,10 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).toContain('state.bundleQueue = [];'); // تخلیهٔ صف‌های شب
   });
 
-  test('کشیدن خبر خاص از کانال/سایت پیش از صف + فیلتر دوباره‌صف‌شدن', () => {
-    expect(src).toContain('if (!isSpecialNewsText(raw) && !(fa && isSpecialNewsText(fa))) continue;');
-    expect(src).toContain('if (spSentGroups.has(s.g)) continue;');
-    expect(src).toContain('.filter((g) => !spSentGroups.has(g))');
+  test('کشیدن خبر جنگ از کانال/سایت پیش از صف + فیلتر دوباره‌صف‌شدن', () => {
+    expect(src).toContain('if (!isWarNewsText(raw) && !(fa && isWarNewsText(fa))) continue;');
+    expect(src).toContain('if (warSentGroups.has(s.g)) continue;');
+    expect(src).toContain('.filter((g) => !warSentGroups.has(g))');
   });
 
   test('تصحیح ۲ دسامبر: نقشهٔ رادار هواشناسی (پیش‌بینی ۲۴ساعته) بازگشت؛ رادار خام RainViewer حذف شد', () => {

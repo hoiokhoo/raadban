@@ -96,22 +96,49 @@ export interface BundleBudget<T> {
  *  جلو می‌پرند؛ بقیه به ترتیب arrival تا سقف. مازاد deferred — اسلات بعد (≤ یک دوره) ارسال می‌شود.
  *  سپر انباشت: صفِ ≥ backlogFlush یعنی عقب‌افتادگی سنگین/فشار پایدار — سقف خاموش می‌شود و
  *  همه ارسال می‌شود (گرسنگیِ دائمی خبر بدتر از بستهٔ پرحجم است؛ صف خودش سقف سخت دارد).
- *  تابع خالص تست‌پذیر — کمینهٔ ۱ و بیشینهٔ ۸۸ قفل شده تا تنظیم غلط env ربات را لال نکند. */
+ *  تابع خالص تست‌پذیر — کمینهٔ ۱ و بیشینهٔ ۸۸ قفل شده تا تنظیم غلط env ربات را لال نکند.
+ *  ممیزی ۴ دسامبر ۲۰۲۶ — maxDrain (سقف تخلیهٔ هر اسلات): «تخلیهٔ کامل» سپرِ انباشت پیش‌تر
+ *  «همهٔ» صف (تا ۶۰۰) را به یک اسلات می‌داد اما پیکرهٔ تحلیل فقط ۷۲ مورد می‌خواند
+ *  (buildHourlyCorpus) و کارت حداکثر ۸۸ ردیف — نتیجهٔ زنده در تولید: زنجیرهٔ مدل در ۶۰۰
+ *  مورد خفه می‌شد (aiFailed)، اسلات علامت نمی‌خورد و صف هرگز تخلیه نمی‌شد؛ و اگر مدل
+ *  موفق هم می‌شد، مابقیِ ناپوشیده با markMsg همهٔ mergedItems + پاک‌سازیِ کل صف «ارسال‌شده»
+ *  علامت می‌خورد و بی‌صدا گم می‌شد. حالا هر اسلات حداکثر maxDrain مورد (پیش‌فرض: خوانده
+ *  نمی‌شود = رفتار قدیم برای سازگاری؛ تولید: ۷۲ = ظرفیت پیکره) و مازاد به اسلات بعد
+ *  می‌رود — اسلات‌های نیم‌ساعته انباشتِ ۶۰۰تایی را در ~۵ ساعت تخلیه می‌کنند و اصل
+ *  «خبری از قلم نمی‌افتد» واقعاً برقرار می‌ماند. */
 export function budgetQueueForBundle<T extends { text: string }>(
   queue: T[],
-  opts: { maxItems: number; isPriority: (text: string) => boolean; backlogFlush?: number }
+  opts: { maxItems: number; isPriority: (text: string) => boolean; backlogFlush?: number; maxDrain?: number }
 ): BundleBudget<T> {
   const max = Math.max(1, Math.min(88, Math.floor(opts.maxItems) || 1));
-  if (queue.length <= max) return { send: queue.slice(), deferred: [] };
-  if (opts.backlogFlush !== undefined && queue.length >= opts.backlogFlush) {
-    return { send: queue.slice(), deferred: [] }; // سپر انباشت — تخلیهٔ کامل
+  let send: T[];
+  let deferred: T[];
+  if (queue.length <= max) {
+    send = queue.slice();
+    deferred = [];
+  } else if (opts.backlogFlush !== undefined && queue.length >= opts.backlogFlush) {
+    // سپر انباشت — تخلیهٔ کامل (تا سقف maxDrain در ادامه): اولویت‌دارها (جنگ/ایران)
+    // جلو می‌پرند تا سقف تخلیه هرگز اولویت‌دارِ نوبه‌دار را به تعویق نیندازد.
+    const priority: T[] = [];
+    const rest: T[] = [];
+    for (const q of queue) (opts.isPriority(q.text) ? priority : rest).push(q);
+    send = [...priority, ...rest];
+    deferred = [];
+  } else {
+    const priority: T[] = [];
+    const rest: T[] = [];
+    for (const q of queue) (opts.isPriority(q.text) ? priority : rest).push(q);
+    send = priority.slice(); // گروه اولویت کامل می‌رود حتی اگر از سقف بگذرد
+    if (send.length < max) send.push(...rest.slice(0, max - send.length));
+    deferred = rest.slice(Math.max(0, max - priority.length));
   }
-  const priority: T[] = [];
-  const rest: T[] = [];
-  for (const q of queue) (opts.isPriority(q.text) ? priority : rest).push(q);
-  const send = priority.slice(); // گروه اولویت کامل می‌رود حتی اگر از سقف بگذرد
-  if (send.length < max) send.push(...rest.slice(0, max - send.length));
-  const deferred = rest.slice(Math.max(0, max - priority.length));
+  // سقف تخلیهٔ هر اسلات — فقط وقتی send از ظرفیت واقعی پیکره/کارت می‌گذرد؛ اولویت‌دارها
+  // (جنگ/ایران) در ابتدای send نشسته‌اند و فقط در «طوفان اولویت» (> maxDrain مورد اولویت‌دار)
+  // به تعویق می‌افتند — آن هم به اسلاتِ نیم‌ساعتهٔ بعد، نه حذف.
+  if (opts.maxDrain !== undefined && send.length > opts.maxDrain) {
+    const overflow = send.splice(Math.max(1, Math.floor(opts.maxDrain)));
+    deferred.push(...overflow);
+  }
   return { send, deferred };
 }
 

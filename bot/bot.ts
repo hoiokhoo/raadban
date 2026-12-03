@@ -99,6 +99,7 @@ import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch } from
 import { cutAtSentence, needsTranslationLang } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
+  HOURLY_CORPUS_MAX_ITEMS,
   mergeSimilarItems,
   dropAlreadySent,
   isDuplicateText,
@@ -2871,6 +2872,26 @@ export interface TweetCandidate {
   orig: string;
 }
 
+/** توییتِ «قطعاً غیرمرتبط بدون هزینهٔ ترجمه»؟ — ممیزی ۴ دسامبر ۲۰۲۶:
+ *  خط لولهٔ توییت تا پیش از این «اول ترجمه، بعد گیت کلیدواژه» بود؛ یعنی هر توییت
+ *  غیرمرتبطِ خارجی (اکثریت پست‌های ۳۹ حساب) پیش از دورانداخته‌شدن یک فراخوان ترجمهٔ
+ *  زنجیرهٔ مدل می‌خورد (~۱۴۴ چرخه/روز). گیت کلیدواژه در «همان متن خام/اصل» کار می‌کند
+ *  (کلیدواژه‌های فارسی/عربی/انگلیسی/عبری) — پس:
+ *  • متن خام یا اصل، کلیدواژهٔ موضوعی دارد → false (منتشرشدنی — ترجمه لازم)؛
+ *  • هیچ کلیدواژه‌ای ندارد «و» خطِ پوشش‌داده‌شدهٔ گیت است (لاتین/عربی/فارسی/عبری)
+ *    → true (قطعاً غیرمرتبط — بدون ترجمه دور انداخته می‌شود)؛
+ *  • هیچ کلیدواژه‌ای ندارد اما خطِ ناشناخته است (سیریلیک/اوکراینی/فرانسه‌ای/…)
+ *    → false (مسیر قدیم: ترجمه و سپس داوری روی ترجمهٔ فارسی — واژهٔ «ایران» ترجمه‌اش را می‌گیرد).
+ *  خالص و تست‌پذیر. */
+export function offTopicTweetWithoutTranslation(text: string, orig?: string): boolean {
+  const raw = (text || '').replace(/[\u200f\u200e]/g, '').trim();
+  if (!raw) return false;
+  if (isTopicKeywordText(raw)) return false;
+  const o = (orig || '').replace(/[\u200f\u200e]/g, '').trim();
+  if (o && o !== raw && isTopicKeywordText(o)) return false;
+  return /[\u0600-\u06FFA-Za-z\u0590-\u05FF]/.test(raw); // خطِ پوشش‌داده‌شده → حکم قطعی روی خام
+}
+
 /** واکشی توییت/پست‌های تازهٔ حساب‌های منتخب — مشترک میان حالت بست و تحلیل.
  *  پلتفرم‌آگاه: x → خط زمانی ایکس؛ truth → آرشیو عمومی تروث‌سوشال (ترامپ).
  *  پنجرهٔ تازگی مستقل توییت (TWEET_WINDOW_HOURS — پیش‌فرض ۵ ساعت). تابع شبکه‌ای با ضدتکرار state. */
@@ -5233,7 +5254,12 @@ async function main(): Promise<void> {
     if (toSend.length > 0) {
       // ترجمهٔ وفادار کامل توییت‌های غیرفارسی — بچ‌های ۸تایی + نجات JSON بریده (۱۶ نوامبر)؛
       // متن کامل توییت (تا ۹۰۰ نویسه — سقف واقعی ایکس) به مدل می‌رود — ترجمهٔ تمام‌وکمال بدون خلاصه‌سازی
-      const needIdx = toSend.map((c, i) => ({ c, i })).filter(({ c }) => needsTranslation(c.tweet.text));
+      // ممیزی ۴ دسامبر — گیت کلیدواژه «پیش از» ترجمه: توییتِ قطعاً غیرمرتبطِ خطِ پوشش‌داده‌شده
+      // (لاتین/عربی/فارسی/عبری بدون هیچ کلیدواژه) هرگز وارد دستهٔ ترجمه نمی‌شود — علامتِ
+      // «دیده‌شده» در حلقهٔ پایین می‌خورد؛ خط‌های ناشناخته (سیریلیک/…) همچنان ترجمه و سپس داوری.
+      const needIdx = toSend
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => needsTranslation(c.tweet.text) && !offTopicTweetWithoutTranslation(c.tweet.text, c.orig));
       if (needIdx.length > 0) {
         const res = await summarizeBatchFa(needIdx.map(({ c }) => c.tweet.text), { faithful: true });
         let tr = 0;
@@ -5345,6 +5371,19 @@ async function main(): Promise<void> {
       //    هم نه)؛ فقط «دیده‌شده» علامت می‌خورد تا چرخه‌های بعد دوباره بررسی‌اش نکنند. ──
       let offTopicTweets = 0;
       for (const c of toSend) {
+        const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
+        // ── گیت کلیدواژه «پیش از» ترجمه (ممیزی ۴ دسامبر) — توییتِ قطعاً غیرمرتبطِ خطِ
+        //    پوشش‌داده‌شده (لاتین/عربی/فارسی/عبری بدون هیچ کلیدواژه) بدون هیچ فراخوان
+        //    ترجمه دور انداخته و «دیده‌شده» علامت می‌خورد (پیش از این: اول ترجمه — هزینهٔ
+        //    زنجیرهٔ مدل — بعد دورانداختن؛ اکثریت پست‌های ۳۹ حساب غیرمرتبط‌اند).
+        //    خط‌های ناشناخته (سیریلیک/اوکراینی/…) از همین‌جا رد نمی‌شوند — ترجمه و سپس
+        //    گیت پایین داوری‌شان می‌کند (واژهٔ «ایران» ترجمهٔ فارسی‌شان را می‌گیرد). ──
+        if (offTopicTweetWithoutTranslation(c.tweet.text, c.orig)) {
+          offTopicTweets++;
+          sentIds.push(idKey); // علامت «دیده‌شده» — دیگر هرگز بررسی/ارسال نمی‌شود
+          markMsg(c.tweet.text);
+          continue; // غیرمرتبط — هیچ ترجمه، هیچ صف، هیچ بسته، هیچ انتشار
+        }
         // گیت بازرسی نهایی — هیچ توییت غیرفارسی ارسال نمی‌شود؛ نشد → چرخهٔ بعد تلاش می‌کند
         const fa = await gateFa(c.tweet.text);
         if (!fa) {
@@ -5355,7 +5394,6 @@ async function main(): Promise<void> {
         if (fa !== c.tweet.text) c.tweet.text = fa;
         // متن اصلی فقط وقتی با ترجمه فرق دارد نگه داشته می‌شود (توییت فارسی = تک‌متن)
         const orig = c.orig && c.orig !== fa ? c.orig : undefined;
-        const idKey = `tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`;
         // گیت کلیدواژه — متن یا ترجمهٔ توییت باید کلیدواژهٔ موضوعی داشته باشد
         if (!isTopicKeywordText(fa) && !(orig ? isTopicKeywordText(orig) : false)) {
           offTopicTweets++;
@@ -5576,7 +5614,14 @@ async function main(): Promise<void> {
     // مازاد به تعویق: به ابتدای صف برمی‌گردد و اسلات بعدی اول ارسال می‌شود — هیچ حذف بی‌صدا
     // (اصل «خبری از قلم نمی‌افتد» دست‌نخورده، فقط ≤ یک دوره دیرتر). جنگ/ایران هرگز به تعویق نمی‌افتند.
     // سپر انباشت: صف ≥ ۴۰۰ (از سقف سخت ۶۰۰) یعنی عقب‌افتادگی سنگین — سقف خاموش، تخلیهٔ کامل.
-    const newsBudget = budgetQueueForBundle(queue, { maxItems: CFG.newsBundleMaxItems, isPriority: isPriorityRelated, backlogFlush: 400 });
+    // ── ممیزی ۴ دسامبر (رفع بن‌بست زندهٔ تولید): «تخلیهٔ کامل» بدون سقف، تا ۶۰۰ مورد را به
+    //    یک اسلات می‌داد در حالی که پیکرهٔ تحلیل فقط ۷۲ مورد می‌خواند — زنجیرهٔ مدل خفه می‌شد
+    //    (aiFailed)، اسلات علامت نمی‌خورد، صف روی ۶۰۰ سقف سخت گیر می‌کرد و سرریزش با splice
+    //    بی‌صدا حذف می‌شد؛ و در صورت موفقیت مدل هم مابقیِ ناپوشیده با markMsg همهٔ mergedItems
+    //    «ارسال‌شده» علامت و با پاک‌سازیِ کل صف گم می‌شد. حالا maxDrain = ظرفیت واقعی پیکره
+    //    (HOURLY_CORPUS_MAX_ITEMS): هر اسلات ≤ ۷۲ مورد، مازاد به اسلات بعد (نیم‌ساعته) —
+    //    انباشت ۶۰۰تایی در ~۵ ساعت تخلیه می‌شود و هیچ چیزی بی‌صدا گم نمی‌شود. ──
+    const newsBudget = budgetQueueForBundle(queue, { maxItems: CFG.newsBundleMaxItems, isPriority: isPriorityRelated, backlogFlush: 400, maxDrain: HOURLY_CORPUS_MAX_ITEMS });
     if (newsBudget.deferred.length > 0) {
       console.log(`📊 سقف حجم بسته: ${enToFaDigits(String(newsBudget.send.length))} مورد این اسلات — ${enToFaDigits(String(newsBudget.deferred.length))} مورد به اسلات بعد به تعویق افتاد (خبری حذف نمی‌شود؛ جنگ/ایران همیشه همراهند)`);
     }

@@ -289,8 +289,13 @@ export function mergeSimilarItems(items: HourlyItem[], threshold = 0.42): Merged
 /** پیکرهٔ ورودی مدل — شمار منابع مستقل هر رویداد صریح است («(+n منبع دیگر)»)
  *  تا تیک اعتبارسنجی مدل، از دادهٔ قطعی سامانه پیروی کند نه حدس خودش.
  *  ۱۶ نوامبر ۲۰۲۶ — ۷۲ رویداد × ۳۰۰ نویسه: پوشش گستردهٔ بازه (خبر کم‌جا نمانَد) با
- *  ورودی سبک؛ خلاصهٔ دوخطی از جوهرهٔ خبر ساخته می‌شود نه از متن بلند. */
-export function buildHourlyCorpus(items: MergedItem[], maxItems = 72, maxChars = 300): string {
+ *  ورودی سبک؛ خلاصهٔ دوخطی از جوهرهٔ خبر ساخته می‌شود نه از متن بلند.
+ *  ممیزی ۴ دسامبر ۲۰۲۶ — این سقف به‌عنوان ظرفیت واقعی هر اسلات صادر شد: سقف تخلیهٔ
+ *  بستهٔ خبری (budgetQueueForBundle.maxDrain) همین عدد را می‌گیرد تا «تخلیهٔ کاملِ»
+ *  سپر انباشت فقط به اندازهٔ چیزی باشد که مدل/کارت واقعاً در یک اسلات هضم می‌کند. */
+export const HOURLY_CORPUS_MAX_ITEMS = 72;
+
+export function buildHourlyCorpus(items: MergedItem[], maxItems = HOURLY_CORPUS_MAX_ITEMS, maxChars = 300): string {
   return items.slice(0, maxItems).map((it, i) => {
     const extra = it.sources.length > 1 ? ` (+${it.sources.length - 1} منبع دیگر)` : '';
     const cat = it.cat ? ` [دسته: ${it.cat}]` : '';

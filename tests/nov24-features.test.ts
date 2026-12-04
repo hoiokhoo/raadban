@@ -68,7 +68,7 @@ describe('assetsSectionsOf — بخش‌های کارت مجزای دارایی�
     const yoy = infl.rows.find((r) => r.title.includes('سالانه'))!;
     expect(yoy.value).toBe('۸۷٫۹٪');
     expect(yoy.official).toBe('تیر ۱۴۰۵');
-    expect(yoy.pct).toBe(-0.7); // ۸۷٫۹ − ۸۸٫۶
+    expect(yoy.pct).toBeNull(); // ممیزی ۵ دسامبر — ستون «تغییر نسبت به دیروز ۱۵» برای تورمِ ماهانه بی‌معناست
     const mom = infl.rows.find((r) => r.title.includes('ماهانه'))!;
     expect(mom.value).toBe('۹٫۵٪');
     expect(mom.official).toBe('خرداد ۱۴۰۵');
@@ -184,7 +184,7 @@ describe('غنی‌سازی AI اطلاعیهٔ فروش — فقط از فهر�
   });
 
   test('resolveSaleAiDraft — URL همیشه از فهرست تأییدشده؛ قیمت باید در متن باشد', () => {
-    const fill = resolveSaleAiDraft({ automaker: 'مدیران خودرو', model: 'فیدلیتی الیت ۷نفره', factory_price_toman: 3_350_000_000 }, clean);
+    const fill = resolveSaleAiDraft({ automaker: 'سامانه فروش مدیران خودرو', model: 'فیدلیتی الیت ۷نفره', factory_price_toman: 3_350_000_000 }, clean); // ممیزی ۵ دسامبر — فقط برچسبِ دقیقِ فهرست
     expect(fill.portal!.url).toBe('https://customer.mvmco.ir'); // از SALE_PORTALS خودمان
     expect(fill.model!.bamaUrl).toBe('https://bama.ir/price/fidelity_elite_7seater'); // از CAR_BAMA_MODELS خودمان
     expect(fill.factoryToman).toBe(3_350_000_000); // «۳٫۳۵ میلیارد» در متن هست

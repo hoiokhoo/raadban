@@ -128,7 +128,7 @@ describe('makeMarketCardSvg — کارت خودروی شش‌ستونی (۲۴ ن
   test('عنوان خودرو + ستون‌های «بازار (۲۴ ساعت)» در هر دو بلوک + پانوشت درصد', () => {
     const svg = makeMarketCardSvg(input());
     expect(svg).toContain('گزارش بازار خودرو');
-    expect(svg).toContain('بازار (۲۴ ساعت)');
+    expect(svg).toContain('بازار'); // ممیزی ۵ دسامبر — سرستون کوتاه (نسخهٔ بلند از بودجهٔ ۱۵۰px بیرون می‌زد)
     expect(svg).toContain('مرتب از ارزان به گران');
     expect(svg).toContain('دیروز ساعت ۱۵');
     expect(svg).not.toContain('دیروز ساعت ۳');

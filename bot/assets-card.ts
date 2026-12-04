@@ -145,7 +145,7 @@ export function assetsSectionsOf(quotes: Quote[], macro: MacroStats): AssetsSect
     infl.push({
       title: 'تورم نقطه‌به‌نقطه سالانه',
       value: `${faGroup(y.pct, 1)}٪`,
-      pct: y.prevPct !== undefined && Number.isFinite(y.prevPct) ? Math.round((y.pct - y.prevPct) * 10) / 10 : null,
+      pct: null, // ممیزی ۵ دسامبر — این ستون «تغییر نسبت به دیروز ۱۵» است؛ تورم سالانه فقط عدد خود شاخص است (گمراه‌کننده بود)
       chgAbs: null,
       official: y.periodFa,
       gapAbs: null,

@@ -370,7 +370,10 @@ export function historyConsistencyOf(text: string): HistoryVerdict {
   const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
   if (!t.trim()) return { ok: true };
   const latin = digitsToLatin(t);
-  const impossible = yearsOfText(latin).find((y) => (y > 1500 && y < 1800) || y > 2100);
+  // ممیزی ۵ دسامبر — «سال غیرممکن» فقط عددِ «سال‌دار» را می‌گیرد (yearMentionsWithSal):
+  // عددِ برهنهٔ ۴رقمی (قیمت انس طلا ۱۶۵۰ دلار، ۱۷۰۰ زخمی، ۲۲۰۰ فقره) سال نیست و نباید
+  // خبرِ مهم (حتی جنگ/ایران) را پیش از سپر کلیدواژه بکشد. «در سال ۱۶۵۰» همچنان رد می‌شود.
+  const impossible = yearMentionsWithSal(latin).find((y) => (y > 1500 && y < 1800) || y > 2100);
   if (impossible !== undefined) return { ok: false, issue: `سال غیرممکن ${impossible}` };
   const sentences = latin.split(/[.!؟?؛\n]+/);
   for (const ev of HISTORIC_EVENTS) {

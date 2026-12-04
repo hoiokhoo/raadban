@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="640" viewBox="0 0 1080 640" font-family="'B Nazanin', Vazirmatn, sans-serif">
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2239"/><stop offset="1" stop-color="#164a75"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="640" fill="#0a1c30"/>
+  
+  <rect width="1080" height="150" fill="url(#hdr)"/>
+  <text x="1048" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">‫گزارش بازار خودرو — رصدبان‬</text>
+  <text x="1048" y="126" font-size="28" fill="#9fc3e8" text-anchor="end">‫جمعه ۱۴۰۵/۰۹/۱۴ • 2026-12-05 • گزارش روزانه (ساعت ۱۵)‬</text>
+  
+  <rect x="553" y="156" width="495" height="46" rx="12" fill="#123a5e"/>
+  <text x="1040" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫خودرو‬</text>
+  <text x="890" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫بازار‬</text>
+  <text x="740" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫کارخانه‬</text>
+  
+  <rect x="32" y="156" width="495" height="46" rx="12" fill="#123a5e"/>
+  <text x="519" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫خودرو‬</text>
+  <text x="369" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫بازار‬</text>
+  <text x="219" y="190" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">‫کارخانه‬</text>
+  
+  <rect x="32" y="208" width="1016" height="40" rx="12" fill="#164a75"/>
+  <text x="1028" y="242" font-size="28" font-weight="700" fill="#ffffff" text-anchor="end">‫مرتب از ارزان به گران‬</text>
+  <text x="52" y="242" font-size="22" fill="#9fc3e8" text-anchor="start">‫راست: ارزان‌تر • چپ: گران‌تر‬</text>
+  
+  <rect x="553" y="262" width="495" height="82" rx="12" fill="#102941"/>
+  <text x="1040" y="300" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫پراید‬</text>
+  <text x="1040" y="332" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫۱۵۱ GX‬</text>
+  <text x="890" y="300" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۴۸۵ میل…‬</text>
+  <text x="890" y="332" font-size="18" font-weight="500" fill="#4ade80" text-anchor="end">‫(+۰٫۴٪)‬</text>
+  <text x="740" y="316" font-size="19" fill="#7fa8c6" text-anchor="end">‫—‬</text>
+
+  <rect x="553" y="356" width="495" height="82" rx="12" fill="#0d2135"/>
+  <text x="1040" y="394" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫دنا پلاس‬</text>
+  <text x="1040" y="426" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫اتوماتی…‬</text>
+  <text x="890" y="394" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۲٫۶۱۵…‬</text>
+  <text x="890" y="426" font-size="18" font-weight="500" fill="#4ade80" text-anchor="end">‫(+۰٫۸٪)‬</text>
+  <text x="740" y="392" font-size="19" font-weight="600" fill="#9fc3e8" text-anchor="end">‫۱٫۲۰۰…‬</text><text x="740" y="424" font-size="15" fill="#fbbf24" text-anchor="end">‫اختلاف ۱٫۴۱۵…‬</text>
+
+  <rect x="553" y="450" width="495" height="82" rx="12" fill="#102941"/>
+  <text x="1040" y="488" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫چری تیگو‬</text>
+  <text x="1040" y="520" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫۷ پرو…‬</text>
+  <text x="890" y="488" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۲٫۹۹۰…‬</text>
+  <text x="890" y="520" font-size="18" font-weight="500" fill="#f87171" text-anchor="end">‫(−۰٫۵٪)‬</text>
+  <text x="740" y="486" font-size="19" font-weight="600" fill="#9fc3e8" text-anchor="end">‫۱٫۸۰۰…‬</text><text x="740" y="518" font-size="15" fill="#fbbf24" text-anchor="end">‫اختلاف ۱٫۱۹۰…‬</text>
+
+  <rect x="32" y="262" width="495" height="82" rx="12" fill="#102941"/>
+  <text x="519" y="300" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫فیدلیتی‬</text>
+  <text x="519" y="332" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫الیت…‬</text>
+  <text x="369" y="300" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۳٫۳۵۰…‬</text>
+  <text x="369" y="332" font-size="18" font-weight="500" fill="#4ade80" text-anchor="end">‫(+۲٫۵٪)‬</text>
+  <text x="219" y="298" font-size="19" font-weight="600" fill="#9fc3e8" text-anchor="end">‫۲٫۶۰۰…‬</text><text x="219" y="330" font-size="15" fill="#fbbf24" text-anchor="end">‫اختلاف ۷۵۰…‬</text>
+
+  <rect x="32" y="356" width="495" height="82" rx="12" fill="#0d2135"/>
+  <text x="519" y="394" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫جک J4‬</text>
+  
+  <text x="369" y="394" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۳٫۶۰۰…‬</text>
+  <text x="369" y="426" font-size="18" font-weight="500" fill="#f87171" text-anchor="end">‫(−۱٫۲٪)‬</text>
+  <text x="219" y="392" font-size="19" font-weight="600" fill="#9fc3e8" text-anchor="end">‫۱٫۶۱۰…‬</text><text x="219" y="424" font-size="15" fill="#fbbf24" text-anchor="end">‫اختلاف ۱٫۹۹۰…‬</text>
+
+  <rect x="32" y="450" width="495" height="82" rx="12" fill="#102941"/>
+  <text x="519" y="488" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫کی ام سی‬</text>
+  <text x="519" y="520" font-size="22" font-weight="600" fill="#e8f1fa" text-anchor="end">‫SR3‬</text>
+  <text x="369" y="488" font-size="22" font-weight="700" fill="#ffffff" text-anchor="end">‫۳٫۹۵۰…‬</text>
+  <text x="369" y="520" font-size="18" font-weight="500" fill="#4ade80" text-anchor="end">‫(+۱٫۱٪)‬</text>
+  <text x="219" y="486" font-size="19" font-weight="600" fill="#9fc3e8" text-anchor="end">‫۲٫۴۰۰…‬</text><text x="219" y="518" font-size="15" fill="#fbbf24" text-anchor="end">‫اختلاف ۱٫۵۵۰…‬</text>
+  
+  
+  <text x="1048" y="610" font-size="22" fill="#6f93b4" text-anchor="end">‫رصدبان • کارخانه/نمایندگی: باما‬</text>
+  <text x="32" y="610" font-size="22" fill="#6f93b4" text-anchor="start">‫درصد داخل پرانتز = تغییر نسبت به دیروز ساعت ۱۵‬</text>
+</svg>

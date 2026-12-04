@@ -328,17 +328,22 @@ const URL_RE = /\bhttps?:\/\/\S+/gi;
 
 /** متن بازه‌ای آمادهٔ ارسال؟ — پاک‌سازی کد‌بلاک/لینک/مارک‌داون، سقف طول، کنترل فارسی بودن.
  *  سقف ۹۰۰۰ نویسه — خلاصه‌های دوخطی جای بیشتری می‌گیرند؛ هر رویداد پوشش داده می‌شود و
- *  پیام بلند در چند پیام تقسیم می‌شود. نامعتبر → null (هیچ پیام ساختگی؛ مسیر خام صادقانه). */
-export function validateHourlyText(raw: string | undefined | null, maxLen = 9000): string | null {
+ *  پیام بلند در چند پیام تقسیم می‌شود. نامعتبر → null (هیچ پیام ساختگی؛ مسیر خام صادقانه).
+ *  ممیزی ۵ دسامبر — کف طول/حروف با شمار رویداد مقیاس می‌شود: پرامپت هر خبر را ≤۳ خطِ
+ *  ~۵۶نویسه می‌خواهد؛ بستهٔ تک‌موردیِ قانون‌مند (~۱۱۰ نویسه) با کفِ ثابت ۲۰۰ هرگز رد
+ *  نمی‌شد — گرسنگی + فراخوان تکراری AI هر چرخه. حالا n=1 → کف ~۱۱۰، n≥۳ → کف ۲۰۰. */
+export function validateHourlyText(raw: string | undefined | null, maxLen = 9000, itemCount = 1): string | null {
   if (!raw) return null;
   let t = raw.replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').trim();
   t = t.replace(/^#+\s*/gm, '').replace(/\*\*/g, '');
   t = t.replace(URL_RE, '').replace(/[ \t]{2,}/g, ' ');
   t = t.replace(/\n{3,}/g, '\n\n').trim();
-  if (t.length < 200) return null;
+  const minLen = Math.max(60, Math.min(200, 55 + Math.round(55 * Math.max(1, itemCount))));
+  const minLetters = Math.max(30, Math.min(120, Math.round(minLen * 0.6)));
+  if (t.length < minLen) return null;
   if (t.length > maxLen) t = cutAtSentence(t, maxLen); // برش در مرز جمله — پایان پیام جملهٔ کامل است (نقد ۲۱ نوامبر)
   const letters = t.match(/\p{L}/gu) || [];
-  if (letters.length < 120) return null;
+  if (letters.length < minLetters) return null;
   const fa = letters.filter((c) => /[\u0600-\u06FF]/.test(c)).length;
   if (fa / letters.length < 0.5) return null; // پیام غیرفارسی مطلقاً ارسال نمی‌شود
   if (isPureArabic(t)) return null; // عربیِ خالص هم ارسال نمی‌شود — کانال فارسی است (۱۵ نوامبر)

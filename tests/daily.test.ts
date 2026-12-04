@@ -368,9 +368,11 @@ describe('اطلاعیهٔ فروش خودرو (Akharin_khodro)', () => {
     const r2 = parseSaleAnnouncements(posts, seen, Date.parse('2026-11-10T08:10:00Z'));
     expect(r2.fresh.length).toBe(0);
   });
-  test('هرس ۷ روزه', () => {
+  test('بدون هرس زمانی — اطلاعیهٔ کهنِ هنوز-روی-صفحه دوباره ارسال نمی‌شود (ممیزی ۵ دسامبر)', () => {
+    // هرسِ ۷روزه قبلی بعد از یک هفته پستِ صفحهٔ اول را «تازه» می‌کرد و بازارسال می‌شد؛
+    // حالا دیده‌شده برای همیشه دیده‌شده می‌ماند (سقف ۳۰۰ مدخل حافظه را می‌بندد)
     const r = parseSaleAnnouncements(posts, { 'Akharin_khodro/8888': Date.parse('2026-10-01T00:00:00Z') }, Date.parse('2026-11-10T08:00:00Z'));
-    expect(r.fresh.some((p) => p.dataPost === 'Akharin_khodro/8888')).toBe(true); // یادداشت کهن حذف شد → تازه شمرده می‌شود
+    expect(r.fresh.some((p) => p.dataPost === 'Akharin_khodro/8888')).toBe(false);
   });
 });
 

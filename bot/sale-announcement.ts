@@ -90,21 +90,39 @@ function plausibleCarToman(v: number): boolean {
   return Number.isFinite(v) && v >= 1e8 && v <= 5e10;
 }
 
-/** قیمت فروش کارخانهٔ اعلامی در متن اطلاعیه — بزرگ‌ترین قیمت معقول «عدد + ریال/تومان».
- *  ریال → تومان ÷۱۰. نبود قیمت → null (صادقانه «در اطلاعیه ذکر نشده»). تابع خالص تست‌پذیر. */
+/** قیمت فروش کارخانهٔ اعلامی در متن اطلاعیه — ممیزی ۵ دسامبر: عددِ «نزدیک‌ترین به واژهٔ کارخانه»،
+ *  نه بزرگ‌ترین عدد متن (نقد ممیزی: اطلاعیه‌ای که هر دو قیمت کارخانه ۱٫۵ و بازار ۲٫۱ میلیارد
+ *  را داشت، ۲٫۱ را می‌گرفت و «قیمت کارخانه» می‌نوشت!). عددِ همراهِ «کارخانه/فروش کارخانه/نمایندگی»
+ *  (تا ۲۰ نویسه فاصله) اولویت دارد؛ نبود → نخستین قیمت معقول؛ نبود → null (صادقانه). تابع خالص. */
 export function extractSaleFactoryPrice(text: string): number | null {
   const t = priceDigits((text || ''));
-  const re = /(\d{1,3}(?:[,]\d{3})+|\d{7,})(\s*)\s(ریال|تومان)/g;
-  let best: number | null = null;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(t)) !== null) {
-    const raw = Number(m[1]!.replace(/,/g, ''));
-    if (!Number.isFinite(raw) || raw <= 0) continue;
-    const toman = m[3] === 'ریال' ? Math.round(raw / 10) : raw;
-    if (!plausibleCarToman(toman)) continue;
-    if (best === null || toman > best) best = toman;
+  const num = '(\\d{1,3}(?:[,]\\d{3})+|\\d{7,})';
+  const unit = '\\s*(ریال|تومان)';
+  const toToman = (raw: string, unit?: string): number | null => {
+    const v = Number(raw.replace(/,/g, ''));
+    if (!Number.isFinite(v) || v <= 0) return null;
+    const toman = unit === 'ریال' ? Math.round(v / 10) : v;
+    return plausibleCarToman(toman) ? toman : null;
+  };
+  // سه پله — نخستین تطبیقِ معقولِ هر پله برنده (ممیزی ۵ دسامبر: بزرگ‌ترینِ عدد = قیمتِ بازار
+  // بود نه کارخانه؛ و عددِ برهنهٔ تلفن/تاریخ هم دیگر ردیف می‌گرفت — فقط عددِ «واحددار»):
+  // ۱) عددِ چسبیده به «کارخانه/نمایندگی/فروش رسمی/قیمت اصلی|کل|قطعی» — همان قیمت کارخانه
+  // ۲) عددِ چسبیده به «قیمت» ساده
+  // ۳) نخستین «عدد + ریال/تومان» معقول هرجا بود (بی‌کلیدواژه)
+  const tiers: RegExp[] = [
+    new RegExp(`(کارخانه|نمایندگی|فروش رسمی|قیمت (?:اصلی|کل|قطعی|فروش))[^\\d]{0,24}${num}${unit}`),
+    new RegExp(`قیمت[^\\d]{0,24}${num}${unit}`),
+    new RegExp(`(^|\\s)${num}${unit}`),
+  ];
+  for (const re of tiers) {
+    // در هر سه پله: گروه ۲ = عدد، گروه ۳ = واحد (پلهٔ ۳ گروه ۱ = مرز ^|فاصله)
+    const m = re.exec(t);
+    if (m) {
+      const v = toToman(m[2]!, m[3]);
+      if (v !== null) return v;
+    }
   }
-  return best;
+  return null;
 }
 
 /** پاکسازی متن اطلاعیه — حذف کامل «آدرس و اسم آخرین خودرو» (خواستهٔ ۱۹ نوامبر):
@@ -218,9 +236,12 @@ export function priceGroundedInText(toman: number, text: string): boolean {
   if (!Number.isFinite(toman) || toman <= 0) return false;
   // نرمال: ارقام فارسی→لاتین، اعشار ٫→.، حذف جداکنندهٔ هزارگان و فاصله‌ها
   const tn = faToEnDigits(text || '').replace(/٫/g, '.').replace(/[٬,\u200c]/g, '');
-  const digitsOnly = tn.replace(/[^\d.]/g, '');
-  if (digitsOnly.includes(String(Math.round(toman)))) return true; // عدد کامل تومانی
-  if (digitsOnly.includes(String(Math.round(toman * 10)))) return true; // عدد کامل ریالی
+  // ممیزی ۵ دسامبر — تطبیق «توکنِ عددی» (نه زیررشتهٔ ارقام‌چسبیده: «100000000» ⊂ «1100000000»
+  // بود و قیمتِ ساختگی پاسِ گارد می‌شد). توکن = دنبالهٔ رقم/نقطه با مرز غیررقمی دو طرف.
+  const numTokens: string[] = (tn.match(/\d+(?:\.\d+)?/g) || []);
+  const hasToken = (v: number): boolean => numTokens.includes(String(Math.round(v)));
+  if (hasToken(toman)) return true; // عدد کامل تومانی
+  if (hasToken(toman * 10)) return true; // عدد کامل ریالی
   if (toman >= 1e9 && tn.includes('میلیارد')) {
     const b = Math.round((toman / 1e9) * 100) / 100; // «1.61»
     if (new RegExp(`${String(b).replace('.', '\\.')}\\s*میلیارد`).test(tn)) return true;
@@ -248,12 +269,15 @@ export function resolveSaleAiDraft(draft: SaleAiDraft | null, clean: string): Sa
   if (!draft) return out;
   if (draft.automaker) {
     const t = normSaleText(draft.automaker);
-    const hit = SALE_PORTALS.find((p) => normSaleText(p.label) === t || normSaleText(p.label).includes(t) || t.includes(normSaleText(p.label)));
+    // ممیزی ۵ دسامبر — فقط تطبیق «دقیق»: تطبیق زیررشته‌ای هر دو سو بسته شد — «سامانه فروش» ⊂
+    // «سامانه فروش کوشا خودرو (کیا)» بود و لینک کیا به هر اطلاعیه‌ای می‌چسبید؛ «کی ام سی» ⊂
+    // «کی ام سی SR3» هم همین — مدل اشتباه، قیمت بازار اشتباه. پاسخ عمومی AI = بی‌لینک صادقانه.
+    const hit = SALE_PORTALS.find((p) => normSaleText(p.label) === t);
     if (hit) out.portal = hit;
   }
   if (draft.model) {
     const t = normSaleText(draft.model);
-    const hit = CAR_BAMA_MODELS.find((m) => normSaleText(m.label) === t || normSaleText(m.label).includes(t) || t.includes(normSaleText(m.label)));
+    const hit = CAR_BAMA_MODELS.find((m) => normSaleText(m.label) === t);
     if (hit) out.model = { label: hit.label, bamaUrl: hit.url };
   }
   if (draft.factory_price_toman && draft.factory_price_toman >= 1e8 && draft.factory_price_toman <= 5e10 && priceGroundedInText(draft.factory_price_toman, clean)) {

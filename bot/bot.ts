@@ -65,6 +65,8 @@ import { renderAssetsCardPng } from './assets-card';
 import { CHART_ASSETS, buildChartPanel, chartWindow, fetchAssetHistory, mergeLivePoint, renderAssetsChartPng, type ChartPanel } from './assets-chart';
 import {
   renderNewsCardPages,
+  renderNewsCardPng,
+  paginateItems,
   renderTweetCardPng,
   renderBreakingCardPng,
   renderBreakingCardGif,
@@ -124,6 +126,8 @@ import {
   type NightlyAnalysis,
 } from './nightly';
 import {
+  geoWindowSinceMs,
+  geoSlotWindowSinceMs,
   DEFAULT_SYSTEM_GEO,
   GEO_WINDOW_HOURS,
   appendGeoAnalysis,
@@ -429,6 +433,48 @@ export function dawnCorpus(
     lines.push(`[${lines.length + 1}] ${q.urgent ? 'فوری • ' : ''}${strip(q.source || 'توییت رصدشده')} — ${body}`);
   }
   return lines.slice(0, maxItems).join('\n');
+}
+
+/** تجزیهٔ صف‌های شب برای خلاصهٔ سحرگاهی — ممیزی ۵ دسامبر: dawnCorpus فقط ۷۰ خط اول را
+ *  می‌برد اما runDawnSummary «همهٔ» صف را علامت/خالی می‌کرد — شبِ شلوغ = گم‌شدن بی‌صدا
+ *  مابقی خبرها و «همهٔ» توییت‌ها (توییت‌ها بعد از خبر می‌آیند — اول قربانیِ سرریز!). حالا
+ *  پیکره و سرریز جدا برمی‌گردند؛ سرریز در پیام متنی دنباله تحویل می‌شود (هیچ خبری گم نمی‌شود).
+ *  خالص و تست‌پذیر — هم‌منطق dawnCorpus برای خطوطِ داخل سقف. */
+export function dawnCorpusParts<
+  TN extends { text: string },
+  TT extends { text: string; source?: string; faName?: string; urgent?: boolean; orig?: string },
+>(
+  newsQ: TN[],
+  tweetQ: TT[],
+  maxItems = 70,
+  maxChars = 480,
+): { corpus: string; inNews: TN[]; inTweets: TT[]; overNews: TN[]; overTweets: TT[] } {
+  const strip = (s: string) => (s || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\n?🖼 عکس خود خبر: \S+/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const inNews: TN[] = [];
+  const overNews: TN[] = [];
+  const inTweets: TT[] = [];
+  const overTweets: TT[] = [];
+  const lines: string[] = [];
+  for (const q of newsQ) {
+    const t = strip(q.text).slice(0, maxChars);
+    if (!t) { inNews.push(q); continue; } // متن خالی — چیزی برای تحویل نیست
+    if (lines.length < maxItems) { inNews.push(q); lines.push(`[${lines.length + 1}] ${t}`); }
+    else overNews.push(q);
+  }
+  for (const q of tweetQ) {
+    const body = strip(q.faName ? `${q.faName}: ${q.text}` : q.text).slice(0, maxChars);
+    if (!body) { inTweets.push(q); continue; }
+    if (lines.length < maxItems) {
+      inTweets.push(q);
+      lines.push(`[${lines.length + 1}] ${q.urgent ? 'فوری • ' : ''}${strip(q.source || 'توییت رصدشده')} — ${body}`);
+    } else overTweets.push(q);
+  }
+  return { corpus: lines.join('\n'), inNews, inTweets, overNews, overTweets };
 }
 
 // ---------- اخبار جنگ — تحلیل اول + فقط پنجرهٔ شب ۲۳ تا ۵ (خواستهٔ کاربر ۳ دسامبر ۲۰۲۶) ----------
@@ -3173,7 +3219,8 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
     return;
   }
   const urgentCount = tweetQ.filter((q) => q.urgent).length;
-  const corpus = dawnCorpus(newsQ, tweetQ);
+  const parts = dawnCorpusParts(newsQ, tweetQ);
+  const corpus = parts.corpus;
   if (ctx.dryRun) {
     console.log(`=== DRY_RUN — پیش‌نمایش خلاصهٔ سحرگاهی (اسلات ${key} — ${enToFaDigits(String(total))} مورد${urgentCount ? `؛ ${enToFaDigits(String(urgentCount))} فوری` : ''}) ===`);
     console.log(corpus.slice(0, 2400));
@@ -3218,20 +3265,48 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
       await sleep(600);
     }
   }
+  // ── سرریز شب (ممیزی ۵ دسامبر) — مازاد بر سقف ۷۰ خط تحلیل: پیام متنی دنباله، پیش از
+  //    هر علامت/تخلیه. مسیر پشتیبانِ متن کامل همه را می‌فرستد؛ اینجا فقط مسیر تحلیل‌موفق
+  //    قبلاً سرریز را بی‌صدا می‌بلعید. شکست ارسال سرریز → سرریز در صف می‌ماند و پس از
+  //    ساعت ۶ اسلات‌های عادی/فلاش توییت تحویلش می‌دهند (هیچ خبری گم نمی‌شود). ──
+  let overOk = true;
+  const overTotal = parts.overNews.length + parts.overTweets.length;
+  if (ok && overTotal > 0) {
+    const overLines = [
+      ...parts.overNews.map((q) => q.text),
+      ...parts.overTweets.map((q) => `${q.source || 'حساب رصدشده'}: ${tweetDisplayBody(q.orig, q.text, q.faName)}`),
+    ].filter(Boolean);
+    const overChunks = buildBundleChunks(overLines, { maxLen: 3300 });
+    console.log(`📦 سرریز شب: ${enToFaDigits(String(overTotal))} مورد مازاد بر سقف تحلیل — ${enToFaDigits(String(overChunks.length))} پیام متنی دنباله`);
+    for (let ci = 0; ci < overChunks.length; ci++) {
+      const head = ci === 0 ? `🌄 <b>ادامهٔ رویدادهای شب</b> — ${esc(p.dateFa)} (مازاد بر سقف تحلیل)\n\n` : '';
+      let chunkOk = false;
+      for (const t of CFG.targets) {
+        const s = await sendBaleMessage(CFG.token, t, head + overChunks[ci]!);
+        if (s.ok) chunkOk = true;
+        else console.error(`❌ ارسال سرریز سحرگاهی به ${t} ناموفق: ${s.error}`);
+      }
+      if (!chunkOk) overOk = false;
+      await sleep(600);
+    }
+  }
   if (ok) {
     state.lastDawnKey = key;
     summary.dawnSent = true;
-    summary.dawnItems = total;
-    for (const q of [...newsQ, ...tweetQ]) {
+    // تخلیهٔ صادقانه — فقط تحویل‌شده‌ها (ممیزی ۵ دسامبر): سرریزِ ناموفق در صف می‌ماند
+    const drainNews = overOk ? newsQ : parts.inNews;
+    const drainTweets = overOk ? tweetQ : parts.inTweets;
+    summary.dawnItems = drainNews.length + drainTweets.length;
+    for (const q of [...drainNews, ...drainTweets]) {
       for (const id of q.ids || []) ctx.sentIds.push(id);
       for (const tk of q.titleKeys || []) ctx.sentTitles.push(tk);
       for (const tt of q.titleTexts || []) ctx.sentTitleTexts.push(tt);
       if (q.text) ctx.sentMsgTexts.push(normalizeTitle(q.text).slice(0, 160));
     }
-    state.bundleQueue = [];
-    state.tweetQueue = [];
+    state.bundleQueue = overOk ? [] : parts.overNews.slice();
+    state.tweetQueue = overOk ? [] : parts.overTweets.slice();
     ctx.persist(); // علامت‌های شب بی‌درنگ ذخیره (ممیزی ۲۵ نوامبر)
-    console.log(`🌅 خلاصهٔ سحرگاهی ارسال شد — ${enToFaDigits(String(total))} مورد شب (${enToFaDigits(String(newsQ.length))} خبر + ${enToFaDigits(String(tweetQ.length))} توییت${urgentCount ? `؛ ${enToFaDigits(String(urgentCount))} فوری` : ''}) در یک پیام — صف‌های شب خالی شدند`);
+    console.log(`🌅 خلاصهٔ سحرگاهی ارسال شد — ${enToFaDigits(String(summary.dawnItems))} مورد شب (${enToFaDigits(String(newsQ.length))} خبر + ${enToFaDigits(String(tweetQ.length))} توییت${urgentCount ? `؛ ${enToFaDigits(String(urgentCount))} فوری` : ''})${overTotal > 0 ? ` + سرریز ${enToFaDigits(String(overTotal))} مورد` : ''}${overOk ? '' : ' — سرریز ناموفق در صف ماند (پس از ۰۶:۰۰ تحویل می‌گیرد)'} — صف‌های شب خالی شدند`);
   } else {
     console.warn('⚠️ ارسال خلاصهٔ سحرگاهی ناموفق — چرخهٔ بعدِ همین پنجره دوباره؛ اگر پنجره بگذرد اسلات‌های عادی ۰۶:۰۰/۰۷:۰۰ تحویل می‌گیرند (هیچ خبری گم نمی‌شود)');
   }
@@ -3244,8 +3319,9 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
   // ۴) تحلیل جامع — اسلات تهران (پیش‌فرض ۸ و ۱۴ و ۲۰ — DIGEST_HOURS) یا ارسال فوری
   //    (--force-digest / FORCE_DIGEST — dispatch آزمون، مستقل از اسلات‌ها)
   const forceDigest = process.argv.includes('--force-digest') || process.env.FORCE_DIGEST === '1';
+  const pDigForce = tehranParts(Date.now()); // ممیزی ۵ دسامبر — کلید فورس به وقت تهران (برچسب اسلات از کلید خوانده می‌شود)
   const dKey = forceDigest
-    ? `force-${new Date().toISOString().slice(0, 16)}`
+    ? `force-${pDigForce.dateKey}T${pDigForce.hhmm.slice(0, 5)}`
     : dueSlotKey(Date.now(), CFG.digestSlots, state.lastDigestKey);
   if (dKey && ctx.dryRun) {
     console.log(`=== DRY_RUN — پیش‌نمایش پیکرهٔ تحلیل جامع (اسلات ${dKey}) ===`);
@@ -3342,7 +3418,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
       // کارت تصویری اول — خواستهٔ کاربر ۱۵ نوامبر («زیرساخت هواشناسی»)، رندر/ارسال ناموفق →
       // بازگشت صادقانه به پیام متنی کامل (هیچ قلمی از دست نمی‌رود)
       const mktDate = tripleDateOf(pMkt.dateKey, 'Asia/Tehran', 'umalqura');
-      const mktHour = pMkt.hhmm.slice(0, 2);
+      const mktHour = (pKey.split('T')[1] || pMkt.hhmm).slice(0, 2); // ممیزی ۵ دسامبر — ساعتِ «اسلات» نه ساعتِ اجرای چرخه (اجرای ۱۷:۴۰ِ اسلاتِ عقب‌افتاده برچسب ۱۵ می‌ماند)
       const mktSlot = pKey.startsWith('force')
         ? 'گزارش فوری'
         : `گزارش روزانه (ساعت ${enToFaDigits(mktHour)})`;
@@ -3651,8 +3727,12 @@ export interface GeoCtx {
 export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   const { state, summary } = ctx;
   const forceGeo = process.argv.includes('--force-geo') || process.env.FORCE_GEO === '1';
+  // ممیزی ۵ دسامبر — کلیدِ فورس از «زمان تهران» ساخته می‌شود نه UTC: برچسب بخشِ روز
+  // (سحرگاهی/صبحگاهی/…) از همین کلید خوانده می‌شد و اجرای فورسِ ۰۹:۰۰ تهران = ۰۵:۳۰ UTC
+  // «سحرگاهی» برچسب می‌گرفت و در تاریخچه هم زیر همان کلید می‌نشست.
+  const pGeoForce = tehranParts(Date.now());
   const dKey = forceGeo
-    ? `force-${new Date().toISOString().slice(0, 16)}`
+    ? `force-${pGeoForce.dateKey}T${pGeoForce.hhmm.slice(0, 5)}`
     : dueSlotKey(Date.now(), CFG.geoSlots, state.lastGeoKey);
   if (!dKey) return;
   const channels = loadGeoChannels(CFG.geoChannelsFile);
@@ -3669,8 +3749,10 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     return;
   }
   summary.geoChannels = channels.length;
-  // پنجرهٔ ۸ساعته + حاشیهٔ ۳۰ دقیقه — ضدتکرار شناسه با state.geoSeenIds (هرس ۷ روزه در خود تابع)
-  const since = Date.now() - (GEO_WINDOW_HOURS * 3600_000 + 30 * 60_000);
+  // پنجرهٔ اسلات‌پایه + حاشیهٔ ۳۰ دقیقه (ممیزی ۵ دسامبر) — ضدتکرار شناسه با state.geoSeenIds.
+  // قبلاً «۸٫۵ ساعت پیش» ثابت بود و شکاف ۱۲ساعتهٔ شبانهٔ اسلات‌های ۹/۱۳/۲۱ سوراخِ ۲۱:۰۰-۰۰:۳۰
+  // می‌ساخت (دقیقاً پنجرهٔ اخبار جنگ) — پیام‌های آن بازه هیچ اسلاتی نمی‌گرفتند و گم می‌شدند.
+  const since = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey);
   const win = windowGeoPosts(posts, since, state.geoSeenIds || {});
   // پالایهٔ تبلیغ + پالایهٔ محتوای صرفاً دینی/مناسکتی (خواستهٔ کاربر ۲۰ نوامبر:
   // «اگر خبر مهمی نبود اصلا چیزی ارسال نشه که کانال شلوغ بشه» — قرائت قرآن/زیارت/دعا خبر نیست)
@@ -3692,7 +3774,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   const merged = mergeSimilarItems(geoItemsForMerge(filtered));
   // ── رویدادهای ۸ ساعت اخیر از آرشیو روزانه (خبر + توییت) — سوخت ۶۰٪ پیکرهٔ یکپارچه ──
   const catTitles = new Map<string, string>(loadBotConfig().categories.map((c) => [c.slug, c.title]));
-  const poolSince = Date.now() - GEO_WINDOW_HOURS * 3600_000;
+  const poolSince = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey, 0); // هم‌پنجرهٔ کانال‌ها — بی‌حاشیه (ممیزی ۵ دسامبر)
   const pool8 = (Array.isArray(state.dailyPool) ? state.dailyPool : [])
     .filter((it) => {
       const t = Date.parse(it.at || '');
@@ -3739,6 +3821,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   //    مازاد فقط در همین تحلیل می‌آید (سیل‌آب کانال نمی‌شود).
   //    (ششم — «نه خبرهای کانالها یا خبرگزاریها»): مسیر فوریِ خبر کانالی کلاً حذف شد؛
   //    فوری فقط توییت/تروث‌سوشال حاوی جنگ/ایرا(ن)/جمهوری اسلامی است (breaking.ts). ──
+  const geoConsumedQueueIds = new Set<string>(); // رویدادهای کانالیِ صف‌شده — مصرف‌شده (ممیزی ۵ دسامبر)
   if (CFG.channelMode === 'bundle') {
     const queue = Array.isArray(state.bundleQueue) ? state.bundleQueue : [];
     state.bundleQueue = queue;
@@ -3778,10 +3861,11 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
         queuedAt: new Date().toISOString(),
       });
     }
+    for (const m of queuedList) for (const id of m.ids || []) geoConsumedQueueIds.add(id);
     if (geoDupSkipped > 0) console.log(`🛡 ضدتکرار صف ژئو: ${enToFaDigits(String(geoDupSkipped))} رویداد تکراریِ چرخهٔ قبل دوباره صف نشد`);
-    if (queue.length > 600) {
-      const dropped = queue.splice(0, queue.length - 600);
-      console.warn(`⚠️ سرریز صف بستهٔ خبری — ${dropped.length} مورد قدیمی‌تر حذف شد`);
+    if (queue.length > 900) {
+      const dropped = queue.splice(0, queue.length - 900);
+      console.error(`❌ سرریز صف بستهٔ خبری (ژئو) — ${dropped.length} مورد قدیمی‌تر حذف شد (تنها نقطهٔ حذف قطعی؛ رسیدگی شود)`);
     }
     if (queuedList.length > 0) console.log(`اخبار کانال‌ها به صف بستهٔ خبری: +${queuedList.length} (راستی‌آزمایی و دسته‌بندی در اسلات بسته — خبر کانالی هرگز فوری نمی‌شود)`);
   }
@@ -3907,7 +3991,22 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   summary.geoSent = true;
   summary.geoItems = combined.length;
   state.lastGeoKey = dKey;
-  state.geoSeenIds = win.seen; // فقط پس از ارسال موفق — شکست → بازهٔ بعد همان پیام‌ها را می‌بیند
+  // ── علامتِ «فقط مصرف‌شده‌ها» (ممیزی ۵ دسامبر): پیکره ۴۸ رویداد اول + صف‌شده‌ها (≤۱۶) را
+  //    می‌خواند؛ رویدادهای کانالیِ بیرون از هر دو قبلاً هم «دیده‌شده» علامت می‌خوردند و برای
+  //    همیشه گم می‌شدند (وعدهٔ «مازاد فقط در همین تحلیل» نقض می‌شد). حالا فقط مصرف‌شده‌ها
+  //    علامت می‌خورند؛ بقیه اسلات بعد دوباره دیده می‌شوند (پنجرهٔ اسلات‌پایه پوششان می‌دهد). ──
+  const geoConsumedIds = new Set<string>(geoConsumedQueueIds);
+  for (const m of combined.slice(0, 48)) for (const id of m.ids || []) geoConsumedIds.add(id);
+  const geoUnseenKeep = new Set<string>();
+  for (const m of merged) {
+    if (!(m.ids || []).some((id) => geoConsumedIds.has(id))) for (const id of m.ids || []) geoUnseenKeep.add(id);
+  }
+  const geoSeenAfter: Record<string, number> = {};
+  for (const [k, v] of Object.entries(win.seen)) if (!geoUnseenKeep.has(k)) geoSeenAfter[k] = v;
+  if (geoUnseenKeep.size > 0) {
+    console.log(`📌 تحلیل جامع: ${enToFaDigits(String(geoUnseenKeep.size))} رویداد کانالی بیرون از سقف پیکره/صف — بی‌علامت ماندند و اسلات بعد دوباره دیده می‌شوند (هیچ رویدادی گم نمی‌شود)`);
+  }
+  state.geoSeenIds = geoSeenAfter; // فقط پس از ارسال موفق — شکست → بازهٔ بعد همان پیام‌ها را می‌بیند
   // ذخیرهٔ تحلیل بازه در حافظهٔ پایدار — بازهٔ بعد خلاصهٔ تاریخ‌دار همین متن به مدل می‌رود؛
   // پانوشت 🧷 نبود → خلاصهٔ قطعی از عنوان/نتیجه‌گیریِ خودِ تحلیل
   state.geoAnalyses = appendGeoAnalysis(history, {
@@ -4023,7 +4122,9 @@ export function saleSeenAfterSend(
 
 export function parseSaleAnnouncements(posts: ParsedTgPost[], seen: Record<string, number>, now = Date.now()): { fresh: ParsedTgPost[]; seen: Record<string, number> } {
   const out: Record<string, number> = {};
-  for (const [k, ts] of Object.entries(seen || {})) if (now - ts < 7 * 86_400_000) out[k] = ts; // هرس ۷ روزه — کهنه‌ها دوباره «تازه» می‌شوند
+  // ممیزی ۵ دسامبر — هرسِ ۷روزه حذف شد: اطلاعیه‌ای که هنوز صفحهٔ اول t.me/s است پس از ۷ روز
+  // دوباره «تازه» می‌شد و دوباره ارسال می‌شد. سقف ۳۰۰ مدخل (مرتب‌شده بر تازگی) حافظه را می‌بندد.
+  for (const [k, ts] of Object.entries(seen || {})) out[k] = ts;
   const fresh: ParsedTgPost[] = [];
   for (const p of posts) {
     const isNew = !(p.dataPost in out); // مقایسه با نقشهٔ هرس‌شده — نه ورودی خام
@@ -5043,10 +5144,11 @@ async function main(): Promise<void> {
         ids: [], titleKeys: [], titleTexts: [], cat,
         queuedAt: new Date().toISOString(),
       });
-      if (queue.length > 600) {
-        // ۱۶ نوامبر: ۳۰۰ → ۶۰۰ — بازهٔ دوساعته گاهی ۳۰۰+ رویداد داشت و سرریز، خبرِ هنوز-ارسال‌نشده را می‌ریخت
-        const dropped = queue.splice(0, queue.length - 600);
-        console.warn(`⚠️ سرریز صف بستهٔ خبری — ${dropped.length} مورد قدیمی‌تر حذف شد`);
+      if (queue.length > 900) {
+        // ممیزی ۵ دسامبر — ۶۰۰→۹۰۰ + خطای بلند: این splice تنها نقطهٔ «حذف واقعی» خبر در
+        // کل خط لوله است (ایدی‌های منبع از قبل مصرف شده — بازگشت‌ناپذیر)؛ باید دیده شود.
+        const dropped = queue.splice(0, queue.length - 900);
+        console.error(`❌ سرریز صف بستهٔ خبری — ${dropped.length} مورد قدیمی‌تر حذف شد (تنها نقطهٔ حذف قطعی؛ رسیدگی شود: گیت اهمیت/سقف روزانه را بازبینی کن)`);
       }
       summary.queued = (summary.queued || 0) + 1;
       return true;
@@ -5571,6 +5673,41 @@ async function main(): Promise<void> {
     if (!overBudget()) await runDawnSummary({ state, summary, sentIds, sentTitles, sentTitleTexts, sentMsgTexts, dryRun: CFG.dryRun, persist: persistNow });
     else console.warn('⏱️ مهلت چرخه — خلاصهٔ سحرگاهی به چرخهٔ بعدِ همین پنجره می‌ماند');
 
+    // ── توییت‌های ماندهٔ شب (ممیزی ۵ دسامبر) — تنها مصرف‌کنندهٔ tweetQueue خلاصهٔ سحرگاهی بود؛
+    //    اگر پنجرهٔ سحر (۰۵-۰۶) می‌گذشت یا ارسالش شکست می‌خورد، توییت‌های فوریِ شب تا «شبِ بعد»
+    //    معلق می‌ماندند (نقد ممیزی: گیرِ ~۲۴ ساعته). حالا اولین چرخهٔ پس از ساعت سکوت، صفِ
+    //    توییت را در پیام متنی تحویل می‌دهد — هیچ فوری‌ای معلق نمی‌ماند. ──
+    const staleTweets = Array.isArray(state.tweetQueue) ? state.tweetQueue : [];
+    if (!CFG.dryRun && staleTweets.length > 0 && !isQuietHour(tehranParts(Date.now()).minutes, CFG.quietStartHour, CFG.quietEndHour)) {
+      const pFlush = tehranParts(Date.now());
+      const flushLines = staleTweets
+        .map((q) => `${q.source || 'حساب رصدشده'}${q.urgent ? ' (فوری)' : ''}: ${tweetDisplayBody(q.orig, q.text, q.faName)}`)
+        .filter(Boolean);
+      const flushChunks = buildBundleChunks(flushLines, { maxLen: 3300 });
+      let flushOk = false;
+      for (let ci = 0; ci < flushChunks.length; ci++) {
+        const head = ci === 0 ? `🐦 <b>توییتهای شبِ مانده</b> — ${esc(pFlush.dateFa)}\n\n` : '';
+        for (const t of CFG.targets) {
+          const s = await sendBaleMessage(CFG.token, t, head + flushChunks[ci]!);
+          if (s.ok) flushOk = true;
+          else console.error(`❌ ارسال توییت‌های ماندهٔ شب به ${t} ناموفق: ${s.error}`);
+        }
+        await sleep(600);
+      }
+      if (flushOk) {
+        for (const q of staleTweets) {
+          for (const id of q.ids || []) sentIds.push(id);
+          for (const tk of q.titleKeys || []) sentTitles.push(tk);
+          for (const tt of q.titleTexts || []) sentTitleTexts.push(tt);
+          if (q.text) sentMsgTexts.push(normalizeTitle(q.text).slice(0, 160));
+        }
+        summary.tweetsSent = (summary.tweetsSent || 0) + staleTweets.length;
+        state.tweetQueue = [];
+        persistNow();
+        console.log(`🐦 توییتهای ماندهٔ شب تحویل شد — ${enToFaDigits(String(staleTweets.length))} مورد در ${enToFaDigits(String(flushChunks.length))} پیام (پنجرهٔ سحر گذشته بود)`);
+      }
+    }
+
     // ── بستهٔ خبری — اسلات‌های زوج؛ «خبری از قلم نیفته»: صف تا ارسال موفق می‌ماند و
     //  ضدتکرار معناییِ زمان جمع‌بندی، خبرِ هم‌مضمونِ ارسال‌شده‌های قبلی را از صف حذف می‌کند ──
     // ── گیت زبان صف خبری (نقد سخت‌گیرانهٔ ۲۱ نوامبر) — خبرهای RSS از gateFa گذر کرده‌اند
@@ -5605,7 +5742,12 @@ async function main(): Promise<void> {
     if (dailyCapReached) {
       console.log(`📊 سقف روزانهٔ انتشار خبر (${enToFaDigits(String(CFG.newsDailyMaxItems))} مورد در روز تهران ${enToFaDigits(newsDayKey)}) پر است — ${enToFaDigits(String(queue.length))} مورد صف به اسلات‌های فردا به‌تعویق افتاد (حذف نمی‌شود)`);
     }
-    const newsGate = Boolean(newsSlotKey) && !quietNow && queue.length > 0;
+    // ممیزی ۵ دسامبر — ساعت سکوت در «زمانِ تصمیمِ ارسال» سنجیده می‌شود نه آغاز چرخه:
+    // چرخهٔ آغازشده در ۲۳:۵۰ که ۰۰:۰x به اینجا می‌رسد (چرخه‌ها ۷-۱۷ دقیقه‌اند) نباید بستهٔ
+    // عادی بفرستد؛ و برعکس، گیت قبلاً شب را در زنجیرهٔ ارسال نمی‌دید و هر ~۱۰ دقیقه با
+    // پیکرهٔ «۰ مورد» به زنجیرهٔ مدل می‌رفت (سوز AI تمامِ شب) و گاهی بستهٔ خالی/ساختگی می‌فرستاد.
+    const quietAtGate = isQuietHour(tehranParts(Date.now()).minutes, CFG.quietStartHour, CFG.quietEndHour);
+    const newsGate = Boolean(newsSlotKey) && !quietAtGate && queue.length > 0;
     const items: HourlyItem[] = [];
     const newsRetryQueue: BundleItem[] = [];
     // ── سقف حجم بستهٔ خبری — خواستهٔ ۲۵ نوامبر + نیم ۲۶ نوامبر ──
@@ -5672,7 +5814,9 @@ async function main(): Promise<void> {
     }
     if (newsGate && items.length === 0) {
       console.warn(`⚠️ اسلات بستهٔ خبری ${newsSlotKey}: صف ${enToFaDigits(String(queue.length))} مورد دارد اما همهٔ غیرفارسیِ هنوز-ترجمه‌نشده‌اند — اسلات علامت نمی‌خورد و چرخهٔ بعد دوباره تلاش می‌کند (هیچ خام‌ارسالی/بستهٔ خالی)`);
-    } else if (newsSlotKey && queue.length > 0 && !overBudget()) {
+    } else if (newsGate && !overBudget()) {
+      // (ممیزی ۵ دسامبر) شاخهٔ ارسال فقط با newsGate — قبلاً فقط «اسلات + صف + بودجه» بود و
+      // ساعت سکوت را دور می‌زد: شب‌ها پیکرهٔ خالی به زنجیرهٔ مدل می‌رفت و بستهٔ عادی ارسال می‌شد.
       // رویدادهای بازه — ضدتکرار معنایی با تاریخچهٔ ارسال‌شده‌ها (خواستهٔ ۱۲ نوامبر) +
       // تجمیع مشابه‌ها + شمار منابع مستقل (تیک اعتبارسنجی قطعی از دادهٔ سامانه، نه حدس مدل)
       // ضدتکرار با تاریخچه + علامت‌های همین چرخه (بستهٔ توییت همین چرخه ممکن است پیش از این
@@ -5730,7 +5874,9 @@ async function main(): Promise<void> {
       // ضدحلقهٔ تکرار — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ («الآن یه پیام اومده اینطوری!!! اینجوری دیگه نیاد»)
       const hourlySources = mergedItems.map((m) => m.sources[0] || '');
       const sanitizeHourlyCandidate = (content: string | undefined | null): { text: string | null; loop: boolean } => {
-        const v = validateHourlyText(content);
+        // ممیزی ۵ دسامبر — کفِ اعتبارسنجی با شمار رویداد مقیاس می‌شود (بستهٔ تک‌موردیِ ~۱۱۰نویسه‌ای
+        // با کفِ ثابت ۲۰۰ هرگز رد نمی‌آمد → گرسنگی + فراخوانِ تکراریِ زنجیرهٔ مدل هر ~۱۰ دقیقه)
+        const v = validateHourlyText(content, 9000, Math.max(1, mergedItems.length));
         if (!v) return { text: null, loop: false };
         const s = sanitizeDigestRepetition(v, { sources: hourlySources });
         return { text: s.text || null, loop: s.loop };
@@ -5784,18 +5930,23 @@ async function main(): Promise<void> {
       let newsCardSent = false;
       let newsCardsCount = 0;
       let newsPhotosSent = 0;
+      const deliveredIdx = new Set<number>(); // اندیس‌های mergedItems واقعاً تحویل‌شده (ممیزی ۵ دسامبر)
       if (!grounded || grounded.items.length === 0) {
         // مدل موردی نساخت یا اعتبارسنجی نشد — اسلات علامت نمی‌خورد؛ صف همان‌جا می‌ماند
         console.warn(`⚠️ بستهٔ ${newsSlotKey}: مدل خلاصهٔ موردی معتبر نساخت — اسلات می‌ماند و چرخهٔ بعد دوباره (هیچ خام‌ارسالی؛ ${enToFaDigits(String(mergedItems.length))} رویداد صف)`);
       } else {
         // تفکیک عکس‌دار/بی‌عکس — عکس از خوشهٔ منبعِ همان مورد (matchIdx → mergedItems)
-        const photoQueue: Array<{ text: string; tick: boolean; source: string; imageUrl: string }> = [];
-        const cardRaw: Array<{ text: string; tick: boolean; source: string }> = [];
+        const photoQueue: Array<{ text: string; tick: boolean; source: string; imageUrl: string; matchIdx: number }> = [];
+        const cardRaw: Array<{ text: string; tick: boolean; source: string; matchIdx: number }> = [];
         for (const g of grounded.items) {
           const img = mergedItems[g.matchIdx]?.imageUrl;
-          if (img) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: img });
-          else cardRaw.push({ text: g.text.trim(), tick: g.tick, source: g.source });
+          if (img) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: img, matchIdx: g.matchIdx });
+          else cardRaw.push({ text: g.text.trim(), tick: g.tick, source: g.source, matchIdx: g.matchIdx });
         }
+        // ── تحویلِ مورد-به‌مورد (ممیزی ۵ دسامبر): قبلاً «یک عکسِ موفق» کل اسلات را ok می‌کرد و
+        //    شکست رندر کارت‌ها همهٔ ردیف‌های کارتی را «ارسال‌شده» علامت و پاک می‌کرد — با
+        //    لاگِ دروغینِ «اسلات می‌ماند». حالا فقط مواردِ واقعاً تحویل‌شده علامت می‌خورند؛
+        //    نرسیده‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خبری گم نمی‌شود). ──
         // ── (۱) عکس خود خبر + کپشن خلاصهٔ ۳خطی — «با عکس اون خبر منتشر کنی» ──
         for (const ph of photoQueue) {
           if (CFG.dryRun) break;
@@ -5809,9 +5960,10 @@ async function main(): Promise<void> {
           if (phOk) {
             ok = true;
             newsPhotosSent++;
+            deliveredIdx.add(ph.matchIdx);
             persistNow(); // عکس ارسال‌شده = مصرف‌شده (ممیزی ۲۵ نوامبر)
           } else {
-            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source }); // عکس ناموفق — کارت می‌گیردش
+            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفق — کارت می‌گیردش
           }
           await sleep(700);
         }
@@ -5819,53 +5971,79 @@ async function main(): Promise<void> {
         // ── (۲) کارت خبری — بی‌عکس‌ها و عکس‌ناموفق‌ها؛ ۸ ردیف هر کارت (خواستهٔ ۲۵ نوامبر) ──
         if (cardRaw.length > 0 && !CFG.dryRun) {
           // سپر ۳خطی — جاشونده در ۳ خط؛ جا نشد → بلندترین جملهٔ کامل؛ نبود → ۳ خط + «…»
-          const fittedItems: Array<{ text: string; tick: boolean; source: string }> = [];
+          const fittedItems: Array<{ text: string; tick: boolean; source: string; crIdx: number }> = [];
           let hardTrimmed = 0;
-          for (const it of cardRaw) {
+          for (let cri = 0; cri < cardRaw.length; cri++) {
+            const it = cardRaw[cri]!;
             const fitted = finalizeNewsCardText(it.text);
-            if (fitted !== null) { fittedItems.push({ ...it, text: fitted }); continue; }
+            if (fitted !== null) { fittedItems.push({ ...it, text: fitted, crIdx: cri }); continue; }
             hardTrimmed++;
             const lines = wrapFaFull(stripCardEmoji(it.text), MAX_CHARS_PER_LINE).slice(0, NEWS_MAX_LINES).join(' ').trim();
-            fittedItems.push({ ...it, text: lines.length < it.text.trim().length ? `${lines}…` : lines });
+            fittedItems.push({ ...it, text: lines.length < it.text.trim().length ? `${lines}…` : lines, crIdx: cri });
           }
           if (hardTrimmed > 0) console.warn(`⚠️ سپر ۳خطی: ${enToFaDigits(String(hardTrimmed))} خلاصه از ۳ خط بلندتر بود — فشرده‌سازی اضطراری ۳خطی (حذف نمی‌شود؛ خواستهٔ ۳ دسامبر)`);
-          // دسته‌بندی + اولویت‌بندی (خواستهٔ ۱۹ نوامبر) — بنر دسته پیش از نخستین مورد هر دسته
+          // دسته‌بندی + اولویت‌بندی (خواستهٔ ۱۹ نوامبر) — بنر دسته پیش از نخستین مورد هر دسته؛
+          // crIdx = ردگیریِ هر ردیف نصرف به cardRaw (ممیزی ۵ دسامبر — علامتِ مورد-به‌مورد)
           const cardItems = groupByCategory(fittedItems, (it) => categorizeFa(it.text)).flatMap((sec) => sec.items.map((it) => ({ ...it, section: sec.label })));
           const pCard = tehranParts(Date.now());
           const cardDate = tripleDateOf(pCard.dateKey, 'Asia/Tehran', 'umalqura');
-          const pages = await renderNewsCardPages({
-            date: cardDate,
-            items: cardItems,
-            total: mergedItems.length,
-            dropped: grounded.dropped,
-          }).catch(() => [] as CardPng[]);
-          if (pages.length === 0) {
-            console.error(`❌ رندر کارت‌های بستهٔ خبری ناموفق — ${enToFaDigits(String(cardItems.length))} ردیف؛ اسلات می‌ماند و چرخهٔ بعد دوباره (هیچ خام‌ارسالی)`);
-          } else {
-            for (let pi = 0; pi < pages.length; pi++) {
-              // فقط عکس — کپشن زیر عکس حذف (خواستهٔ ۱۹ نوامبر)
-              let pageAnyOk = false;
-              for (const t of CFG.targets) {
-                const s2 = await sendBalePhotoBytes(CFG.token, t, pages[pi]!.png, `raadban-news-${pi + 1}.png`);
-                if (s2.ok) { newsCardSent = true; pageAnyOk = true; ok = true; }
-                else console.error(`❌ ارسال کارت خبری ${enToFaDigits(String(pi + 1))} به ${t}: ${s2.error}`);
-              }
-              // ممیزی ۲۷ نوامبر — ذخیرهٔ بی‌درنگ پس از هر کارتِ ارسال‌شده (کارت ارسال‌شده = مصرف‌شده)
-              if (pageAnyOk) persistNow();
-              await sleep(700);
+          // صفحه‌بندیِ همان paginateItems (که renderNewsCardPages هم استفاده می‌کند) اینجا هم
+          // می‌آید تا «هر صفحه چه ردیف‌هایی دارد» معلوم باشد — ردیف‌های فقطِ کارتِ موفق علامت می‌خورند.
+          const pageRows = paginateItems(cardItems, NEWS_CARD_ROWS_PER_PAGE, NEWS_CARD_MAX_PAGES);
+          const totalAll = mergedItems.length;
+          if (pageRows.length === 0) {
+            console.error(`❌ رندر کارت‌های بستهٔ خبری ناموفق — ${enToFaDigits(String(cardItems.length))} ردیف؛ ردیف‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خام‌ارسالی)`);
+          }
+          for (let pi = 0; pi < pageRows.length; pi++) {
+            const isLastPage = pi === pageRows.length - 1;
+            const shownThrough = Math.min(totalAll, (pi + 1) * NEWS_CARD_ROWS_PER_PAGE);
+            const cardPage = await renderNewsCardPng({
+              date: cardDate,
+              items: pageRows[pi]!,
+              total: totalAll,
+              dropped: grounded.dropped,
+              part: { no: pi + 1, of: pageRows.length },
+              moreAfter: Math.max(0, totalAll - shownThrough),
+              moreLabel: isLastPage ? 'بلندتر در کارت‌های «متن کامل»' : 'دیگر در کارت‌های بعدی',
+            }).catch(() => null);
+            if (!cardPage) {
+              console.error(`❌ رندر کارت خبری ${enToFaDigits(String(pi + 1))} ناموفق — ردیف‌هایش در صف می‌مانند؛ چرخهٔ بعدِ همین اسلات دوباره`);
+              continue;
             }
-            newsCardsCount = pages.length;
+            // فقط عکس — کپشن زیر عکس حذف (خواستهٔ ۱۹ نوامبر)
+            let pageAnyOk = false;
+            for (const t of CFG.targets) {
+              const s2 = await sendBalePhotoBytes(CFG.token, t, cardPage.png, `raadban-news-${pi + 1}.png`);
+              if (s2.ok) { newsCardSent = true; pageAnyOk = true; ok = true; }
+              else console.error(`❌ ارسال کارت خبری ${enToFaDigits(String(pi + 1))} به ${t}: ${s2.error}`);
+            }
+            if (pageAnyOk) {
+              newsCardsCount++;
+              for (const row of pageRows[pi]!) if (typeof (row as { crIdx?: number }).crIdx === 'number') deliveredIdx.add(cardRaw[(row as { crIdx: number }).crIdx]!.matchIdx);
+              // ممیزی ۲۷ نوامبر + ۵ دسامبر — ذخیرهٔ بی‌درنگ پس از هر کارتِ ارسال‌شده (کارت ارسال‌شده = مصرف‌شده)
+              persistNow();
+            }
+            await sleep(700);
           }
         }
       }
       if (ok) {
+        // ── علامتِ فقطِ تحویل‌شده‌ها (ممیزی ۵ دسامبر): مواردِ بی‌خاستگاه (grounding) و کارت‌های
+        //    ناموفق دیگر «ارسال‌شده» علامت نمی‌خورند — در صف می‌مانند و چرخهٔ بعدِ همین اسلات
+        //    دوباره (ضدتکرارِ معنایی مبنای «ارسال‌شده‌های واقعی» را می‌سنجد، پس بی‌دوباره‌ارسالی). ──
+        const groundedItemsCount = grounded?.items.length ?? 0;
+        const deliveredMerged = mergedItems.filter((_, mi) => deliveredIdx.has(mi));
+        if (deliveredIdx.size > 0 && deliveredIdx.size < groundedItemsCount) {
+          console.log(`📦 تحویل جزئی — ${enToFaDigits(String(deliveredIdx.size))} از ${enToFaDigits(String(groundedItemsCount))} مورد این اسلات رفت؛ بقیه در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره`);
+        }
+        const deliveredFirstIds = new Set(deliveredMerged.map((m) => m.id));
         summary.bundleSent = true;
-        summary.bundleItems = queue.length;
+        summary.bundleItems = Math.max(0, queue.length - deliveredFirstIds.size);
         console.log(`🕒 بستهٔ خبری ۳۰دقیقه‌ای ارسال شد (اسلات ${newsSlotKey}) — ${queue.length} مورد صف (پس از ضدتکرار و تجمیع: ${mergedItems.length})${newsBudget.deferred.length > 0 ? ` — ${enToFaDigits(String(newsBudget.deferred.length))} مورد به اسلات بعد به تعویق (سقف حجم)` : ''} — ${newsPhotosSent > 0 ? `${enToFaDigits(String(newsPhotosSent))} عکس خودِ خبر + ` : ''}${newsCardsCount > 0 ? `${enToFaDigits(String(newsCardsCount))} کارت تصویری` : 'بدون کارت (همه با عکس خود خبر)'}${summary.groundDropped ? ` — ${summary.groundDropped} مورد بی‌خاستگاه حذف` : ''}`);
         // ذخیرهٔ تحلیل برای حافظهٔ تاریخچهٔ چرخه‌های بعد — state در شاخهٔ bot-state کامیت می‌شود (پس از ری‌استارت هم می‌ماند)
         if (aiText) {
           state.hourlyAnalyses = appendAnalysis(history, {
-            hourKey: newsSlotKey,
+            hourKey: newsSlotKey!, // newsGate تضمین می‌کند اسلات نرسیده (غیر null)
             at: new Date().toISOString(),
             text: aiText,
             provider: r.providerId,
@@ -5874,22 +6052,30 @@ async function main(): Promise<void> {
         }
         // علامت متن‌های واقعاً ارسال‌شده — ضدتکرار معناییِ چرخه‌های بعد فقط با «ارسال‌شده‌های
         // واقعی» بسنجد نه با آیتم‌های صف (اشکال خودحذفی ۱۲ نوامبر)
-        if (aiText) markMsg(aiText);
-        for (const m of mergedItems) markMsg(m.text);
+        if (aiText && deliveredIdx.size > 0) markMsg(aiText);
+        for (const m of deliveredMerged) markMsg(m.text);
+        // صفِ صادقانه: فقط ردیف‌های تحویل‌شده حذف؛ نرسیده‌ها (کارت ناموفق/بی‌خاستگاه/عکس‌ناموفق)
+        // می‌مانند و اسلات بعد دوباره — ضدتکرار معناییِ زمان جمع‌بندی تکراری‌ها را می‌گیرد
+        const keptQueue = queue.filter((q) => {
+          const id = q.ids?.[0];
+          return !(id && deliveredFirstIds.has(id));
+        });
         queue.length = 0;
+        for (const k of keptQueue) queue.push(k);
         // غیرفارسی‌های بی‌ترجمه به صف برمی‌گردند — اسلات بعد دوباره ترجمه/ارسال (نقد ۲۱ نوامبر)
         for (const r of newsRetryQueue) queue.push(r);
         // به‌تعویق‌افتاده‌های سقف حجم — ابتدای صف اسلات بعد (خبری حذف نمی‌شود؛ فقط ≤ یک دوره دیرتر)
         for (const d of newsBudget.deferred) queue.push(d);
-        // شمارندهٔ سقف روزانهٔ انتشار (ممیزی ۲۷ نوامبر) — فقط مواردِ واقعاً منتشرشدهٔ همین
-        // اسلات (mergedItems) می‌شمارد؛ به‌تعویق‌افتاده‌ها و ترجمه‌نشده‌ها در صف می‌مانند
-        state.newsDay = { day: newsDayKey, sent: Math.min(CFG.newsDailyMaxItems, newsDaySent + mergedItems.length) };
-        state.lastNewsSlotKey = newsSlotKey;
+        // شمارندهٔ سقف روزانهٔ انتشار (ممیزی ۲۷ نوامبر + ۵ دسامبر) — فقط مواردِ «واقعاً منتشرشده»
+        state.newsDay = { day: newsDayKey, sent: Math.min(CFG.newsDailyMaxItems, newsDaySent + deliveredIdx.size) };
+        // اسلات فقط وقتی «تمام» می‌شود که همهٔ خطوط مدلِ قابلِ تحویل، تحویل شده باشند —
+        // تحویل جزئی یعنی چرخهٔ بعدِ همین اسلات ادامه می‌دهد (همان پنجرهٔ ۳۰دقیقه‌ای)
+        if (groundedItemsCount > 0 && deliveredIdx.size >= groundedItemsCount) state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
         persistNow(); // بستهٔ خبری ارسال شد — علامت‌ها/اسلات بی‌درنگ ذخیره (ممیزی ۲۵ نوامبر)
       } else {
         console.warn('⚠️ ارسال بستهٔ خبری ناموفق — اسلات علامت نمی‌خورد تا چرخهٔ بعدِ همین اسلات دوباره تلاش کند (خبری از قلم نمی‌افتد)');
       }
-    } else if (newsSlotKey && quietNow && queue.length > 0) {
+    } else if (newsSlotKey && quietAtGate && queue.length > 0) {
       // ساعت سکوت (۱ دسامبر) — اسلات زوج شب ارسال نمی‌شود؛ صف می‌ماند و ۰۵:۳۰ خلاصهٔ سحرگاهی
       // تحویل می‌دهد (اسلات علامت نمی‌خورد — اگر پنجرهٔ سحر بگذرد، اسلات ۰۶:۰۰ عادی می‌گیرد)
       console.log(`🌙 ساعت سکوت — بستهٔ خبری اسلات ${newsSlotKey} ارسال نمی‌شود؛ ${enToFaDigits(String(queue.length))} مورد صف برای خلاصهٔ سحرگاهی ۰۵:۳۰ می‌ماند`);

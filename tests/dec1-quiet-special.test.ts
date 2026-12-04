@@ -272,7 +272,9 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
   });
 
   test('ساعت سکوت — اسلات بستهٔ خبر و اطلاعیهٔ فروش گیت سکوت دارند (اسلات بستهٔ توییت حذف شد — ۳ دسامبر)', () => {
-    expect(src).toContain('Boolean(newsSlotKey) && !quietNow && queue.length > 0');
+    // ممیزی ۵ دسامبر — گیت در «زمانِ ارسال» می‌سنجد (quietAtGate نه quietNowِ آغاز چرخه):
+    // چرخهٔ ۲۳:۵۰ که ۰۰:۰x به گیت می‌رسد دیگر بستهٔ عادی نمی‌فرستد؛ شب هم دیگر پیکرهٔ خالی به مدل نمی‌رود
+    expect(src).toContain('Boolean(newsSlotKey) && !quietAtGate && queue.length > 0');
     // ۳ دسامبر: بستهٔ جداگانهٔ توییت حذف شد — توییت‌های کلیدواژه‌ای بلافاصله می‌روند و
     // نگه‌داشتنی‌های شب فقط صف سحرگاهی را پر می‌کنند؛ اسلات توییت دیگر وجود ندارد
     expect(src).not.toContain('if (tweetSlotKey && !quietNow && tweetQueue.length > 0) {');
@@ -284,7 +286,8 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).toContain('await runDawnSummary({ state, summary, sentIds, sentTitles, sentTitleTexts, sentMsgTexts, dryRun: CFG.dryRun, persist: persistNow });');
     expect(src).toContain('خلاصه اخبار سحرگاهی'); // عنوان پیام — عین خواستهٔ کاربر
     expect(src).toContain('state.lastDawnKey = key;'); // ضدتکرار روزانه
-    expect(src).toContain('state.bundleQueue = [];'); // تخلیهٔ صف‌های شب
+    // ممیزی ۵ دسامبر — تخلیهٔ صادقانه: سرریزِ ناموفق در صف می‌ماند (قبلاً «همه» پاک می‌شد و مازادِ ۷۰+ گم می‌شد)
+    expect(src).toContain('state.bundleQueue = overOk ? [] : parts.overNews.slice();');
   });
 
   test('کشیدن خبر جنگ از کانال/سایت پیش از صف + فیلتر دوباره‌صف‌شدن', () => {

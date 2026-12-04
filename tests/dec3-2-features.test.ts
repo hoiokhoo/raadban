@@ -196,7 +196,7 @@ describe('چهار بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی 
 // ---------- (۵) کیفیت کارت قیمت خودرو ----------
 
 describe('کیفیت کارت قیمت خودرو — متن درشت‌تر (خواستهٔ ۳ دسامبر: «زیادش کن»)', () => {
-  test('فونت‌های درشت‌تر — نام/بازار ۲۸ (قبلاً ۲۱)، کارخانه ۲۳ (قبلاً ۱۸)', () => {
+  test('چیدمان بدون هم‌پوشانی — ممیزی ۵ دسامبر: هر سلول فقط در بودجهٔ ستونش (فونت‌های همپوشان‌ساز ۲۸ حذف شدند)', () => {
     const svg = makeMarketCardSvg({
       date: { weekdayFa: 'دوشنبه', shamsi: '۱۴۰۵/۰۹/۱۲', miladi: '2026-12-03' } as never,
       slotLabel: 'گزارش روزانه (ساعت ۱۵)',
@@ -205,11 +205,16 @@ describe('کیفیت کارت قیمت خودرو — متن درشت‌تر (خ
         changePct: i, factoryToman: i % 2 ? 8e8 : undefined,
       })),
     });
-    expect(svg).toContain('font-size="28"'); // نام/بازار — قبلاً ۲۱
-    expect(svg).toContain('font-size="23"'); // کارخانه — قبلاً ۱۸
-    expect(svg).toContain('font-size="24"'); // سرستون‌ها — قبلاً ۲۰
-    expect(svg).not.toContain('font-size="14"'); // خط اختلاف قدیمی ۱۴ حذف شد
-    expect(svg).not.toContain('font-size="16"'); // درصد داخل پرانتز قدیمی ۱۶ حذف شد
+    // ممیزی ۵ دسامبر — فونت ۲۸ در ستون‌های ۱۵۰-۱۸۷px فیزیکاً نمی‌گنجید (نام ۱۳نویسه‌ای = ۲۷۲px!)
+    // و متن‌ها روی هم چاپ می‌شدند. چیدمان دوخطیِ بودجه‌محور: ۲۲ نام/بازار، ۱۸ درصد، ۱۹ کارخانه، ۱۵ اختلاف
+    expect(svg).toContain('font-size="22"'); // نام (دوخطی) + ارزش بازار
+    expect(svg).toContain('font-size="18"'); // درصد ۲۴ساعته (خط دوم بازار)
+    expect(svg).toContain('font-size="19"'); // قیمت کارخانه
+    expect(svg).toContain('font-size="15"'); // خط اختلاف
+    expect(svg).toContain('font-size="24"'); // سرستون‌ها
+    // فونت ۲۸ فقط در خط تاریخ سربرگ مانده — در ردیف‌های جدول دیگر نیست (هم‌پوشانی‌ساز بود)
+    expect(svg).not.toContain('font-size="23"');
+    expect(svg).not.toContain('font-size="21"');
   });
 });
 

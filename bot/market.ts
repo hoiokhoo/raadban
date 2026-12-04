@@ -146,12 +146,16 @@ export interface TgjuEntry { p?: string; h?: string; l?: string; d?: string; dt?
 /** درصد تغییر روزانهٔ tgju — فیلد «d» تغییر مطلق است (همان واحد p: ریال/دلار)، نه درصد!
  *  نمونهٔ واقعی: طلای ۱۸ عیار p=۲۴۲٬۸۶۷٬۰۰۰ و d=۱٬۷۲۹٬۰۰۰ → ۰٫۷۱٪ (سایت tgju همان‌جا ۰٫۷۲٪
  *  می‌نویسد). درصد = d÷p×۱۰۰. تصحیح ۲۰ نوامبر: پیش‌تر d عیناً «درصد» فرض می‌شد و با تغییر
- *  اولویت به «تغییر روزانهٔ منبع»، عدد مطلق ریالی با علامت ٪ می‌آمد (▲۲۳۰۵۰۰۰٪!). خالص تست‌پذیر. */
+ *  اولویت به «تغییر روزانهٔ منبع»، عدد مطلق ریالی با علامت ٪ می‌آمد (▲۲۳۰۵۰۰۰٪!).
+ *  ممیزی ۵ دسامبر — «d» مقدارِ بی‌علامت است و جهت در «dt» می‌آید (dt:"low" = نزول):
+ *  اسکن زندهٔ call1.tgju.org: ۰ مقدار منفی، ۲۰۲ مثبت، ۱۳۷ dt:"low" — روزِ نزولی بدون این
+ *  علامت‌گذاری درصدِ مثبت (سبز!) می‌گرفت — دقیقاً در شاخهٔ پشتیبانِ بی‌snapshot. خالص تست‌پذیر. */
 export function tgjuChangePct(e: TgjuEntry | undefined): number | undefined {
   const p = num(e?.p);
   const d = num(e?.d);
   if (p === null || p <= 0 || d === null || d === 0) return undefined;
-  return Math.round((d / p) * 10000) / 100;
+  const sign = (e?.dt || '').trim().toLowerCase() === 'low' ? -1 : 1;
+  return sign * Math.round((d / p) * 10000) / 100;
 }
 
 /** پارس پاسخ call1.tgju.org/ajax.json — تابع خالص تست‌پذیر */
@@ -238,12 +242,15 @@ export function parseTsetmcMarketTotal(text: string): TseIndex {
 
 export interface CarEntry { model: string; valueToman: number; displayRaw: string; date?: string }
 
-/** نرمال‌سازی نام مدل برای یکتاسازی/تطبیق — ی/ک فارسی، بدون علائم */
+/** نرمال‌سازی نام مدل برای یکتاسازی/تطبیق — ی/ک فارسی، بدون علائم.
+ *  ممیزی ۵ دسامبر — ئ→ی هم یکتا می‌شود: «کوییک» و «کوئیک» (و «ری را»/«ریرا») دو کلید جدا
+ *  نباشند — دو ردیف برای یک خودرو و نصف‌کاره ماندن یکی در انبار. */
 export function normalizeCarModel(s: string): string {
   return faToEnDigits(s)
     .toLowerCase()
     .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
     .replace(/[أإآ]/g, 'ا')
+    .replace(/ئ/g, 'ی')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -258,7 +265,12 @@ export function parseCarLine(line: string): CarEntry | null {
   if (sepIdx < 0) return null;
   const model = clean.slice(0, sepIdx).replace(/[⭕️❌️🔴🔹🔸💠•\-–—*#|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\u200c\s]+|[\u200c\s]+$/g, '').trim();
   const valuePart = clean.slice(sepIdx + 1);
-  const m = valuePart.match(/\d+(?:\.\d+)?/);
+  // ممیزی ۵ دسامبر — اعشار کامایی: «دنا⬅️1,815» پیش‌تر «1» می‌گرفت → ۱٫۰ میلیارد به‌جای
+  // ۱٫۸۱۵ (خطای ۴۵٪ که از گارد معقولی هم می‌گذشت). کامای بدون شکلِ گروه‌بندی هزارگان
+  // («X,XXX») = اعشار — به نقطه تبدیل و همان‌طور صحیح پارس می‌شود.
+  const commaNoGroup = /^\d{1,2},\d{1,3}(?!\d)/.test(valuePart.trim());
+  const probe = commaNoGroup ? valuePart.trim().replace(',', '.') : valuePart;
+  const m = probe.match(/\d+(?:\.\d+)?/);
   if (!model || !m) return null;
   if (model.length < 2 || model.length > 60) return null;
   const v = Number(m[0]);
@@ -405,18 +417,36 @@ export interface BamaCarResult {
  *  • خروجی: همهٔ خودروها صعودی بر اساس قیمت بازار (ارزان → گران). تابع خالص تست‌پذیر. */
 export function mergeCarQuotes(channelQuotes: Quote[], bama: BamaCarResult[]): Quote[] {
   const bamaNorms = bama.map((b) => ({ ...b, norms: b.variants.map(normalizeCarModel).filter(Boolean) }));
+  // ممیزی ۵ دسامبر — تطبیق توکنی به‌جای زیررشته: «j7» ⊂ «ej7» بود و ردیف J7 باما، قیمتِ
+  // کانالِ eJ7 را می‌خورد. قانون: برچسبِ باما یا عین کلید است یا توکنِ کاملِ یکی از واژه‌های کلید —
+  // زیررشتهٔ درون‌واژه‌ای دیگر مطابق نیست (eJ7 خودروی دیگری است؛ صادقانه جدای می‌ماند).
+  const tokenMatch = (qKey: string, norms: string[]): boolean => {
+    const keyBody = qKey.slice(4).trim();
+    const keyTokens = keyBody.split(/\s+/).filter(Boolean);
+    return norms.some((n) => keyBody === n || keyTokens.includes(n));
+  };
+  const byLenDesc = <T,>(arr: T[], lenOf: (x: T) => number): T[] => arr.slice().sort((a, b) => lenOf(b) - lenOf(a));
   const out: Quote[] = [];
   const usedChannel = new Set<Quote>();
   for (const b of bamaNorms) {
-    // نخستین ردیف کانالِ همین خانواده (پشتیبانِ بازار)
-    const chan = channelQuotes.find((q) => !usedChannel.has(q) && b.norms.some((n) => q.key.slice(4).includes(n)));
+    const sortedNorms = byLenDesc(b.norms, (n) => n.length);
+    // نخستین ردیف کانالِ همین خانواده (پشتیبانِ بازار) — توکنی + طول نزولی
+    let chan: Quote | undefined;
+    for (const q of channelQuotes) {
+      if (usedChannel.has(q)) continue;
+      if (tokenMatch(q.key, sortedNorms)) { chan = q; break; }
+    }
     if (chan) usedChannel.add(chan);
     const bamaMktOk = b.market !== null && b.market >= 1e9 && b.market <= 3e10;
     const value = bamaMktOk ? (b.market as number) : chan ? chan.value : null;
     if (value === null) continue; // هیچ منبعی برای بازار نبود — صادقانه غایب
     const factoryOk = b.factory !== null && b.factory >= 1e8 && b.factory <= 5e10;
+    // ممیزی ۵ دسامبر — منبعِ قیمت در «کلیدِ» snapshot می‌نشیند (car:نام|باما vs |کانال):
+    // بامای دچار 429 پشتیبانِ کانال می‌شود و روز بعد درصدِ «باما-با-کانال» مقایسه می‌شد —
+    // نوسان کاذب چنددرصدی. کلید متمایز = مقایسهٔ همیشه هم‌منبع (یا بی‌پایه = «—»).
+    const srcKey = bamaMktOk ? 'باما' : (chan ? (chan.srcLabel || 'کانال') : '—');
     out.push({
-      key: `car:${b.norms[0]}`,
+      key: `car:${b.norms[0]}|${srcKey}`,
       title: b.label,
       value,
       unit: 'toman',
@@ -532,10 +562,16 @@ export function featuredCarsFromStore(store: CarStore | undefined, nowIso: strin
     if (out.length >= limit) break;
     const fm = normalizeCarModel(f.match);
     if (!fm) continue;
-    // تطبیق دقیق‌تر: کلید انبار که شامل مدل باشد — اولویت با کلید کوتاه‌تر (مدل خالص‌تر)
-    const hit = Object.entries(store || {})
-      .filter(([k]) => !usedKeys.has(k) && k.includes(fm))
-      .sort((a, b) => a[0].length - b[0].length)[0];
+    // ممیزی ۵ دسامبر — اولویت: تطبیق دقیق با برچسب کامل (نرمالِ label)، بعد تطبیق دقیق با
+    // fm، بعد کلیدِ شامل با کوتاه‌ترین. «پژو پارس» و «پارس نوا» هر دو ۸نویسه‌اند — مرتب‌سازی
+    // طولی مساوی می‌شد و ترتیب درج تصمیم می‌گرفت (نقد ممیزی). برچسب کامل = انتخاب قطعی.
+    const fl = normalizeCarModel(f.label);
+    const candidates = Object.entries(store || {}).filter(([k]) => !usedKeys.has(k) && k.includes(fm));
+    const hit = candidates
+      .sort((a, b) => {
+        const rank = (k: string): number => (fl && k === fl ? 0 : k === fm ? 1 : 2);
+        return rank(a[0]) - rank(b[0]) || a[0].length - b[0].length;
+      })[0];
     if (hit) {
       usedKeys.add(hit[0]);
       const e = hit[1];
@@ -697,7 +733,7 @@ export async function fetchMarketData(opts: FetchMarketOpts = {}): Promise<Marke
       nobitexOk = true;
       sources.add('نوبیتکس');
       quotes.push({
-        key: 'usd', title: 'دلار (تتر نوبیتکس)', value: st.usdToman, unit: 'toman',
+        key: 'usd|نوبیتکس', title: 'دلار (تتر نوبیتکس)', value: st.usdToman, unit: 'toman',
         srcLabel: 'نوبیتکس', emoji: '💵', changePct: st.usdChangePct,
         officialToman: usdOfficial, officialSrc: usdOfficial ? 'مرکز مبادله' : undefined,
       });
@@ -718,7 +754,7 @@ export async function fetchMarketData(opts: FetchMarketOpts = {}): Promise<Marke
   }
   if (!nobitexOk || quotes.every((q) => q.key !== 'usd')) {
     // پشتیبان tgju — فقط اگر نوبیتکس دلار نداد
-    if (!quotes.some((q) => q.key === 'usd') && usdTgju) {
+    if (!quotes.some((q) => q.key.startsWith('usd')) && usdTgju) { // ممیزی ۵ دسامبر — کلید منبع‌دار: پشتیبانِ tgju زیر کلید نوبیتکس نمی‌نشیند (نوسان کاذب درصد)
       quotes.push({
         key: 'usd', title: 'دلار', value: usdTgju, unit: 'toman', srcLabel: 'tgju', emoji: '💵',
         changePct: tgjuChangePct(tgjuCur.price_dollar_rl),
@@ -826,7 +862,14 @@ export async function fetchMarketData(opts: FetchMarketOpts = {}): Promise<Marke
   const bamaResults: BamaCarResult[] = [];
   let bamaOkCount = 0;
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  // ممیزی ۵ دسامبر — سقف دیواریِ ۵ دقیقه: ۳۸ مدل × دو تلاشِ ۱۲ثانیه‌ای در بدترین حالت ~۱۷ دقیقه
+  // می‌شد و اسلات ۱۵:۰۰ (بودجهٔ چرخه ۲۵ دقیقه) قفل می‌شد؛ مسیر عادی ~۶۰ ثانیه است.
+  const bamaDeadline = Date.now() + 5 * 60_000;
   for (const m of CAR_BAMA_MODELS) {
+    if (Date.now() > bamaDeadline) {
+      failures.push(`باما: مهلت ۵دقیقه‌ای واکشی تمام شد — ${bamaResults.length} مدل گرفته شد؛ مابقی پشتیبانِ کانال`);
+      break;
+    }
     let bp: { market: number | null; factory: number | null } = { market: null, factory: null };
     for (let attempt = 0; attempt < 2 && bp.market === null && bp.factory === null; attempt++) {
       if (attempt > 0) await sleep(2000); // مکث پیش از تلاش مجدد — محدودکنندهٔ نرخ آرام می‌گیرد
@@ -865,7 +908,7 @@ export interface MarketMessageOptsDeprecated { /** حذف شد — امضای ت
 
 /** برچسب ستون رسمی یک قلم در پیام متنی — دلار: مرکز مبادله؛ سکه: بانکی؛ خودرو: کارخانه */
 export function officialLabelOf(q: Quote): string {
-  if (q.key === 'usd') return 'مرکز مبادله';
+  if (q.key.startsWith('usd')) return 'مرکز مبادله';
   if (q.key === 'sekee') return 'بانکی (بهار آزادی)';
   return 'کارخانه';
 }

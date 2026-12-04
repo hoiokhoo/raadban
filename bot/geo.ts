@@ -133,6 +133,58 @@ export const GEO_HISTORY_CAP = 21;
  *  (خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶: «تحلیل ۴ ساعته باید بشه ۸ ساعتی — ۱۰ هر شب، ۶ هر صبح، ۲ هر ظهر») */
 export const GEO_WINDOW_HOURS = 8;
 
+/** ساعت‌های اسلات از ورودی — رشتهٔ CSV یا آرایه؛ نامعتبر‌ها حذف. خالص. */
+function slotHoursOf(slotsCsv: string | readonly (string | number)[]): number[] {
+  const asArr: readonly (string | number)[] | null = Array.isArray(slotsCsv) ? slotsCsv : null;
+  const raw: string[] = asArr ? asArr.map((n) => String(n)) : String(slotsCsv || '').split(',');
+  return raw
+    .map((s) => String(s).trim())
+    .filter((s) => s !== '')
+    .map((s) => Number(s))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n <= 23);
+}
+
+/** مبدأ پنجرهٔ تحلیل «اسلات‌پایه» — ممیزی ۵ دسامبر: ثابتِ «۸٫۵ ساعت پیش» با شکافِ ۱۲ساعتهٔ
+ *  شبانهٔ اسلات‌های ۹/۱۳/۲۱ نمی‌خواند: پیام‌های ۲۱:۰۰ تا ۰۰:۳۰ هیچ اسلاتی نمی‌گرفتند (دقیقاً
+ *  پنجرهٔ اخبار جنگ!) و برای همیشه گم می‌شدند؛ و شکستِ اسلات صبح، نیمهٔ قدیمیِ پنجره را در
+ *  تلاشِ بعدی می‌انداخت. حالا مبدأ = «اسلاتِ زمان‌بندی‌شدهٔ پیشینِ همان اسلاتِ در دست اجرا»
+ *  (از کلید اسلات — نه ساعتِ اجرا) منهای حاشیه — پوشش بی‌درز و پایدار در برابر دیرکندی/تلاش مجدد.
+ *  tzOffsetMin: تهران = +۲۱۰ ثابت. maxHours: سقف ضد‌تورم پنجره. خالص تست‌پذیر. */
+export function geoSlotWindowSinceMs(nowMs: number, slotsCsv: string | readonly (string | number)[], slotKey: string | null | undefined, graceMin = 30, tzOffsetMin = 210, maxHours = 13): number {
+  const hours = slotHoursOf(slotsCsv);
+  const fallback = nowMs - (8 * 3600_000 + graceMin * 60_000);
+  if (hours.length === 0) return fallback;
+  const uniq = [...new Set(hours)].sort((a, b) => a - b);
+  // ساعتِ اسلاتِ در دست اجرا از کلید «YYYY-MM-DDTHH:MM» (فورس: ساعتِ تهرانِ همان لحظه)
+  let slotHour: number | null = null;
+  const m = /T(\d{1,2}):/.exec(String(slotKey || ''));
+  if (m) {
+    const h = Number(m[1]);
+    if (Number.isInteger(h) && h >= 0 && h <= 23) slotHour = h;
+  }
+  const local = new Date(nowMs + tzOffsetMin * 60_000);
+  const localMin = local.getUTCHours() * 60 + local.getUTCMinutes();
+  if (slotHour === null) {
+    // بی‌کلید (اجرای فوری/فورس) — نزدیک‌ترین اسلاتِ پیش از «اکنون − ۵ دقیقه»
+    const prev = uniq.filter((h) => h * 60 <= localMin - 5).pop();
+    slotHour = prev !== undefined ? prev : uniq[uniq.length - 1]!;
+  }
+  // اسلاتِ زمان‌بندی‌شدهٔ پیشین: بزرگ‌ترین ساعتِ اسلاتِ «قبل از» ساعتِ همین اسلات
+  const prevHour = uniq.filter((h) => h < slotHour!).pop() ?? uniq[uniq.length - 1]!;
+  const sameDay = prevHour < slotHour!;
+  const y = local.getUTCFullYear();
+  const mo = local.getUTCMonth();
+  const d = local.getUTCDate();
+  const prevSlotMs = (sameDay ? Date.UTC(y, mo, d, prevHour, 0, 0) : Date.UTC(y, mo, d - 1, prevHour, 0, 0)) - tzOffsetMin * 60_000;
+  const floorMs = nowMs - maxHours * 3600_000; // سقف پنجره — پیکربندی خلوت پنجرهٔ بی‌انتها نسازد
+  return Math.max(prevSlotMs - graceMin * 60_000, floorMs);
+}
+
+/** مبدأ پنجرهٔ بدون کلید اسلات — اجرای فوری/ابزار: نزدیک‌ترین اسلاتِ گذشته (− ۵ دقیقه). */
+export function geoWindowSinceMs(nowMs: number, slotsCsv: string | readonly (string | number)[], graceMin = 30, tzOffsetMin = 210, maxHours = 13): number {
+  return geoSlotWindowSinceMs(nowMs, slotsCsv, null, graceMin, tzOffsetMin, maxHours);
+}
+
 /** عنوان روزانهٔ هر اسلات ژئوپلیتیک از کلید اسلات «<date>T<hh:mm>» — خواستهٔ کاربر ۲۰ نوامبر:
  *  «ساعت ده هر شب با عنوان تحلیل شبانگاهی، ۶ هر صبح با عنوان تحلیل صبحگاهی، ۲ هر ظهر با
  *  عنوان تحلیل ظهرگاهی». بازه‌ها: ۰۴–۱۰ صبحگاهی، ۱۱–۱۶ ظهرگاهی، ۱۷–۰۳ شبانگاهی (پوشش

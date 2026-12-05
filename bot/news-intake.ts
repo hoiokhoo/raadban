@@ -165,16 +165,57 @@ const SCORE_LOW_RE = /آغاز ثبت[\s\u200c]*نام|ثبت[\s\u200c]*نام (
  *  زنده در صف: خروجی مهر رودسر). جنگ+ایران (=۱۰۰) پیش از سقف برمی‌گردد و هرگز حذف نمی‌شود. */
 export const LOW_STORY_SCORE_CAP = 50;
 
+// ---------- وزن‌های آموخته از بازخورد دکمه‌ای (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶) ----------
+// «بعد از دو هفته، امتیاز اهمیت خودکار از رفتار واقعی کاربر یاد گرفته می‌شود» — دکمه‌های
+// «مهم بود / مهم نبود» زیر کارت جنگ و تحلیل‌ها، رأی واقعی کاربران را در
+// state.feedback.votes جمع می‌کند؛ پس از پنجرهٔ یادگیری (۱۴ روز + حداقل رأی)، این
+// وزن‌ها به اهمیت‌سنجی خبر تزریق می‌شوند: داستانی که کاربران «مهم» می‌دانند بالاتر
+// می‌نشیند و داستان بی‌اهمیت پایین‌تر. تا پیش از فعال‌شدن، اهمیت‌سنجی عین نسخهٔ قبل است.
+
+/** یک موضوع آموخته‌شده — واژه‌های داستان + وزن مثبت/منفی از رأی واقعی کاربران */
+export interface LearnedTopic {
+  keywords: string[];
+  /** ‎−۸..‎+۸ — مثبت: کاربران مهم دانسته‌اند؛ منفی: بی‌اهمیت */
+  boost: number;
+}
+
+/** آستانهٔ رأی برای وزن‌گرفتن هر موضوع — رأی کمتر از این، وزن نمی‌سازد (نویز ممنوع) */
+export const LEARNED_MIN_VOTES_PER_TOPIC = 5;
+
+/** جست‌وجوی واژهٔ کامل در متن — هم‌الگوی تطبیق داستان در bot/stories.ts (مرز غیرحرفی) */
+function learnedWordHit(text: string, kw: string): boolean {
+  const w = kw.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!w) return false;
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${w}(?=$|[^\\p{L}\\p{N}_])`, 'u').test(text);
+}
+
+/** جمع وزن موضوعات آموخته‌شده‌ای که واژه‌شان در متن خورد — خالص؛ بدون ورودی = ۰ */
+function learnedBoostOf(text: string, learned?: { topics?: LearnedTopic[] } | null): number {
+  if (!learned || !Array.isArray(learned.topics) || learned.topics.length === 0) return 0;
+  let sum = 0;
+  for (const topic of learned.topics) {
+    if (!topic || !Array.isArray(topic.keywords) || topic.keywords.length === 0) continue;
+    if (topic.keywords.some((kw) => typeof kw === 'string' && kw.trim() && learnedWordHit(text, kw))) sum += topic.boost;
+  }
+  return sum;
+}
+
 /** اهمیت — وارونهٔ گیت ۳: جنگ «یا» ایران (نه فقط هر دو) ممتاز ≥۹۵؛ هرگز حذف نمی‌شوند
  *  (خواستهٔ ۲۶ نوامبر: «تحریم‌های آمریکا علیه ایران» هم ایران‌دار است). ممیزی ۲۷ نوامبر:
  *  خبرِ بی‌اهمیت (LOW) حتی با کلیدواژهٔ ایران/تهران زیر سقف ۵۰ می‌ماند و منتشر نمی‌شود —
- *  «اخبار بی‌اهمیت رو دیگه منتشر نکن». تابع خالص. */
-export function importanceScore(text: string): number {
+ *  «اخبار بی‌اهمیت رو دیگه منتشر نکن». تابع خالص.
+ * (۶ دسامبر) پارامتر `learned` — وزن‌های آموخته از بازخورد واقعی کاربران: «بعد از»
+ * سقفِ کم‌اهمیت اعمال می‌شود (داستانِ محبوبِ کاربران حقِ شکستن سقف را دارد) و روی
+ * پایهٔ جنگ+ایران (=۱۰۰) فقط مثبت می‌شود — یادگیری هرگز اولویت حیاتی را نمی‌شکند. */
+export function importanceScore(text: string, learned?: { topics?: LearnedTopic[] } | null): number {
   const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
   if (!t.trim()) return 0;
   const war = SCORE_WAR_RE.test(t);
   const iran = SCORE_IRAN_RE.test(t);
-  if (war && iran) return 100; // جنگ + ایران — مهم‌ترین؛ سقف LOW هم بر آن اثر نمی‌گذارد
+  if (war && iran) {
+    const up = learnedBoostOf(t, learned);
+    return Math.max(0, Math.min(100, Math.round(100 + Math.max(0, up)))); // جنگ + ایران — مهم‌ترین؛ وزن منفی هرگز بر آن نمی‌نشیند
+  }
   let score = war || iran ? 95 : 40; // پایه: خبر متوسط؛ جنگ/ایران ممتاز
   if (SCORE_MACRO_RE.test(t)) score += 20;
   if (SCORE_DIPLO_RE.test(t)) score += 14;
@@ -182,6 +223,7 @@ export function importanceScore(text: string): number {
   if (SCORE_LOW_RE.test(t)) score = Math.min(score - 27, LOW_STORY_SCORE_CAP); // سقف کم‌اهمیت — زیر آستانهٔ انتشار
   if (/(?:نماینده مجلس|استاندار|فرماندار|شورای شهر).{0,60}(?:گفت|اظهار داشت|تصریح)/.test(t)) score -= 10;
   if (/\d{2,}\s*(?:مگاوات|میلیارد تومان|میلیون دلار|میلیارد دلار|هزار نفری)/.test(joinDigitRuns(t))) score += 8; // عدد سنگین = واقعیت مهم
+  score += learnedBoostOf(t, learned); // وزن آموخته از بازخورد کاربران — بعد از سقف LOW
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
@@ -190,6 +232,8 @@ export interface ImportanceFilterOpts {
   threshold?: number;
   /** سهمیهٔ حداقل — اگر همه‌چیز زیر آستانه بود، همین تعداد از بهترین‌ها می‌مانند (گرسنگی ممنوع) */
   minKeep?: number;
+  /** وزن‌های آموختهٔ بازخورد کاربران — به اهمیت‌سنجی تزریق می‌شوند (۶ دسامبر) */
+  learned?: { topics?: LearnedTopic[] } | null;
 }
 
 /** پالایهٔ اهمیت — گیت ۳. اولویت جنگ/ایران (≥۹۵) هرگز حذف نمی‌شود؛ در نبود خبر مهم،
@@ -200,7 +244,7 @@ export function filterByImportance<T extends { text: string }>(
 ): { kept: T[]; dropped: T[] } {
   const threshold = Math.max(0, Math.min(100, opts.threshold ?? 55));
   const minKeep = Math.max(0, Math.min(50, opts.minKeep ?? 3));
-  const scored = items.map((it) => ({ it, s: importanceScore(it.text) }));
+  const scored = items.map((it) => ({ it, s: importanceScore(it.text, opts.learned) }));
   const kept = scored.filter((x) => x.s >= threshold || x.s >= 95).map((x) => x.it);
   if (kept.length >= Math.min(minKeep, items.length)) return { kept, dropped: items.filter((it) => !kept.includes(it)) };
   // سهمیهٔ حداقل — بهترین‌های باقی تا حداقلِ خواسته‌شده (ترتیب ورود حفظ می‌شود)
@@ -400,6 +444,8 @@ export interface IntakeOpts {
   /** گیت اهمیت — برای پیکرهٔ تحلیل خاموش می‌شود (تحلیل کل رویدادها را می‌بیند) */
   importance?: boolean;
   threshold?: number;
+  /** وزن‌های آموختهٔ بازخورد کاربران (۶ دسامبر) — به اهمیت‌سنجی تزریق */
+  learned?: { topics?: LearnedTopic[] } | null;
 }
 
 /** حکم یکپارچهٔ یک متن خبر — ترتیب گیت‌ها: تبلیغ → توییت‌نما → سپر کلیدواژه → ناساز
@@ -411,7 +457,7 @@ export interface IntakeOpts {
  * عبور بی‌قید می‌کند و مستقیم ok می‌شود. دو گیت نخست دست‌نخورده‌اند: تبلیغ، خبر نیست؛
  * «بازنشر توییت» هم تکرارِ همان توییتِ خط لولهٔ توییت است (کلونگی کانال — خواستهٔ همان روز). */
 export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdict {
-  const score = importanceScore(text);
+  const score = importanceScore(text, opts.learned);
   const ad = isAdOrPromo(text);
   if (ad.ad) return { ok: false, reason: `تبلیغ/طلب کمک (${ad.rule})`, score };
   if (isTweetRelayNews(text)) return { ok: false, reason: 'بازنشر توییت (بخش توییت خودمان)', score };
@@ -443,7 +489,7 @@ export function filterNewsIntake<T extends { text: string }>(
   const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedLowImportance: [] };
   const survivors: T[] = [];
   for (const it of items || []) {
-    const v = intakeVerdict(it.text, { importance: false });
+    const v = intakeVerdict(it.text, { importance: false, learned: opts.learned });
     if (!v.ok) {
       if (v.reason?.startsWith('تبلیغ')) out.droppedAds.push(it);
       else if (v.reason?.startsWith('بازنشر توییت')) out.droppedTweetRelay.push(it);
@@ -460,7 +506,7 @@ export function filterNewsIntake<T extends { text: string }>(
   // اهمیت‌سنجی فقط برای بی‌کلیدواژه‌ها («اگر موضوع خبر مهم نیست منتشر نشه اصلا»).
   const kwSurvivors = survivors.filter((it) => isTopicKeywordText(it.text));
   const rest = survivors.filter((it) => !isTopicKeywordText(it.text));
-  const imp = filterByImportance(rest, { threshold: opts.threshold ?? 55, minKeep: opts.minKeep ?? 3 });
+  const imp = filterByImportance(rest, { threshold: opts.threshold ?? 55, minKeep: opts.minKeep ?? 3, learned: opts.learned });
   out.kept = [...kwSurvivors, ...imp.kept];
   out.droppedLowImportance = imp.dropped;
   return out;

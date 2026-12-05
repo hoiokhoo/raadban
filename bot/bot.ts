@@ -97,7 +97,7 @@ import {
   type AdminHealth,
 } from './admin-alerts';
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, type BundleItem } from './bundle';
-import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch } from './news-intake';
+import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type IntakeOpts, type LearnedTopic } from './news-intake';
 import { cutAtSentence, needsTranslationLang } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
@@ -167,6 +167,21 @@ import {
 } from './daily';
 import { fetchDayHistory, fetchWorldDayHistory, dayHistoryFromCache, pruneDayHistoryCache, filterDayHistoryEntries, EN_MONTHS_FA, type DayHistoryCacheEntry, type DayHistoryEntry } from './day-history';
 import type { PrayerMethod, PrayerTimesDay } from './prayer';
+// حافظهٔ «ادامهٔ داستان» + بازخورد دکمه‌ای — خواستهٔ کاربر ۶ دسامبر ۲۰۲۶
+import {
+  DEFAULT_STORY_SPOTTER_PROMPT,
+  addNewStories,
+  bumpStories,
+  formatStoryBanner,
+  loadStories,
+  matchStoriesInTexts,
+  storyPromptBlock,
+  trimStories,
+  validateStorySpotOut,
+  STORIES_CAP,
+  type StoryLine,
+  type StoryProposal,
+} from './stories';
 
 // ---------- پیکربندی از محیط ----------
 
@@ -973,8 +988,49 @@ export interface BotState {
   sourceHealth?: SourceHealth;
   /** زنجیرهٔ شکست چرخه‌ها برای اعلان مدیر — N چرخهٔ پیاپی (خواستهٔ ۱۵ نوامبر) */
   adminHealth?: AdminHealth;
+  /** حافظهٔ «ادامهٔ داستان» — داستان‌های چندروزهٔ زنده با شمارهٔ دنباله (خواستهٔ ۶ دسامبر ۲۰۲۶) */
+  stories?: StoryLine[];
+  /** بازخورد دکمه‌ای «مهم بود / مهم نبود» — رأی واقعی کاربران + مهر getUpdates (خواستهٔ ۶ دسامبر ۲۰۲۶) */
+  feedback?: FeedbackState;
   lastRunAt?: string;
   lastRun?: Record<string, unknown>;
+}
+
+// ---------- بازخورد دکمه‌ای — مدل داده (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶) ----------
+// «زیر کارت جنگ/تحلیل دکمهٔ «مهم بود / مهم نبود» — بعد از دو هفته، امتیاز اهمیت خودکار
+// از رفتار واقعی کاربر یاد گرفته می‌شود.» معماری: بات چرخه‌ای است (هر ~۱۰ دقیقه روی
+// GitHub Actions، بدون وب‌هوک) — دکمه‌ها callback_data کوتاه دارند و رأی‌ها هر چرخه
+// با getUpdates برداشت می‌شوند (state.feedback.updateOffset مهر پیوسته است)؛ تجمیع
+// per-موضوع (war/geo/داستان) و پس از پنجرهٔ ۱۴روزه به اهمیت‌سنجی تزریق می‌شود.
+
+/** توصیف یک پیام دکمه‌دار — کد کوتاه ← چه چیزی بود و چه داستان‌هایی را پوشش می‌داد */
+export interface FeedbackMsgMeta {
+  /** نوع محتوا: war = کارت اخبار جنگ | geo = تحلیل چهارگانه */
+  kind: 'war' | 'geo';
+  at: string; // ISO ارسال
+  slotKey?: string; // کلید اسلات تحلیل (geo)
+  /** داستان‌های روی همان پیام — رأی به همهٔ آنها هم می‌نشیند */
+  stories?: string[];
+  /** رأی نهایی هر کاربر روی همین پیام (۱=مهم، ۰=غیرمهم) — ضد چندرأی‌شدن؛ تغییر رأی = پس‌گیری رأی قبلی */
+  voters?: Record<string, 0 | 1>;
+}
+
+/** رأی تجمیع‌شدهٔ یک موضوع (war/geo/s<داستان>) */
+export interface FeedbackVote {
+  up: number;
+  down: number;
+  updatedAt?: string;
+}
+
+export interface FeedbackState {
+  /** نخستین رأی دریافتی — مبنای پنجرهٔ دو هفته‌ای یادگیری */
+  since?: string;
+  /** مهر getUpdates — پیوستگی برداشت بین چرخه‌ها */
+  updateOffset?: number;
+  /** کد کوتاه ← توصیف پیام دکمه‌دار (سقف نگه‌داشت ۳۰۰ کد آخر) */
+  msgs?: Record<string, FeedbackMsgMeta>;
+  /** موضوع ← رأی تجمیعی — سوخت وزن‌های آموخته */
+  votes?: Record<string, FeedbackVote>;
 }
 
 // ---------- پیام‌های روزانه — state (دفتر کل ماندگار در ریپو) ----------
@@ -1193,6 +1249,45 @@ export function emptyState(): BotState {
   return { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {} };
 }
 
+/** اعتبارسنجی state بازخورد — state قدیمی/خراب هرگز چرخه را نمی‌کشد؛ فیلد بد حذف */
+export function validFeedbackOf(raw: unknown): FeedbackState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as Partial<FeedbackState>;
+  const out: FeedbackState = {};
+  if (typeof f.since === 'string' && Number.isFinite(Date.parse(f.since))) out.since = f.since;
+  if (typeof f.updateOffset === 'number' && Number.isInteger(f.updateOffset) && f.updateOffset >= 0) out.updateOffset = f.updateOffset;
+  if (f.msgs && typeof f.msgs === 'object') {
+    const msgs: Record<string, FeedbackMsgMeta> = {};
+    for (const [code, m] of Object.entries(f.msgs as Record<string, unknown>)) {
+      if (!/^[a-z0-9]{4,16}$/.test(code) || !m || typeof m !== 'object') continue;
+      const meta = m as Partial<FeedbackMsgMeta>;
+      if (meta.kind !== 'war' && meta.kind !== 'geo') continue;
+      if (typeof meta.at !== 'string') continue;
+      msgs[code] = {
+        kind: meta.kind,
+        at: meta.at,
+        ...(typeof meta.slotKey === 'string' ? { slotKey: meta.slotKey } : {}),
+        ...(Array.isArray(meta.stories) ? { stories: meta.stories.filter((s): s is string => typeof s === 'string' && /^s[0-9a-z]+$/.test(s)).slice(0, 6) } : {}),
+        ...(meta.voters && typeof meta.voters === 'object' ? { voters: Object.fromEntries(Object.entries(meta.voters as Record<string, unknown>).filter(([, v]) => v === 0 || v === 1).slice(0, 2000)) as Record<string, 0 | 1> } : {}),
+      };
+    }
+    out.msgs = msgs;
+  }
+  if (f.votes && typeof f.votes === 'object') {
+    const votes: Record<string, FeedbackVote> = {};
+    for (const [topic, v] of Object.entries(f.votes as Record<string, unknown>)) {
+      if (!/^\S{1,40}$/.test(topic) || !v || typeof v !== 'object') continue;
+      const vv = v as Partial<FeedbackVote>;
+      const up = typeof vv.up === 'number' ? vv.up : NaN;
+      const down = typeof vv.down === 'number' ? vv.down : NaN;
+      if (!Number.isInteger(up) || !Number.isInteger(down) || up < 0 || down < 0) continue;
+      votes[topic] = { up: Math.min(up, 100_000), down: Math.min(down, 100_000), ...(typeof vv.updatedAt === 'string' ? { updatedAt: vv.updatedAt } : {}) };
+    }
+    out.votes = votes;
+  }
+  return out;
+}
+
 /** خواندن state با بازیابی پشتیبان — نقد سخت‌گیرانهٔ ۲۱ نوامبر: نوشتنِ مستقیم روی
  *  state.json بدون انتقال اتمیک بود؛ کشتنِ فرایند در میانهٔ نوشتن (مهلت ۳۰ دقیقه‌ای رانر)
  *  فایل را نیم‌کاره می‌گذاشت و loadState بی‌صدا به emptyState ریست می‌شد — یعنی از دست
@@ -1257,6 +1352,8 @@ export function loadState(path: string): BotState {
       daily: raw.daily && typeof raw.daily === 'object' ? raw.daily : undefined,
       sourceHealth: raw.sourceHealth && typeof raw.sourceHealth === 'object' ? raw.sourceHealth : undefined,
       adminHealth: raw.adminHealth && typeof raw.adminHealth === 'object' ? raw.adminHealth : undefined,
+      stories: loadStories(raw.stories),
+      feedback: validFeedbackOf(raw.feedback),
       lastRunAt: typeof raw.lastRunAt === 'string' ? raw.lastRunAt : undefined,
       lastRun: raw.lastRun,
     };
@@ -1338,6 +1435,9 @@ export function mergeSentState(
     daily: st.daily,
     sourceHealth: st.sourceHealth,
     adminHealth: st.adminHealth,
+    // حافظهٔ داستان + بازخورد دکمه‌ای (۶ دسامبر ۲۰۲۶) — دست‌نخورده منتقل می‌شوند
+    stories: st.stories,
+    feedback: st.feedback,
   };
 }
 
@@ -1572,21 +1672,32 @@ export async function baleApi(token: string, method: string, payload?: Record<st
   }
 }
 
-/** ارسال متن (چندقطعه‌ای) — ۴۲۹ → انتظار طبق retry_after؛ HTML رد شد → متن ساده */
-export async function sendBaleMessage(token: string, chatId: string, text: string): Promise<{ ok: boolean; chunks: number; error?: string }> {
+// ---------- ارسال متن (چندقطعه‌ای) — ۴۲۹ → انتظار طبق retry_after؛ HTML رد شد → متن ساده ----------
+// (۶ دسامبر) opts.replyMarkup — کیبورد درون‌خطی «مهم بود / مهم نبود»؛ فقط روی «آخرین» قطعه
+// می‌نشیند (دکمه‌ها به پیام پایانی تعلق دارند)؛ خطای markup در بله = تلاش مجدد بدون دکمه —
+// محتوا هرگز قربانیِ دکمه نمی‌شود (بازگشت نرم صادقانه).
+export async function sendBaleMessage(token: string, chatId: string, text: string, opts?: { replyMarkup?: Record<string, unknown> }): Promise<{ ok: boolean; chunks: number; error?: string }> {
   const parts = splitForBale(text);
   let sent = 0;
   for (let i = 0; i < parts.length; i++) {
+    const isLast = i === parts.length - 1;
+    let markupDropped = false; // بلهٔ قدیمی markup را نپذیرفت → قطعه بدون دکمه می‌رود
     let attempt = 0;
     for (;;) {
+      const useMarkup = isLast && !!opts?.replyMarkup && !markupDropped;
       const r = await baleApi(token, 'sendMessage', {
         chat_id: chatId, text: parts[i], parse_mode: 'HTML',
         link_preview_options: { is_disabled: true },
+        ...(useMarkup ? { reply_markup: opts!.replyMarkup } : {}),
       });
       if (r.ok) { sent++; break; }
       if (r.retryAfterSec && attempt === 0) {
         await sleep(Math.min(r.retryAfterSec, 30) * 1000);
         attempt++;
+        continue;
+      }
+      if (useMarkup && /markup|keyboard|button|inline/i.test(String(r.error || ''))) {
+        markupDropped = true; // دکمه در این بله پشتیبانی نشد — محتوا بدون دکمه می‌رود
         continue;
       }
       if (String(r.error || '').includes('parse')) {
@@ -1741,16 +1852,20 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
  *  تلاش تا ۳ بار: خطای گذرای ۵xx سرور آپلود بله («Internal Error: failed to upload file bytes» —
  *  یافتهٔ ۱۶ نوامبر از لاگ تولید: آپلود گاهی به‌صورت گذرا ۵۰۰ می‌دهد و بدون تلاش مجدد، کارت همان
  *  مقصد را از دست می‌دهد) + احترام به ۴۲۹؛ کپشن HTML و بازگشت به کپشن ساده؛ شکست شفاف */
-export async function sendBalePhotoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, mime = 'image/png'): Promise<{ ok: boolean; error?: string }> {
+// (۶ دسامبر) replyMarkup — کیبورد درون‌خطی زیر کارت جنگ (بازخورد دکمه‌ای)؛ خطای markup
+// در بله = همان تلاش مجدد بدون دکمه — کارت هرگز قربانیِ دکمه نمی‌شود.
+export async function sendBalePhotoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, mime = 'image/png', replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   if (bytes.length < 1000) return { ok: false, error: `تصویر خیلی کوچک است (${bytes.length} بایت)` };
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'تصویر بزرگ‌تر از ۱۰ مگابایت است' };
   const cap = (caption || '').trim().slice(0, 1024);
   let lastErr = '';
+  let markupDropped = false; // بلهٔ قدیمی markup را نپذیرفت → آپلود بدون دکمه
   const MAX_TRIES = 3;
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
     if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
+    if (replyMarkup && !markupDropped) form.append('reply_markup', JSON.stringify(replyMarkup));
     form.append('photo', new Blob([bytes as BlobPart], { type: mime }), filename);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30_000);
@@ -1764,6 +1879,11 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
         retryAfter = j.parameters?.retry_after;
       } catch { /* پاسخ JSON نبود */ }
       lastErr = `آپلود کارت ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}`;
+      // markup در این بله پشتیبانی نشد → همین تلاش بدون دکمه (بازگشت نرم — محتوا می‌ماند)
+      if (!markupDropped && replyMarkup && /markup|keyboard|button|inline/i.test(text)) {
+        markupDropped = true;
+        continue;
+      }
       // ۴۲۹ (سهمیه) — انتظار طبق سرور؛ ۵xx (خطای گذرای آپلود) — تلاش مجدد با فاصلهٔ رشدنده
       const waitSec = retryAfter ? Math.min(retryAfter, 30) : res.status >= 500 ? attempt * 2.5 : 0;
       if ((retryAfter || res.status >= 500) && attempt < MAX_TRIES) {
@@ -1788,17 +1908,19 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
 // علت: همهٔ گیف‌ها با sendPhoto فرستاده می‌شدند و بله GIF را به عکس ثابت تبدیل می‌کند.
 // مستندات رسمی بله (docs.bale.ai) متد sendAnimation دارد (سازگار با API بات تلگرام) —
 // فیلد multipart باید animation باشد نه photo؛ در غیر این صورت بله گیف را عکس می‌بیند.
-export async function sendBaleAnimationBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec = 0): Promise<{ ok: boolean; error?: string }> {
+export async function sendBaleAnimationBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec = 0, replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   if (bytes.length < 1000) return { ok: false, error: `گیف خیلی کوچک است (${bytes.length} بایت)` };
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'گیف بزرگ‌تر از ۱۰ مگابایت است' };
   const cap = (caption || '').trim().slice(0, 1024);
   let lastErr = '';
+  let markupDropped = false; // markup پشتیبانی نشد → بدون دکمه
   const MAX_TRIES = 3;
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
     if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
     if (durationSec > 0) form.append('duration', String(durationSec));
+    if (replyMarkup && !markupDropped) form.append('reply_markup', JSON.stringify(replyMarkup));
     form.append('animation', new Blob([bytes as BlobPart], { type: 'image/gif' }), filename);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45_000);
@@ -1812,6 +1934,10 @@ export async function sendBaleAnimationBytes(token: string, chatId: string, byte
         retryAfter = j.parameters?.retry_after;
       } catch { /* پاسخ JSON نبود */ }
       lastErr = `آپلود گیف ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}`;
+      if (!markupDropped && replyMarkup && /markup|keyboard|button|inline/i.test(text)) {
+        markupDropped = true;
+        continue;
+      }
       const waitSec = retryAfter ? Math.min(retryAfter, 30) : res.status >= 500 ? attempt * 2.5 : 0;
       if ((retryAfter || res.status >= 500) && attempt < MAX_TRIES) {
         await sleep(waitSec * 1000);
@@ -1831,11 +1957,12 @@ export async function sendBaleAnimationBytes(token: string, chatId: string, byte
 }
 
 /** نردبان گیف: اول sendAnimation (متحرک واقعی در بله)؛ اگر بله آن را نپذیرفت →
- *  sendPhoto (بدترین حالت: عکس ثابت — همان رفتار سابق). خواستهٔ ۲۵ نوامبر ۲۰۲۶. */
-export async function sendBaleGifBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string): Promise<{ ok: boolean; mode?: 'animation' | 'photo'; error?: string }> {
-  const anim = await sendBaleAnimationBytes(token, chatId, bytes, filename, caption);
+ *  sendPhoto (بدترین حالت: عکس ثابت — همان رفتار سابق). خواستهٔ ۲۵ نوامبر ۲۰۲۶.
+ *  (۶ دسامبر) replyMarkup در هر دو پله حمل می‌شود (بازخورد دکمه‌ای زیر کارت). */
+export async function sendBaleGifBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; mode?: 'animation' | 'photo'; error?: string }> {
+  const anim = await sendBaleAnimationBytes(token, chatId, bytes, filename, caption, 0, replyMarkup);
   if (anim.ok) return { ok: true, mode: 'animation' };
-  const photo = await sendBalePhotoBytes(token, chatId, bytes, filename, caption, 'image/gif');
+  const photo = await sendBalePhotoBytes(token, chatId, bytes, filename, caption, 'image/gif', replyMarkup);
   if (photo.ok) return { ok: true, mode: 'photo' };
   return { ok: false, error: `sendAnimation: ${anim.error || 'نامشخص'} | sendPhoto: ${photo.error || 'نامشخص'}` };
 }
@@ -1851,14 +1978,15 @@ export async function sendBaleGifBytes(token: string, chatId: string, bytes: Uin
 // جنگ/ایرا(ن)/جمهوری اسلامی)؛ خبر کانال/خبرگزاری هرگز به اینجا نمی‌رسد.
 
 /** ارسال بایت‌های تصویر فوری به همهٔ مقاصد — مشترک فوریِ تک‌موردی و بستهٔ فوری
- *  (گیف → sendAnimation متحرک در بله؛ غیرگیف → sendPhoto). صادقانه: ok یعنی حداقل یک مقصد. */
-async function sendBreakingMediaToAll(bytes: Uint8Array, filename: string, capText: string, mime?: string): Promise<boolean> {
+ *  (گیف → sendAnimation متحرک در بله؛ غیرگیف → sendPhoto). صادقانه: ok یعنی حداقل یک مقصد.
+ *  (۶ دسامبر) replyMarkup — دکمه‌های «مهم بود / مهم نبود» زیر کارت (بازخورد دکمه‌ای). */
+async function sendBreakingMediaToAll(bytes: Uint8Array, filename: string, capText: string, mime?: string, replyMarkup?: Record<string, unknown>): Promise<boolean> {
   let ok = false;
   for (const t of CFG.targets) {
     // گیف → sendAnimation (متحرک در بله — خواستهٔ ۲۵ نوامبر ۲۰۲۶: «گیف ثابت نباشد»)
     const s = mime === 'image/gif'
-      ? await sendBaleGifBytes(CFG.token, t, bytes, filename, capText)
-      : await sendBalePhotoBytes(CFG.token, t, bytes, filename, capText, mime);
+      ? await sendBaleGifBytes(CFG.token, t, bytes, filename, capText, replyMarkup)
+      : await sendBalePhotoBytes(CFG.token, t, bytes, filename, capText, mime, replyMarkup);
     if (s.ok) ok = true;
     else console.error(`❌ ارسال کارت فوری به ${t}: ${s.error}`);
   }
@@ -1993,8 +2121,13 @@ async function sendBreakingBatchNow(items: BreakingBatchSendItem[]): Promise<boo
 // مستقل (bot/breaking.ts) + کپشن کامل → متن کامل. گیف/حرکت به‌کلی حذف شد. فراخوانی این
 // تابع فقط از داخل پنجرهٔ شب ۲۳-۵ است (گیت در خط لوله) — یعنی «همین حالا» ارسال می‌شود.
 
-/** ارسال بستهٔ اخبار جنگ: همهٔ موارد در «یک» پیام با آلارم قرمز ثابت. */
-async function sendWarBatchNow(items: BreakingBatchSendItem[]): Promise<boolean> {
+/** ارسال بستهٔ اخبار جنگ: همهٔ موارد در «یک» پیام با آلارم قرمز ثابت.
+ *  (۶ دسامبر — خواستهٔ کاربر: «حافظهٔ ادامهٔ داستان … برای خبر جنگ/دیپلماسی طلاست» +
+ *  «زیر کارت جنگ/تحلیل دکمهٔ مهم بود / مهم نبود»):
+ *  • opts.storyBanner — خط «📖 در جریان: مذاکرات… (قسمت ۳)» زیر عنوان بسته (هر سه پله).
+ *  • opts.feedbackCode — کد بازخورد؛ ردیف دکمه «⭐ مهم بود / 🌿 مهم نبود» زیر کارت؛
+ *    رأی‌ها هر چرخه با getUpdates برداشت و بعد از دو هفته به وزن اهمیت تبدیل می‌شوند. */
+async function sendWarBatchNow(items: BreakingBatchSendItem[], opts?: { storyBanner?: string; feedbackCode?: string }): Promise<boolean> {
   const clean = (items || [])
     .map((i) => ({
       source: (i.source || '').trim() || 'منبع رصدشده',
@@ -2004,26 +2137,31 @@ async function sendWarBatchNow(items: BreakingBatchSendItem[]): Promise<boolean>
     .filter((i) => i.text);
   if (clean.length === 0) return false;
   const count = clean.length;
-  const caption = `🔴 اخبار جنگ — ${enToFaDigits(String(count))} مورد در یک بسته`.slice(0, 200);
+  const banner = (opts?.storyBanner || '').trim();
+  const capLines = [`🔴 اخبار جنگ — ${enToFaDigits(String(count))} مورد در یک بسته`];
+  if (banner) capLines.push(banner);
+  const caption = capLines.join('\n').slice(0, 200);
+  const markup = opts?.feedbackCode ? feedbackKeyboard(opts.feedbackCode) : undefined;
   const date = tripleDateOf(tehranParts(Date.now()).dateKey, 'Asia/Tehran', 'umalqura');
   // کارت ثابت قرمز — «بدون آلارم متحرک»: یک PNG، بدون هیچ فریم/چراغ گردان
   const card = await renderWarBatchCardPng({ items: clean, date }).catch(() => null);
   let anyOk = false;
   if (card) {
-    anyOk = await sendBreakingMediaToAll(card.png, 'raadban-war-batch.png', caption);
-    if (anyOk) console.log(`🔴 کارت اخبار جنگِ ${enToFaDigits(String(count))}تایی ارسال شد — آلارم قرمز ثابت، یک پیام`);
+    anyOk = await sendBreakingMediaToAll(card.png, 'raadban-war-batch.png', caption, undefined, markup);
+    if (anyOk) console.log(`🔴 کارت اخبار جنگِ ${enToFaDigits(String(count))}تایی ارسال شد — آلارم قرمز ثابت، یک پیام${markup ? ' + دکمهٔ بازخورد' : ''}`);
   }
   if (!anyOk) {
     // کارت نرسید → آلارم قرمز «ثابت» مستقل + کپشن «همهٔ موارد» (splitPhotoCaption بدون گم‌شدنی)
     const alarm = await renderWarAlarmPng().catch(() => null);
     if (alarm) {
-      const fullCaption = [
+      const fullCapLines = [
         `🔴 اخبار جنگ — ${enToFaDigits(String(count))} مورد`,
+        ...(banner ? [banner] : []),
         ...clean.map((i) => [`${i.source}${i.faName ? ` • ${i.faName}` : ''}:`, i.text!].join('\n')),
-      ].join('\n\n');
-      const cap = splitPhotoCaption(fullCaption, 1024);
+      ];
+      const cap = splitPhotoCaption(fullCapLines.join('\n\n'), 1024);
       for (const t of CFG.targets) {
-        const s = await sendBalePhotoBytes(CFG.token, t, alarm.png, 'raadban-war-alarm.png', cap.caption);
+        const s = await sendBalePhotoBytes(CFG.token, t, alarm.png, 'raadban-war-alarm.png', cap.caption, 'image/png', markup);
         if (s.ok) { anyOk = true; if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest); }
         else console.error(`❌ ارسال آلارم اخبار جنگ به ${t}: ${s.error}`);
       }
@@ -2033,10 +2171,11 @@ async function sendWarBatchNow(items: BreakingBatchSendItem[]): Promise<boolean>
   // هیچ تصویری نشد — همهٔ موارد در یک پیام متنی کامل (اخبار جنگ هرگز گم نمی‌شود)
   const body = [
     `<b>🔴 اخبار جنگ — ${enToFaDigits(String(count))} مورد</b>`,
+    ...(banner ? [esc(banner)] : []),
     ...clean.map((i) => `▸ <b>${esc(i.source)}${i.faName ? ` • ${esc(i.faName)}` : ''}:</b>\n${esc(i.text!)}`),
   ].join('\n\n');
   for (const t of CFG.targets) {
-    const s = await sendBaleMessage(CFG.token, t, body);
+    const s = await sendBaleMessage(CFG.token, t, body, markup ? { replyMarkup: markup } : undefined);
     if (s.ok) anyOk = true;
     else console.error(`❌ ارسال بستهٔ اخبار جنگ متنی به ${t}: ${s.error}`);
   }
@@ -2087,6 +2226,225 @@ export async function analyzeWarCandidates(texts: string[]): Promise<WarVerdict[
 // خواستهٔ کاربر (۱۰ نوامبر ۲۰۲۶): «هوش مصنوعی‌ها رو یکی‌یکی فراوان کن، حتما از یکی‌شون استفاده نک؛
 // اگر هیچ‌کدوم جواب ندادن یا ظرفیتشون پر شد از GLM خودت استفاده کن» →
 // زنجیرهٔ پرتأمین‌کننده با چرخش یکی‌یکی در هر فراخوانی و GLM (zai) به‌عنوان آخرین پشتیبان.
+
+// ---------- بازخورد دکمه‌ای «مهم بود / مهم نبود» (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶) ----------
+// «زیر کارت جنگ/تحلیل دکمهٔ «مهم بود / مهم نبود» — بعد از دو هفته، امتیاز اهمیت خودکار
+// از رفتار واقعی کاربر یاد گرفته می‌شود.»
+// معماری چرخه‌ای (هر ~۱۰ دقیقه، بدون وب‌هوک): هر کارتِ جنگ/تحلیل یک «کد کوتاه» می‌گیرد و
+// دکمه‌های callback_data کوتاه («fb|<code>|1») زیرش می‌نشیند؛ هر چرخه، ابتدای کار،
+// getUpdates با مهرِ ذخیره‌شده در state فقط callback ها را برداشت و پاسخ تشکری
+// (answerCallbackQuery) می‌دهد؛ رأی‌ها per-موضوع تجمیع می‌شوند (war/geo/داستان‌های همان
+// پیام). پس از پنجرهٔ یادگیری (۱۴ روز از نخستین رأی + حداقل رأی) وزن‌ها از رفتار واقعی
+// ساخته و به اهمیت‌سنجی خبر و آستانهٔ صف تزریق می‌شوند — هیچ رأیی پیش از آن اثری ندارد.
+
+/** کیبورد درون‌خطی بازخورد — یک ردیف دو دکمه‌ای؛ callback کوتاه (سازگار با سقف ۶۴ بایت) */
+export function feedbackKeyboard(code: string): Record<string, unknown> {
+  return {
+    inline_keyboard: [[
+      { text: '⭐ مهم بود', callback_data: `fb|${code}|1` },
+      { text: '🌿 مهم نبود', callback_data: `fb|${code}|0` },
+    ]],
+  };
+}
+
+/** ثبتِ درگیر ربات — کد یکتای کوتاه برای callback؛ پیش از ارسال صدا زده می‌شود (کد در خود پیام می‌نشیند) */
+const pendingFeedbackMsgs = new Map<string, FeedbackMsgMeta>();
+let feedbackSeq = 0;
+
+export function registerFeedbackMsg(kind: 'war' | 'geo', meta: Omit<FeedbackMsgMeta, 'kind' | 'at'> & { at?: string }): string {
+  // کد: w/g + ۶ نویسهٔ پایه۳۶ از زمان + شمارنده — کوتاه، یکتا، بی‌برخورد با الگوی موضوع‌ها
+  feedbackSeq = (feedbackSeq + 1) % 1296;
+  const code = `${kind === 'war' ? 'w' : 'g'}${Date.now().toString(36).slice(-6)}${feedbackSeq.toString(36)}`;
+  pendingFeedbackMsgs.set(code, { kind, at: meta.at || new Date().toISOString(), ...(meta.slotKey ? { slotKey: meta.slotKey } : {}), ...(meta.stories && meta.stories.length > 0 ? { stories: meta.stories.slice(0, 6) } : {}) });
+  return code;
+}
+
+/** برداشت ثبت‌های درگیر — main در finally با state.feedback.msgs ادغام و هرس می‌کند */
+export function takePendingFeedbackMsgs(): Record<string, FeedbackMsgMeta> {
+  const out = Object.fromEntries(pendingFeedbackMsgs);
+  pendingFeedbackMsgs.clear();
+  return out;
+}
+
+/** اعمال یک رأی (+1) یا پس‌گیری آن (−1) روی موضوع‌های یک پیام — kind + داستان‌های همان پیام */
+function applyFeedbackVote(fb: FeedbackState, meta: FeedbackMsgMeta, vote: 0 | 1, delta: 1 | -1, nowIso: string): void {
+  const topics = [meta.kind, ...(meta.stories || [])];
+  fb.votes = fb.votes || {};
+  for (const topic of topics) {
+    if (!topic) continue;
+    const v = fb.votes[topic] || { up: 0, down: 0 };
+    if (vote === 1) v.up = Math.max(0, v.up + delta);
+    else v.down = Math.max(0, v.down + delta);
+    v.updatedAt = nowIso;
+    fb.votes[topic] = v;
+  }
+}
+
+/** هرس پیام‌های دکمه‌دار — نگه‌داشت ۳۰۰ کد آخر (رأی پس از TTL پیام دیگر نمی‌آید) */
+export function pruneFeedbackMsgs(msgs: Record<string, FeedbackMsgMeta> | undefined, cap = 300): Record<string, FeedbackMsgMeta> {
+  if (!msgs) return {};
+  const entries = Object.entries(msgs)
+    .sort((a, b) => Date.parse(b[1]?.at || '') - Date.parse(a[1]?.at || ''))
+    .slice(0, cap);
+  return Object.fromEntries(entries);
+}
+
+/** رأی یک کاربر روی callback_data — پارس و اعمال؛ خروجی = پیام toast پاسخ. (خود fb تغییر می‌کند؛ خالصِ نسبت به state) */
+export function applyFeedbackCallback(
+  fb: FeedbackState,
+  data: string,
+  userId: string,
+  nowIso = new Date().toISOString(),
+): { applied: boolean; toast: string } {
+  const m = /^fb\|([a-z0-9]+)\|([01])$/.exec((data || '').trim());
+  if (!m) return { applied: false, toast: '' };
+  const code = m[1]!;
+  const vote = Number(m[2]) as 0 | 1;
+  const meta = fb.msgs?.[code];
+  if (!meta) return { applied: false, toast: 'این پیام دیگر شناسه ندارد — ممنون!' };
+  meta.voters = meta.voters || {};
+  const prev = meta.voters[userId];
+  if (prev === vote) return { applied: false, toast: vote === 1 ? 'رأی «مهم بود» شما ثبت شده است — ممنون!' : 'رأی «مهم نبود» شما ثبت شده است — ممنون!' };
+  if (prev !== undefined) applyFeedbackVote(fb, meta, prev, -1, nowIso); // تغییر رأی = پس‌گیری قبلی
+  applyFeedbackVote(fb, meta, vote, +1, nowIso);
+  meta.voters[userId] = vote;
+  fb.since = fb.since || nowIso; // مبنای پنجرهٔ دو هفته‌ای یادگیری
+  return { applied: true, toast: vote === 1 ? 'ثبت شد — برای بهتر شدن تحلیل‌ها کمک بزرگی است ⭐' : 'ثبت شد — حجم کم‌اهمیت‌تر می‌شود 🌿' };
+}
+
+/**
+ * برداشت رأی‌های دکمه‌ای — ابتدای هر چرخه: getUpdates فقط callback_query؛ هر رأی
+ * اعمال + toast تشکر؛ مهر جلو می‌رود تا هیچ رأی دوباره خوانده نشود. شکست کامل = فقط لاگ
+ * (چرخهٔ بعد دوباره). سازگاری بله: اول با allowed_updates (سازگار تلگرام)؛ رد شد → بدون آن.
+ */
+export async function harvestFeedback(token: string, state: BotState, summary: RunSummary): Promise<void> {
+  if (!token) return;
+  const fb = state.feedback || {};
+  state.feedback = fb;
+  const offset = Number.isInteger(fb.updateOffset) && (fb.updateOffset as number) > 0 ? fb.updateOffset : undefined;
+  let r = await baleApi(token, 'getUpdates', { offset, timeout: 0, limit: 100, allowed_updates: ['callback_query'] }, 25_000);
+  if (!r.ok) r = await baleApi(token, 'getUpdates', { offset, timeout: 0, limit: 100 }, 25_000);
+  if (!r.ok || !r.data) {
+    if (offset !== undefined) {
+      // فقط وقتی هشدار می‌دهد که واقعاً مهری در میان بود (بدون مهر = حالت اولِ عادی، بی‌صدا)
+      console.warn(`⚠️ برداشت بازخورد ناموفق (${(r.error || 'نامشخص').slice(0, 80)}) — چرخهٔ بعد دوباره`);
+    }
+    return;
+  }
+  const updates = ((r.data as { result?: Array<Record<string, unknown>> } | null)?.result || []) as Array<{
+    update_id?: number;
+    callback_query?: { id?: string; data?: unknown; from?: { id?: unknown } };
+  }>;
+  let lastId = 0;
+  let applied = 0;
+  const nowIso = new Date().toISOString();
+  for (const u of updates) {
+    const id = Number(u.update_id || 0);
+    if (id > lastId) lastId = id;
+    const cq = u.callback_query;
+    if (!cq || typeof cq.data !== 'string') continue;
+    const userId = cq.from && typeof (cq.from as { id?: unknown }).id !== 'undefined' ? String((cq.from as { id?: unknown }).id) : 'anon';
+    const res = applyFeedbackCallback(fb, cq.data, userId, nowIso);
+    if (res.applied) applied++;
+    if (res.toast && typeof cq.id === 'string') {
+      // پاسخ callback — بهترین تلاش؛ دیر جواب دادن فقط چرخش دکمه را می‌بندد
+      await baleApi(token, 'answerCallbackQuery', { callback_query_id: cq.id, text: res.toast }, 8_000).catch(() => undefined);
+    }
+  }
+  if (lastId > 0) fb.updateOffset = lastId + 1;
+  if (applied > 0) {
+    summary.feedbackVotes = (summary.feedbackVotes || 0) + applied;
+    const total = Object.entries(fb.votes || {}).reduce((n, [, v]) => n + v.up + v.down, 0);
+    const ageTxt = fb.since ? `${enToFaDigits(String(Math.max(0, Math.floor((Date.now() - Date.parse(fb.since)) / 86_400_000))))} روز از ۱۴` : 'هنوز آغاز نشده';
+    console.log(`👍 بازخورد دکمه‌ای: ${enToFaDigits(String(applied))} رأی تازه برداشت شد — کل رأی‌ها: ${enToFaDigits(String(total))} (پنجرهٔ یادگیری: ${ageTxt})`);
+  }
+}
+
+/**
+ * وزن‌های آموخته از رفتار واقعی کاربران — خواستهٔ ۶ دسامبر: «بعد از دو هفته، امتیاز اهمیت
+ * خودکار از رفتار واقعی کاربر یاد گرفته می‌شود». تا پیش از فعال‌شدن (۱۴ روز از نخستین رأی
+ * + حداقل ۳۰ رأی) همه‌چیز عین قبل است — و فعال‌شدن هم یک‌باره نیست: آستانه فقط ±۵ جابه‌جا
+ * می‌شود و وزن هر داستان فقط با ≥۵ رأی ساخته می‌شود. خالص.
+ */
+export function buildLearnedWeights(state: BotState, nowMs = Date.now()): { active: boolean; topics: LearnedTopic[]; thresholdAdj: number; totalVotes: number; ageDays: number } {
+  const fb = state.feedback;
+  const votes = fb?.votes || {};
+  const stories = loadStories(state.stories);
+  const storyById = new Map(stories.map((s) => [s.id, s]));
+  const sinceMs = fb?.since ? Date.parse(fb.since) : NaN;
+  const ageDays = Number.isFinite(sinceMs) ? Math.floor((nowMs - sinceMs) / 86_400_000) : 0;
+  // کل رأی = رأی محتوای اصلی (war + geo) — رأی داستان‌ها روی همان پیام‌ها دوبار شمرده نشود
+  const totalVotes = (votes.war?.up || 0) + (votes.war?.down || 0) + (votes.geo?.up || 0) + (votes.geo?.down || 0);
+  const active = ageDays >= 14 && totalVotes >= 30;
+  if (!active) return { active: false, topics: [], thresholdAdj: 0, totalVotes, ageDays };
+  // وزن هر داستان — فقط با رأی کافی؛ نسبت رأی مثبت → ‎−۸..+۸
+  const topics: LearnedTopic[] = [];
+  for (const [id, v] of Object.entries(votes)) {
+    const st = storyById.get(id);
+    if (!st) continue;
+    const n = v.up + v.down;
+    if (n < LEARNED_MIN_VOTES_PER_TOPIC) continue;
+    const ratio = v.up / n;
+    const boost = Math.max(-8, Math.min(8, Math.round((ratio - 0.5) * 16)));
+    if (boost !== 0) topics.push({ keywords: st.keywords, boost });
+  }
+  // آستانهٔ حجم — نسبت کلی محتوای اصلی: پرارزش (>۰٫۶۵) → آستانهٔ نرم‌تر (−۵ = محتوای بیشتر)؛
+  // کم‌ارزش (<۰٫۳۵ با ≥۵۰ رأی) → سخت‌تر (+۵ = حجم کمتر)
+  let thresholdAdj = 0;
+  if (totalVotes >= 50) {
+    const ratio = ((votes.war?.up || 0) + (votes.geo?.up || 0)) / totalVotes;
+    thresholdAdj = ratio > 0.65 ? -5 : ratio < 0.35 ? 5 : 0;
+  }
+  return { active: true, topics, thresholdAdj, totalVotes, ageDays };
+}
+
+// ---------- حافظهٔ «ادامهٔ داستان» — سیم‌کشی state (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶) ----------
+
+/** تغییر روز تهران — «YYYY-MM-DD» */
+function tehranDayKey(nowMs: number): string {
+  return tehranParts(nowMs).dateKey;
+}
+
+/**
+ * تطبیق + شماره‌گذاری داستان‌های این متن‌ها — state.stories را به‌روز می‌کند (هرس + هر روز
+ * حداکثر یک bump) و خطِ بنر را می‌سازد. خروجی: banner = «📖 در جریان: … (قسمت N)»،
+ * ids = داستان‌های منطبق (برای ثبت بازخورد پیام). قطعی — بدون AI؛ شکست ندارد.
+ */
+export function touchStories(state: BotState, texts: readonly string[]): { banner: string; ids: string[] } {
+  let stories = loadStories(state.stories);
+  if (stories.length === 0) return { banner: '', ids: [] };
+  const nowMs = Date.now();
+  const dayKey = tehranDayKey(nowMs);
+  const nowIso = new Date(nowMs).toISOString();
+  const { matched } = matchStoriesInTexts(texts, stories);
+  let bumped: StoryLine[] = [];
+  if (matched.length > 0) {
+    const bump = bumpStories(stories, matched, dayKey, nowIso);
+    stories = bump.stories;
+    bumped = bump.touched;
+  }
+  stories = trimStories(stories, nowMs);
+  state.stories = stories;
+  const banner = formatStoryBanner(stories, matched);
+  if (banner) {
+    const fresh = bumped.filter((s) => s.seq >= 2);
+    console.log(`📖 ادامهٔ داستان: ${fresh.length > 0 ? fresh.map((s) => `${s.title} → قسمت ${enToFaDigits(String(s.seq))}`).join('، ') : 'فقط ارجاع (همان قسمت امروز)'}${fresh.length > 0 ? ` — ${enToFaDigits(String(fresh.length))} قسمت تازه` : ''}`);
+  }
+  return { banner, ids: matched };
+}
+
+/** کشف AI داستان‌های تازه — فقط «پیشنهاد»؛ ادامه‌سنجی و شماره‌گذاری قطعی است (بدون AI) */
+export async function spotNewStories(activeStories: readonly StoryLine[], corpus: string): Promise<StoryProposal[]> {
+  if (!corpus.trim()) return [];
+  const existing = activeStories.length > 0
+    ? `داستان‌های موجود (تکرار ممنوع — ادامهٔ این‌ها خودکار شمرده می‌شود):\n${activeStories.map((s, i) => `${i + 1}) ${s.title} [واژه‌ها: ${s.keywords.slice(0, 4).join('، ')}]`).join('\n')}`
+    : 'داستان موجودی در جریان نیست.';
+  const userMsg = `${existing}\n\nرویدادهای بازه:\n${corpus.slice(0, 14_000)}`;
+  const r = await chainCall(DEFAULT_STORY_SPOTTER_PROMPT, userMsg, { maxTokens: 1200 });
+  if (!r.ok || !r.content) return [];
+  const parsed = extractJson(r.content, validateStorySpotOut);
+  return parsed?.new || [];
+}
 
 interface Provider {
   id: string;
@@ -3050,6 +3408,11 @@ export interface RunSummary {
   geoChannels?: number;
   priceSent?: boolean;
   dryRun?: boolean;
+  // بازخورد دکمه‌ای «مهم بود / مهم نبود» (۶ دسامبر) — رأی‌های برداشت‌شده در همین چرخه
+  feedbackVotes?: number;
+  // حافظهٔ «ادامهٔ داستان» (۶ دسامبر) — داستان‌های ذیل بنر همین چرخه
+  storyBumps?: number;
+  storyNew?: number;
   error?: string;
   // قفل تیک به منبع — موارد بی‌خاستگاه حذف‌شده در تطبیق اجباری (رفع ریشه‌ای ⑨؛ ۱۵ نوامبر)
   groundDropped?: number;
@@ -3829,7 +4192,13 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     //    و تحلیل» — خبر کانالی فقط اگر سالم «و کافی مهم» باشد به صف می‌رود؛ کم‌اهمیت‌ها
     //    (نمونهٔ کاربر: ثبت‌نام اعتکاف استانی) دیگه منتشر نمی‌شوند — سهمیهٔ حداقل
     //    (minKeep) مانع گرسنگی روزهای بی‌خبر می‌شود. جنگ/ایران (امتیاز ≥۹۵) هرگز حذف نمی‌شوند. ──
-    const queueGate = filterNewsIntake(merged, { threshold: CFG.newsImportanceThreshold, minKeep: CFG.newsIntakeMinKeep });
+    // وزن‌های آموختهٔ بازخورد دکمه‌ای (۶ دسامبر) — پس از پنجرهٔ ۱۴روزه: داستان‌های محبوب
+    // بالاتر می‌نشینند و آستانه فقط ±۵ جابه‌جا می‌شود؛ پیش از آن عین قبل است.
+    const learnedGate = buildLearnedWeights(state);
+    const effThreshold = learnedGate.active
+      ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedGate.thresholdAdj))
+      : CFG.newsImportanceThreshold;
+    const queueGate = filterNewsIntake(merged, { threshold: effThreshold, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedGate.topics } });
     if (queueGate.droppedAds.length + queueGate.droppedTweetRelay.length + queueGate.droppedHistory.length + queueGate.droppedLowImportance.length > 0) {
       console.log(`🛡 گیت ورودی صف خبری (ژئو): تبلیغ ${enToFaDigits(String(queueGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(queueGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(queueGate.droppedHistory.length))} / کم‌اهمیت ${enToFaDigits(String(queueGate.droppedLowImportance.length))} حذف شد`);
     }
@@ -3894,7 +4263,28 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   }
   const corpus = buildGeoCorpus(combined, 48, 380);
   const weekday = weekdayFaOf(p.dateKey, 'Asia/Tehran');
-  // ── ورودی سه‌بخشی با وزن ۶۰/۳۰/۱۰ (خواستهٔ صریح کاربر ۲۰ نوامبر سوم) ──
+  // ── حافظهٔ «ادامهٔ داستان» (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶: «به تحلیل‌ها شمارهٔ دنباله بدهید —
+  //    روایت رویدادهای چندروزه مثل مذاکرات: پیشرفت ۳ — هیچ ربات ایرانی این را ندارد»):
+  //    (۱) تطبیق قطعی داستان‌های زنده در پیکره همین اسلات + شماره‌گذاری روزانه (قسمت =
+  //    شمار روزهای دیده‌شدن)؛ (۲) کشف AI داستان‌های تازه (فقط پیشنهاد؛ شماره‌گذاری قطعی است)؛
+  //    (۳) بنر «📖 در جریان: … (قسمت N)» زیر سربرگ + فهرست داستان‌ها در ورودی مدل تا روایت
+  //    پیوسته ببافد. شکست AI کشف = فقط ادامه‌شماری همین اسلات — هیچ اسلاتی به‌خاطر داستان نمی‌سوزد. ──
+  const geoStory = touchStories(state, combined.map((m) => m.text || ''));
+  if (combined.length >= 6 && !ctx.dryRun) {
+    const activeForSpot = loadStories(state.stories);
+    const proposals = await spotNewStories(activeForSpot, corpus);
+    if (proposals.length > 0) {
+      const nowIso = new Date().toISOString();
+      const added = addNewStories(loadStories(state.stories), proposals, tehranDayKey(Date.now()), nowIso);
+      state.stories = added.stories;
+      if (added.added.length > 0) {
+        summary.storyNew = (summary.storyNew || 0) + added.added.length;
+        console.log(`📖 داستان تازه کشف شد: ${added.added.map((s) => s.title).join('، ')}${added.duplicates.length > 0 ? ` — ${enToFaDigits(String(added.duplicates.length))} پیشنهاد تکراری → ادامهٔ همان داستان شمرده شد` : ''}`);
+      }
+    }
+  }
+  const storyBlock = storyPromptBlock(loadStories(state.stories));
+  // ── ورودی سه‌بخشی با وزن ۶۰/۳۰/۱۰ (خواستهٔ صریح کاربر ۲۰ نوامبر سوم) + بلوک داستان‌ها ──
   const userMsg = [
     `تاریخ: ${weekday} ${p.dateFa} (${p.dateKey}) — ساعت ${p.hhmm}`,
     '',
@@ -3903,6 +4293,9 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     '',
     'چشم‌انداز یک‌هفته‌ای (فشرده — وزن ~۱۰٪):',
     wm.week,
+    '',
+    'داستان‌های چندروزهٔ در جریان (شمارهٔ دنبالهٔ هر داستان تا همین اسلات — در تحلیل به تداوم/چرخش هرکدام اشاره کنید و شماره‌ها را دست ننویسید):',
+    storyBlock,
     '',
     `رویدادهای ۸ ساعت گذشته (${enToFaDigits(String(combined.length))} رویداد پس از تجمیع اولیهٔ سامانه — کانال‌های چپ و راست + خبرگزاری‌ها و توییت‌ها؛ وزن ~۶۰٪ — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`,
     corpus,
@@ -3971,14 +4364,22 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   }
   const memSummary = split.body.length >= 300 ? split.summary : '';
   // عنوان روزانهٔ بستهٔ سه‌تایی — خواستهٔ کاربر: صبحگاهی/ظهرگاهی/شبانگاهی (geoDaypartLabel)
-  const header = `🧭 <b>تحلیل جامع ${geoDaypartLabel(dKey)} رصدبان</b> — ${esc(weekday)} ${esc(p.dateFa)}`;
+  // (۶ دسامبر) بنر «📖 در جریان» — شمارهٔ دنبالهٔ داستان‌های چندروزه زیر سربرگ می‌نشیند
+  const headerLines = [`🧭 <b>تحلیل جامع ${geoDaypartLabel(dKey)} رصدبان</b> — ${esc(weekday)} ${esc(p.dateFa)}`];
+  if (geoStory.banner) headerLines.push(esc(geoStory.banner));
+  const header = headerLines.join('\n');
   // مورد ایران‌مرتبط بولد — خواستهٔ کاربر ۲۰ نوامبر: «اخبار مرتبط با ایران ... بولدتر»
   const bodyHighlighted = highlightPriorityItemsHtml(finalBody);
   const chunks = chunkHourlyMessage(`${header}\n\n${bodyHighlighted}`, 3300);
+  // بازخورد دکمه‌ای (۶ دسامبر) — دکمهٔ «مهم بود / مهم نبود» زیر «آخرین» قطعه تحلیل؛
+  // کد پیش از ارسال ثبت می‌شود (در callback دکمه می‌نشیند)؛ رأی داستان‌های همین پیام را هم می‌گیرد
+  const geoFbCode = ctx.dryRun ? undefined : registerFeedbackMsg('geo', { slotKey: dKey, stories: geoStory.ids });
+  const geoMarkup = geoFbCode ? feedbackKeyboard(geoFbCode) : undefined;
   let ok = false;
-  for (const c of chunks) {
+  for (let ci = 0; ci < chunks.length; ci++) {
+    const isLastChunk = ci === chunks.length - 1;
     for (const t of CFG.targets) {
-      const s = await sendBaleMessage(CFG.token, t, c);
+      const s = await sendBaleMessage(CFG.token, t, chunks[ci]!, isLastChunk && geoMarkup ? { replyMarkup: geoMarkup } : undefined);
       if (s.ok) ok = true;
       else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
     }
@@ -4667,8 +5068,17 @@ async function main(): Promise<void> {
   //    ضدتکرار می‌پریدند → ارسال دوباره. این‌جا پس از هر نقطهٔ عطف ارسال، همان ادغامِ
   //    finally (خالص و idempotent — فراخوانی دوباره در finally بی‌ضرر است) به‌صورت درجا
   //    اعمال و اتمیک ذخیره می‌شود؛ خطای ذخیره چرخه را نمی‌کشد (finally سپر نهایی است). ──
+  // (۶ دسامبر) ثبت‌های بازخورد همین چرخه هم همین‌جا ماندگار می‌شوند (کد دکمهٔ رفته، هرگز گم نمی‌شود)
+  const flushPendingFeedback = (st: BotState): void => {
+    const pending = takePendingFeedbackMsgs();
+    if (Object.keys(pending).length === 0) return;
+    const fb = st.feedback || {};
+    st.feedback = fb;
+    fb.msgs = pruneFeedbackMsgs({ ...(fb.msgs || {}), ...pending });
+  };
   const persistNow = (): void => {
     try {
+      flushPendingFeedback(state);
       const m = mergeSentState(state, sentIds, sentTitles, Date.now(), undefined, undefined, undefined, { titleTexts: sentTitleTexts, msgTexts: sentMsgTexts });
       state.sentIds = m.sentIds;
       state.sentTitles = m.sentTitles;
@@ -4680,6 +5090,16 @@ async function main(): Promise<void> {
     }
   };
   try {
+  // ── برداشت رأی‌های دکمه‌ای «مهم بود / مهم نبود» (خواستهٔ ۶ دسامبر) — ابتدای چرخه:
+  //    getUpdates فقط callback؛ رأی‌ها به state.feedback.votes می‌نشیند و پس از پنجرهٔ
+  //    ۱۴روزه به وزن اهمیت و آستانهٔ صف تزریق می‌شود. شکست = فقط لاگ؛ چرخه ادامه دارد. ──
+  if (!CFG.dryRun && CFG.token) {
+    await harvestFeedback(CFG.token, state, summary);
+    const learned = buildLearnedWeights(state);
+    if (learned.active) {
+      console.log(`🧠 یادگیری از بازخورد واقعی کاربران فعال شد — ${enToFaDigits(String(learned.totalVotes))} رأی در ${enToFaDigits(String(learned.ageDays))} روز؛ ${learned.topics.length > 0 ? `${enToFaDigits(String(learned.topics.length))} داستان وزن گرفت` : 'هنوز داستانی رأی کافی ندارد'}؛ آستانهٔ صف ${learned.thresholdAdj === 0 ? 'بی‌تغییر' : learned.thresholdAdj > 0 ? `${enToFaDigits(String(Math.abs(learned.thresholdAdj)))}+ سخت‌تر` : `${enToFaDigits(String(Math.abs(learned.thresholdAdj)))}− نرم‌تر`}`);
+    }
+  }
   // ── پیام‌های روزانه: صبحگاهی ۰۵:۴۵ / شبانگاهی ۲۱:۰۰ به وقت کانال (خواستهٔ ۱۰ نوامبر +
   //  ۲۰ نوامبر ششم: «زمان بندی پیام صبح رو بزار ۵:۴۵ صبح») ──
   //  پیش از جمع‌آوری خبر اجرا می‌شود تا پیام صبحگاهی با تأخیر جمع‌آوری معوق نماند؛
@@ -5228,15 +5648,24 @@ async function main(): Promise<void> {
       }
       let warBatchSent = false;
       if (route.war.length > 0) {
-        const warOk = await sendWarBatchNow(route.war.map((c) => ({ source: c.source, text: c.text })));
+        // حافظهٔ «ادامهٔ داستان» (۶ دسامبر) — تطبیق قطعی داستان‌های زنده در متن همین بسته +
+        // شماره‌گذاری روزانه؛ خط «📖 در جریان: … (قسمت N)» زیر عنوان کارت می‌نشیند.
+        const warStory = touchStories(state, route.war.map((c) => c.text));
+        // بازخورد دکمه‌ای (۶ دسامبر) — کد پیش از ارسال ساخته می‌شود (در خود callback دکمه می‌نشیند)
+        const warFbCode = registerFeedbackMsg('war', { stories: warStory.ids });
+        const warOk = await sendWarBatchNow(
+          route.war.map((c) => ({ source: c.source, text: c.text })),
+          { storyBanner: warStory.banner, feedbackCode: warFbCode },
+        );
         if (warOk) {
           warBatchSent = true;
           summary.warSent = (summary.warSent || 0) + route.war.length;
+          if (warStory.banner) summary.storyBumps = (summary.storyBumps || 0) + warStory.ids.length;
           for (const c of route.war) {
             warSentGroups.add(c.g);
             markMsg(c.text);
           }
-          console.log(`🔴 بستهٔ اخبار جنگ ارسال شد — ${enToFaDigits(String(route.war.length))} مورد در «یک» پیام (آلارم قرمز ثابت، همان چرخه)`);
+          console.log(`🔴 بستهٔ اخبار جنگ ارسال شد — ${enToFaDigits(String(route.war.length))} مورد در «یک» پیام (آلارم قرمز ثابت، همان چرخه، + دکمهٔ بازخورد)`);
         } else {
           // شکست ارسال → آزاد به مسیر عادی همین چرخه (صف جنگی وجود ندارد؛ هیچ خبری گم نمی‌شود)
           console.warn('⚠️ ارسال بستهٔ اخبار جنگ ناموفق — موارد به مسیر عادی همین چرخه رفتند (چرخهٔ بعدِ پنجرهٔ شب دوباره جنگی می‌شود)');
@@ -5551,15 +5980,22 @@ async function main(): Promise<void> {
         // غیرجنگی (مثبت کاذب کلیدواژهٔ نظامی) → کارت توییت همین چرخه — خبر جنگ نیست
         for (const b of route.regular) kwTweets.push({ idKey: b.idKey, c: b.c, fa: b.text, orig: b.orig });
         if (route.war.length > 0) {
-          const warOk = await sendWarBatchNow(route.war.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.text })));
+          // حافظهٔ «ادامهٔ داستان» + بازخورد دکمه‌ای (۶ دسامبر) — همان مسیر خبر: بنر داستان + دکمه
+          const warStoryTw = touchStories(state, route.war.map((b) => b.text));
+          const warFbCodeTw = registerFeedbackMsg('war', { stories: warStoryTw.ids });
+          const warOk = await sendWarBatchNow(
+            route.war.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.text })),
+            { storyBanner: warStoryTw.banner, feedbackCode: warFbCodeTw },
+          );
           if (warOk) {
             summary.warSent = (summary.warSent || 0) + route.war.length;
+            if (warStoryTw.banner) summary.storyBumps = (summary.storyBumps || 0) + warStoryTw.ids.length;
             for (const b of route.war) {
               sentIds.push(b.idKey);
               sentTitleTexts.push(normalizeTitle(b.text).slice(0, 160));
               markMsg(b.text);
             }
-            console.log(`🔴 بستهٔ اخبار جنگ (توییت‌ها) ارسال شد — ${enToFaDigits(String(route.war.length))} مورد در «یک» پیام (آلارم قرمز ثابت)`);
+            console.log(`🔴 بستهٔ اخبار جنگ (توییت‌ها) ارسال شد — ${enToFaDigits(String(route.war.length))} مورد در «یک» پیام (آلارم قرمز ثابت، + دکمهٔ بازخورد)`);
           } else {
             // شکست ارسال → پیام متنی بلافاصله (صف بستهٔ توییت حذف شده — هیچ خبر جنگی گم نمی‌شود)
             for (const b of route.war) await sendUrgentTweetTextNow(b.c, b.text, b.orig);
@@ -5720,7 +6156,13 @@ async function main(): Promise<void> {
     //    از پیش از این استقرار هم داوری می‌شوند؛ تبلیغ/بازنشر توییت/ناساز تاریخی/کم‌اهمیت
     //    با دلیل حذف و دیگر برنمی‌گردند. پیش از محاسبهٔ newsGate می‌دود تا صفِ خالی‌شده
     //    در همین چرخه «صف خالی» گزارش شود، نه هشدار گمراه‌کنندهٔ «ترجمه‌نشده». ──
-    const liveGate = filterNewsIntake(queue, { threshold: CFG.newsImportanceThreshold, minKeep: CFG.newsIntakeMinKeep });
+    // وزن‌های آموختهٔ بازخورد دکمه‌ای (۶ دسامبر) — هم‌الگوی گیت صف ژئو؛ پیش از پنجرهٔ
+    // یادگیری عین رفتار قبل است (بدون وزن، همان آستانه).
+    const learnedLive = buildLearnedWeights(state);
+    const effThresholdLive = learnedLive.active
+      ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedLive.thresholdAdj))
+      : CFG.newsImportanceThreshold;
+    const liveGate = filterNewsIntake(queue, { threshold: effThresholdLive, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedLive.topics } });
     const liveDropped = queue.length - liveGate.kept.length;
     if (liveDropped > 0) {
       summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + liveGate.droppedAds.length;
@@ -6121,6 +6563,7 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   } finally {
     // ۱۰) ثبت state و خلاصه — همیشه، حتی پس از خطا (سپر ۲۱ نوامبر)
+    flushPendingFeedback(state); // ثبت‌های بازماندهٔ بازخورد (اگر persistNow آخر فرصت را نگرفته باشد)
     const merged = mergeSentState(state, sentIds, sentTitles, Date.now(), undefined, undefined, undefined, { titleTexts: sentTitleTexts, msgTexts: sentMsgTexts });
     if (tweetNextCursor !== null) merged.tweetCursor = tweetNextCursor;
     merged.aiCursor = getAiCursor(); // چرخش یکی‌یکی تأمین‌کنندگان — بقای نشانگر پس از ری‌استارت

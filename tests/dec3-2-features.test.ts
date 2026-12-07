@@ -74,7 +74,7 @@ describe('گیت کلیدواژهٔ موضوعی — ۱۳ واژهٔ کاربر 
     // نفت/بیتکوین/صلح/حماس فقط در گیت موضوعی‌اند؛ جنگ/ایران در همه
     expect(isTopicKeywordText('نفت گران شد') && !isWarNewsText('نفت گران شد')).toBe(true);
     expect(isTopicKeywordText('صلح نزدیک است') && !isBreakingTweetText('صلح نزدیک است')).toBe(true);
-    expect(isWarNewsText('بمباران پدافندی')).toBe(true); // گیت جنگ سر جایش
+    expect(isWarNewsText('بمباران پهپادی اسرائیل')).toBe(true); // گیت شبانگاهی سر جایش (۷ دسامبر: نظامی + درگیر سه‌گانه)
     expect(isBreakingTweetText('Iran attacked')).toBe(true); // گیت فوری سر جایش
   });
 

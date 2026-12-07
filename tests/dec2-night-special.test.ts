@@ -7,7 +7,9 @@
  * این اخبار هم واقعی و مهم باشن و از کانالهای اخبار جنگ و خبرگزاریهای داخلی و بین المللی با
  * حذف تکراری و غیر مهم بیان»
  *
- * پوشش: هندسهٔ پنجرهٔ شب ۲۳→۵ + envHour (صفر صریح) + داوری JSON تحلیل‌گر جنگ + مسیریابی
+ * ۷ دسامبر ۲۰۲۶: پنجره ۱۲ شب تا ۶ صبح («تایم بندی بخش اخبار خاص میخوام از 12 شب باشه تا
+ * 6 صبح و خارج از این بازه نمیخوام از این اخبار ارسال بشه») + دامنهٔ سه‌گانه + تغییر نام به
+ * «اخبار فوری شبانگاهی». پوشش: هندسهٔ پنجرهٔ ۰۰→۰۶ + envHour (صفر صریح) + داوری JSON + مسیریابی
  * دوجهتهٔ بدون صف + یکپارچگی ساختاری خط لولهٔ خبر و توییت (گیت پنجره، حذف کامل صف) +
  * ورک‌فلو (WAR_NIGHT_* ۲۳/۵) + ریتم ~۱۰دقیقه‌ای (زنجیره + کرون) برای «حداکثر ۱۰ دقیقه».
  * ادامهٔ پوشش کارت/آلارم قرمز ثابت و گیت کلیدواژه: tests/dec1-quiet-special.test.ts.
@@ -25,26 +27,24 @@ import {
   type WarVerdict,
 } from '../bot/bot';
 
-// ---------- پنجرهٔ شب اخبار جنگ — هندسهٔ خالص (۲۳ تا ۵) ----------
+// ---------- پنجرهٔ اخبار فوری شبانگاهی — هندسهٔ خالص (۰۰ تا ۰۶ — ۷ دسامبر) ----------
 
-describe('پنجرهٔ شب اخبار جنگ (WAR_NIGHT ۲۳→۵) — isQuietHour', () => {
-  const NIGHT: [number, number] = [23, 5];
+describe('پنجرهٔ اخبار فوری شبانگاهی (WAR_NIGHT ۰→۶) — isQuietHour', () => {
+  const NIGHT: [number, number] = [0, 6];
 
-  test('شب از ۲۳:۰۰ آغاز می‌شود — ۲۲:۵۹ هنوز بیرون است', () => {
-    expect(isQuietHour(22 * 60 + 59, ...NIGHT)).toBe(false);
-    expect(isQuietHour(23 * 60, ...NIGHT)).toBe(true); // اولین دقیقهٔ شب
+  test('شب از ۰۰:۰۰ (۱۲ شب) آغاز می‌شود — ۲۳:۵۹ شب قبل هنوز بیرون است', () => {
+    expect(isQuietHour(23 * 60 + 59, ...NIGHT)).toBe(false); // شبِ قبلِ نیمه‌شب
+    expect(isQuietHour(0, ...NIGHT)).toBe(true); // اولین دقیقه — ۱۲ شب
   });
 
   test('تمام نیمه‌شب تا بامداد داخل پنجره است', () => {
-    expect(isQuietHour(23 * 60 + 59, ...NIGHT)).toBe(true);
-    expect(isQuietHour(0, ...NIGHT)).toBe(true); // نیمه‌شب
+    expect(isQuietHour(59, ...NIGHT)).toBe(true);
     expect(isQuietHour(3 * 60, ...NIGHT)).toBe(true);
-    expect(isQuietHour(4 * 60 + 59, ...NIGHT)).toBe(true);
+    expect(isQuietHour(5 * 60 + 59, ...NIGHT)).toBe(true); // ۰۵:۵۹ — آخرین دقیقه
   });
 
-  test('بامدادِ ۰۵:۰۰ پنجره می‌بندد — روزِ کامل بیرون است', () => {
-    expect(isQuietHour(5 * 60, ...NIGHT)).toBe(false);
-    expect(isQuietHour(6 * 60, ...NIGHT)).toBe(false);
+  test('بامدادِ ۰۶:۰۰ پنجره می‌بندد — روزِ کامل بیرون است', () => {
+    expect(isQuietHour(6 * 60, ...NIGHT)).toBe(false); // ۶ صبح — پایان
     expect(isQuietHour(12 * 60, ...NIGHT)).toBe(false); // ظهر
     expect(isQuietHour(21 * 60, ...NIGHT)).toBe(false); // شبانگاهی ۲۱ — خواستهٔ ۲ دسامبر ملغی شد
   });
@@ -113,13 +113,16 @@ describe('validateWarAnalysis — پاسخ تحلیلگر هوش مصنوعی', 
     expect(validateWarAnalysis({})).toBeNull();
   });
 
-  test('پرامپت تحلیل‌گر جنگ — قرارداد JSON و معیار «واقعی و مهم» صریح است', () => {
+  test('پرامپت تحلیل‌گر شبانگاهی — قرارداد JSON و دامنهٔ سه‌گانهٔ ۷ دسامبر صریح است', () => {
     expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('"war"');
     expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('summaryFa');
     expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('ورزش'); // مثبت کاذب کلیدواژه
-    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('زد و خورد موشکی و پدافندی'); // عین خواستهٔ کاربر
-    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('واقعی و مهم'); // عین خواستهٔ کاربر
-    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('ایران، اسرائیل و آمریکا');
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('بسیار خاص و مهم'); // عین خواستهٔ کاربر ۷ دسامبر
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('زد و خورد موشکی'); // دامنهٔ ۱
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('تنگهٔ هرمز'); // دامنهٔ ۲
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('زلزله و بلایای طبیعی'); // دامنهٔ ۳
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('اخبار فوری شبانگاهی'); // نام تازهٔ بخش
+    expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('شک دارید → war=false'); // دقت مقدم بر احتیاط
     expect(DEFAULT_WAR_ANALYST_PROMPT).toContain('پدافند');
   });
 });
@@ -190,6 +193,7 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
     expect(src).toContain('await analyzeWarCandidates(warCandTw.map((b) => b.fa))');
     expect(src).toContain('const route = routeWarCandidates(warNewsCands, verdicts);');
     expect(src).toContain('if (isWarKw && warNightNow) {'); // گیت پنجره در خط توییت
+    expect(src).toContain('if (isRed && !quietNow && !isWarKw) {'); // ۷ دسامبر: دامنهٔ سه‌گانه بیرون پنجره هرگز قرمز نمی‌شود
   });
 
   test('صف جنگ به‌کلی حذف شد — «لازم نیست هیچ خبری رو صف کنی»', () => {
@@ -201,15 +205,15 @@ describe('یکپارچگی خط لوله و ورک‌فلو (ساختاری)', (
     expect(src).toContain('موارد به مسیر عادی همین چرخه رفتند');
   });
 
-  test('پیکربندی پنجرهٔ ۲۳→۵ و پیش‌فرض‌ها', () => {
-    expect(src).toContain("warNightStartHour: envHour('WAR_NIGHT_START_HOUR', 23)");
-    expect(src).toContain("warNightEndHour: envHour('WAR_NIGHT_END_HOUR', 5)");
+  test('پیکربندی پنجرهٔ ۰۰→۰۶ (۷ دسامبر: «از 12 شب تا 6 صبح») و پیش‌فرض‌ها', () => {
+    expect(src).toContain("warNightStartHour: envHour('WAR_NIGHT_START_HOUR', 0)");
+    expect(src).toContain("warNightEndHour: envHour('WAR_NIGHT_END_HOUR', 6)");
     expect(src).not.toContain('SPECIAL_NIGHT');
   });
 
-  test('ورک‌فلو — پنجرهٔ ۲۳/۵ پیکربندی شده؛ متغیرهای قدیمی حذف', () => {
-    expect(yml).toContain("WAR_NIGHT_START_HOUR: '23'");
-    expect(yml).toContain("WAR_NIGHT_END_HOUR: '5'");
+  test('ورک‌فلو — پنجرهٔ ۰/۶ پیکربندی شده (۷ دسامبر)؛ متغیرهای قدیمی حذف', () => {
+    expect(yml).toContain("WAR_NIGHT_START_HOUR: '0'");
+    expect(yml).toContain("WAR_NIGHT_END_HOUR: '6'");
     expect(yml).not.toContain('SPECIAL_NIGHT_START_HOUR');
     expect(yml).not.toContain('SPECIAL_NIGHT_END_HOUR');
   });

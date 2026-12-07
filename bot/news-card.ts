@@ -969,11 +969,12 @@ export async function renderBreakingBatchCardGif(input: BreakingBatchInput): Pro
   }
 }
 
-// ---------- بستهٔ «اخبار جنگ» — آلارم قرمز «ثابت» + زمینهٔ قرمز کم‌رنگ (خواستهٔ ۳ دسامبر ۲۰۲۶) ----------
-// «عنوان خبر خاص رو عوض کن بزار اخبار جنگ … بدون آلارم متحرک و به شکل آلارم قرمر ثابت با
-//  پس زمینه قرمز کمرنگ» — هم‌هندسهٔ کامل کارت بستهٔ فوری (breakingBatchCardHeight /
-//  breakingBatchPngTooTall مشترک‌اند؛ فقط عنوان «اخبار جنگ» و آلارم قرمز «ایستا» فرق دارند —
-//  بدون پرتو چرخان و بدون تپش). نسخهٔ GIF متحرک به‌کلی حذف شد — کارت جنگ فقط PNG ثابت است.
+// ---------- بستهٔ «اخبار فوری شبانگاهی» — آلارم قرمز «ثابت» + زمینهٔ قرمز کم‌رنگ (۳ دسامبر؛
+//             تغییر عنوان و دامنهٔ سه‌گانه — ۷ دسامبر ۲۰۲۶) ----------
+// «عنوان این بخش به‌جای اخبار خاص: اخبار فوری شبانگاهی … بدون آلارم متحرک و به شکل آلارم
+//  قرمر ثابت با پس زمینه قرمز کمرنگ» — هم‌هندسهٔ کامل کارت بستهٔ فوری (breakingBatchCardHeight /
+//  breakingBatchPngTooTall مشترک‌اند؛ فقط عنوان «اخبار فوری شبانگاهی» و آلارم قرمز «ایستا» فرق
+//  دارند — بدون پرتو چرخان و بدون تپش). نسخهٔ GIF متحرک به‌کلی حذف شد — کارت فقط PNG ثابت است.
 
 /** آلارم قرمز ثابت سربرگ — هم‌الگوی گنبد sirenSvg اما «ایستا»: گنبد قرمز + قاعده + دو
  *  حلقهٔ هشدار ثابت دور گنبد؛ بدون پرتو چرخان، بدون تپش (خواستهٔ ۳ دسامبر: «بدون آلارم متحرک»). */
@@ -993,7 +994,7 @@ function sirenRedStaticSvg(cx: number, cy: number): string {
   <ellipse cx="${cx - 10}" cy="${domeCy - 10}" rx="9" ry="5" fill="#ffe3e0" opacity="0.75"/>`;
 }
 
-/** ساخت SVG کارت بستهٔ «اخبار جنگ» (قرمز ثابت) — خالص و تست‌پذیر؛ هم‌هندسهٔ
+/** ساخت SVG کارت بستهٔ «اخبار فوری شبانگاهی» (قرمز ثابت) — خالص و تست‌پذیر؛ هم‌هندسهٔ
  *  makeBreakingBatchSvg. آلارم ایستاست — هیچ پارامتر فریم/حرکتی ندارد. */
 export function makeWarBatchSvg(input: BreakingBatchInput): string {
   const clean = (input.items || [])
@@ -1011,8 +1012,8 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
 
   const header = `
   <rect width="${W}" height="${BR_HEADER_H}" fill="url(#warHdr)"/>
-  <text x="${W - PAD - 110}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('اخبار جنگ')}</text>
-  <text x="${W - PAD - 110}" y="124" font-size="24" fill="#ffd9d5" text-anchor="end">${rtl(dateLine || 'رصدبان — اخبار جنگ')}</text>
+  <text x="${W - PAD - 110}" y="72" font-size="38" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('اخبار فوری شبانگاهی')}</text>
+  <text x="${W - PAD - 110}" y="122" font-size="22" fill="#ffd9d5" text-anchor="end">${rtl(dateLine || 'رصدبان — اخبار فوری شبانگاهی')}</text>
   ${sirenRedStaticSvg(sirenCx, sirenCy)}`;
 
   const textRight = W - PAD - 28;
@@ -1037,7 +1038,7 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
 
   const footerY = H - 34;
   const footer = `
-  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#8a5148" text-anchor="end">${rtl(`رصدبان • ${faDigits(String(clean.length))} خبر جنگ در یک بسته`)}</text>`;
+  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#8a5148" text-anchor="end">${rtl(`رصدبان • ${faDigits(String(clean.length))} خبر فوری شبانگاهی در یک بسته`)}</text>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
   <defs>
@@ -1052,8 +1053,9 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
 </svg>`;
 }
 
-/** رندر کارت بستهٔ «اخبار جنگ» به PNG ثابت — هم‌نردبان فوری؛ بلندتر از سقف بله → null صادقانه
- *  (فراخواننده به آلارم ثابت مستقل + کپشن کامل و سپس متن کامل می‌رود — هیچ خبری گم نمی‌شود). */
+/** رندر کارت بستهٔ «اخبار فوری شبانگاهی» به PNG ثابت — هم‌نردبان فوری؛ بلندتر از سقف
+ *  بله → null صادقانه (فراخواننده به آلارم ثابت مستقل + کپشن کامل و سپس متن کامل می‌رود —
+ *  هیچ خبری گم نمی‌شود). */
 export async function renderWarBatchCardPng(input: BreakingBatchInput): Promise<CardPng | null> {
   try {
     const svg = makeWarBatchSvg(input);

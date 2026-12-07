@@ -1,0 +1,1368 @@
+/**
+ * 🔬 موتور پژوهش — کشف خودکار منابع خبری + ردیابی منشأ خبر («چه کسی اول گفت؟»)
+ * خواستهٔ کاربر ۸ دسامبر ۲۰۲۶ (پرامپت کامل: docs/dec8-research-prompt.md):
+ * «۱) ورک‌فلوی پژوهش در گیتهاب؛ تمامی منابع موثق و غیرموثق خودکار اضافه شوند + هر روز جست‌وجوی
+ *  هوشمندِ منابع جدید؛ ۲) اخبار ردیابی شوند — خبرِ واردشده در منابع دیگر هم شناسایی شود و از
+ *  ذکر منبع («به نقل از…») برای یافتن اولین گوینده استفاده شود؛ ۳) پس از مدتی آمار بدهد:
+ *  فلان درصد اخبار مهم بین‌المللی را فلان سایت یا فلان توییت‌زننده نخست گفته؛ ۴) این منابعِ
+ *  مطلع خودکار وارد منابع ربات شوند.»
+ *
+ * چهار مأموریت — مستقل از چرخهٔ ~۱۰دقیقه‌ای ربات (هیچ نوشتنی به bot/state.json؛ هیچ
+ * ارسالی به کانال کاربر؛ خروجی‌ها: bot/research.json روی شاخهٔ research-state،
+ * bot/sources.json فقط «انتها-به-انتها» در روزِ ارتقا، bot/research/last-report.md و
+ * پیامِ اختیاری به چت مدیر):
+ *
+ *  ردیابی منشأ (هر اجرا): همهٔ منابع گرفته می‌شوند (پنجرهٔ ۴۸h — بازتر از پنجرهٔ ۳ساعتهٔ
+ *  ربات)، داستان‌ها با همان mergeSimilarItems ربات خوشه‌بندیِ بین‌منبعی می‌شوند؛ نخستین
+ *  گوینده = قدیمی‌ترین مُهر زمان، مگر آنکه ناشرِ قدیمی خودش «به نقل از X» بگوید (X منشأ
+ *  است) یا خبر با بیانیه/توییتِ شخص آغاز شود (شخص، نخستین گوینده است). جست‌وجوی گستردهٔ
+ *  گوگل‌نیوز همان خبر را در منابع بیرونی می‌یابد — اصلاح نخستین منبع + شاهد کشف منبع.
+ *
+ *  کشف منبع (روزانه): جست‌وجوی متای چرخشی + معدنِ ارجاع‌ها («به نقل از X» که X منبع ربات
+ *  نیست) + دامنه‌های جست‌وجوی گسترده → نامزدهای شاهددار؛ کاوش فید RSS؛ ارتقا با پنج شرط
+ *  (≥۳ روز مشاهده، امتیاز ≥۸، فید سالم، بی‌تکراری، سقف روزانه) → فقط append به sources.json.
+ *
+ *  آمار و گزارش (روزانه): سهم٪ نخست‌گوییِ اخبار مهم (۷ روز اخیر) + تأخیر دنباله‌روها +
+ *  ارتقاهای امروز + نامزدهای زیر نظر؛ گزارش فارسی + خلاصهٔ فشرده به چت مدیر (اختیاری).
+ *
+ * همهٔ توابع محاسباتی خالص‌اند و در tests/research.test.ts پوشش دارند (الگوی ریپو —
+ * خطای هر فاز فقط همان فاز را می‌کشد؛ بقیهٔ اجرا ادامه می‌یابد).
+ */
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { dirname } from 'node:path';
+import {
+  fetchAllSources,
+  makeIds,
+  enToFaDigits,
+  baleApi,
+  parseFeed,
+  type BotSource,
+  type BotItem,
+} from './bot';
+import { mergeSimilarItems, tokensFa, strongAnchors, isDuplicateText, type HourlyItem } from './hourly';
+import { importanceScore, jaccardSimilarity } from './news-intake';
+
+// ---------- پیکربندی از محیط (دکمه‌ها در docs/dec8-research-prompt.md) ----------
+
+const envInt = (name: string, dflt: number, min: number, max: number): number => {
+  const n = Number(process.env[name]);
+  if (!Number.isFinite(n) || n <= 0) return dflt;
+  return Math.max(min, Math.min(max, Math.round(n)));
+};
+
+export const RESEARCH_CFG = {
+  stateFile: process.env.RESEARCH_STATE_FILE || 'bot/research.json',
+  sourcesFile: process.env.BOT_SOURCES_FILE || 'bot/sources.json',
+  reportFile: process.env.RESEARCH_REPORT_FILE || 'bot/research/last-report.md',
+  /** پنجرهٔ ردیابی داستان‌ها (ساعت) — بازتر از پنجرهٔ خبر ۳ساعتهٔ ربات: پژوهش باید
+   *  منابعِ دیرجنب را هم ببیند تا «نخستین گوینده» واقعی پیدا شود */
+  windowHours: envInt('RESEARCH_WINDOW_HOURS', 48, 6, 240),
+  storyCap: envInt('RESEARCH_STORY_CAP', 4000, 200, 20000),
+  /** جست‌وجوی گستردهٔ گوگل‌نیوز در هر اجرا — فقط مهم‌ترین داستان‌های هنوز‌جست‌وجو-نشده */
+  wideQueries: envInt('RESEARCH_WIDE_QUERIES', 6, 0, 20),
+  /** پرس‌وجوی متای روزانه (کشف منبع) — چرخشی با metaCursor */
+  metaQueries: envInt('RESEARCH_META_QUERIES', 3, 1, 10),
+  /** کاوش فید در روز (نامزدهای بدون فید) — هر کاوش ≤۴ درخواست×۱۰ثانیه */
+  feedProbes: envInt('RESEARCH_FEED_PROBES', 6, 0, 20),
+  promoteMinScore: envInt('RESEARCH_PROMOTE_MIN_SCORE', 8, 3, 60),
+  promoteMinDays: envInt('RESEARCH_PROMOTE_MIN_DAYS', 3, 1, 30),
+  promotePerDay: envInt('RESEARCH_PROMOTE_PER_DAY', 5, 1, 15),
+  /** سقف کل منابع ربات — سپر ضد سیلِ ارتقاها (الان ۸۰) */
+  maxSources: envInt('RESEARCH_MAX_SOURCES', 220, 80, 500),
+  /** آستانهٔ «مهم» در آمار — سازگار با گیت اهمیت ربات (NEWS_IMPORTANCE_THRESHOLD=55) */
+  importantMin: envInt('RESEARCH_IMPORTANT_MIN', 55, 0, 100),
+  /** آستانهٔ اهمیت برای واجب‌شدن جست‌وجوی گسترده */
+  wideImportanceMin: envInt('RESEARCH_WIDE_IMPORTANCE_MIN', 70, 0, 100),
+  /** پنجرهٔ آمار گزارش (روز) */
+  statsWindowDays: envInt('RESEARCH_STATS_WINDOW_DAYS', 7, 1, 30),
+  dry: process.env.RESEARCH_DRY === '1',
+  notify: process.env.RESEARCH_NOTIFY === '1',
+  forceDaily: process.env.RESEARCH_FORCE_DAILY === '1',
+  provenanceOnly: process.env.RESEARCH_PROVENANCE_ONLY === '1',
+  /** سقف منابعِ بررسی‌شده در هر اجرا — فقط برای آزمایش محلی (۰ = همه) */
+  maxFetchSources: envInt('RESEARCH_MAX_FETCH_SOURCES', 0, 0, 500),
+};
+
+// ---------- مدل دادهٔ پایدار (research.json روی شاخهٔ research-state) ----------
+
+/** یک داستان ردیابی‌شده — «چه کسی اول گفت؟» */
+export interface ResearchStory {
+  key: string;
+  /** عنوان نماینده (۱۴۰ نویسهٔ اول متنِ بلندترین عضو) */
+  title: string;
+  /** متن نمایندهٔ کامل‌تر (تا ۵۰۰ نویسه) — سوخت تطبیق بین‌زبانی با نتایج جست‌وجو */
+  matchText?: string;
+  /** نخستین گوینده (نام نمایشی) — از زمان، ارجاع، یا سخنرانِ نخست */
+  firstSource: string;
+  firstAt: string | null;
+  /** منشأِ یافته‌شده از ارجاع («به نقل از X») — متمایز از ناشرِ قدیمی‌تر */
+  viaAttribution: string | null;
+  /** همهٔ منابعی که این داستان را آورده‌اند */
+  seenIn: string[];
+  /** بین‌المللی است؟ (منبع غیرایرانی/زبان غیرفارسی) — آمار درصد روی این‌ها هم گزارش می‌شود */
+  international: boolean;
+  /** داستان چندمنبعی/ارجاع‌دار است؟ (نخست‌گوییِ تک‌منبعیِ بی‌ارجاع در آمار نمی‌نشیند) */
+  multi: boolean;
+  importance: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  sampleUrl?: string;
+  /** آخرین جست‌وجوی گسترده — هر داستان یک‌بار جست‌وجو می‌شود، نه در هر اجرا */
+  wideSearchedAt?: string;
+  /** امتیازدهیِ کارنامه فقط یک‌بار در عمر داستان (ضد تورم شمارش در اجراهای بعدی) */
+  scoredAt?: string;
+  /** منابعی که در کارنامهٔ این داستان حساب شده‌اند — دنباله‌روهای تازه فقط یک‌بار می‌شمارند */
+  scoredSources?: string[];
+}
+
+/** کارنامهٔ یک منبع در نقش «گوینده/دنباله‌رو» */
+export interface SourceScore {
+  /** دفعات نخست‌گویی (منشأ داستان‌های چندمنبعی/ارجاع‌دار) */
+  firstCount: number;
+  /** دفعات دنباله‌روی (بازنشر داستان موجود) */
+  relayCount: number;
+  /** دفعاتی که منابع دیگر در ارجاع‌شان به آن اشاره کردند */
+  attribCredited: number;
+  /** مجموع دقایق عقب‌ماندگی از نخستین گوینده (برای میانگین) */
+  lagSumMin: number;
+  lagSamples: number;
+  lastFirstAt?: string;
+}
+
+/** نامزدِ منبع جدید — «زیر نظر» تا ارتقا یا رد */
+export interface Candidate {
+  name: string;
+  domain: string | null;
+  language: string;
+  region?: string;
+  feedUrl: string | null;
+  feedOk: boolean;
+  /** شواهد: ارجاعِ منابع دیگر به آن */
+  attribCredited: number;
+  /** شواهد: دیده‌شدن در نتایج جست‌وجوی گسترده/متا */
+  searchHits: number;
+  /** شواهد: نخستین گویندهٔ داستانی در جست‌وجوی بیرونی */
+  externalFirsts: number;
+  firstSpottedAt: string;
+  lastEvidenceAt: string;
+  status: 'observing' | 'promoted' | 'rejected';
+  promotedAt?: string;
+  note?: string;
+}
+
+export interface StatsDay {
+  dateKey: string;
+  /** داستان‌های مهمِ آماریِ بازه */
+  tracked: number;
+  top: Array<{ source: string; n: number; share: number }>;
+}
+
+export interface ResearchState {
+  version: 1;
+  stories: Record<string, ResearchStory>;
+  scores: Record<string, SourceScore>;
+  candidates: Record<string, Candidate>;
+  promotedLog: Array<{ at: string; name: string; domain: string | null; evidence: string }>;
+  statsHistory: StatsDay[];
+  lastProvenanceAt?: string;
+  lastDiscoveryDateKey?: string;
+  /** نشانگر چرخش پرس‌وجوهای متای روزانه */
+  metaCursor: number;
+}
+
+export function emptyResearchState(): ResearchState {
+  return { version: 1, stories: {}, scores: {}, candidates: {}, promotedLog: [], statsHistory: [], metaCursor: 0 };
+}
+
+// ---------- ثبت ارجاعی — «به نقل از…» (خالص) ----------
+
+export interface AttributionHit {
+  /** نام نمایشی (فارسی برای رسانه‌های شناخته) */
+  outlet: string;
+  /** معادل لاتین — برای تطبیق با منابع ربات */
+  outletEn?: string;
+  /** دامنهٔ مرجع (اگر شناخته) — برای پلِ نامزد کشف‌شده */
+  domain?: string;
+  known: boolean;
+  /** عبارت خام گرفته‌شده — برای نامزدهای ناشناخته */
+  raw: string;
+}
+
+/** رسانه‌های مرجع — نام فارسی/لاتین + دامنه؛ گسترشِ OUTLETS در news-intake (خواستهٔ ۸ دسامبر:
+ *  منابع «موثق و غیرموثق هر دو» — تبعیض با شواهد رفتاری پس از ورود، نه سانسورِ ورودی) */
+const RESEARCH_OUTLETS: Array<{ re: RegExp; fa: string; en: string; domain: string }> = [
+  { re: /بلومبرگ|bloomberg/i, fa: 'بلومبرگ', en: 'Bloomberg', domain: 'bloomberg.com' },
+  { re: /رویترز|روترز|reuters/i, fa: 'رویترز', en: 'Reuters', domain: 'reuters.com' },
+  { re: /آسوشیتد[\s\u200c]*پرس|آسوسیتد[\s\u200c]*پرس|خبرگزاری[\s\u200c]*AP|AP\s*News|apnews|associated\s*press/i, fa: 'آسوشیتدپرس', en: 'AP News', domain: 'apnews.com' },
+  { re: /اف[\s\u200c]*پ|فرانسه[\s\u200c]*پرس|\bAFP\b|agence\s*france[\s-]*presse/i, fa: 'فرانس‌پرس', en: 'AFP', domain: 'afp.com' },
+  { re: /الجزیره|al[\s-]*jazeera/i, fa: 'الجزیره', en: 'Al Jazeera', domain: 'aljazeera.com' },
+  { re: /سی[\s\u200c]*ان[\s\u200c]*ان|\bCNN\b/i, fa: 'سی‌ان‌ان', en: 'CNN', domain: 'cnn.com' },
+  { re: /بی[\s\u200c]*بی[\s\u200c]*سی|\bBBC\b/i, fa: 'بی‌بی‌سی', en: 'BBC', domain: 'bbc.com' },
+  { re: /واشنگتن[\s\u200c]*پست|washington\s*post/i, fa: 'واشنگتن‌پست', en: 'Washington Post', domain: 'washingtonpost.com' },
+  { re: /نیویورک[\s\u200c]*تایمز|new\s*york\s*times|\bNYT\b/i, fa: 'نیویورک‌تایمز', en: 'New York Times', domain: 'nytimes.com' },
+  { re: /وال[\s\u200c]*استریت|wall\s*street\s*journal|\bWSJ\b/i, fa: 'وال‌استریت‌ژورنال', en: 'Wall Street Journal', domain: 'wsj.com' },
+  { re: /فایننشل[\s\u200c]*تایمز|financial\s*times|\bFT\b/i, fa: 'فایننشل‌تایمز', en: 'Financial Times', domain: 'ft.com' },
+  { re: /اسکای[\s\u200c]*نیوز|sky\s*news/i, fa: 'اسکای‌نیوز', en: 'Sky News', domain: 'sky.com' },
+  { re: /راشا[\s\u200c]*تودی|\bRT\b|russia\s*today/i, fa: 'راشاتودی', en: 'RT', domain: 'rt.com' },
+  { re: /فرانسه[\s\u200c]*۲۴|فرانس[\s\u200c]*۲۴|france\s*24/i, fa: 'فرانس۲۴', en: 'France 24', domain: 'france24.com' },
+  { re: /دویچه[\s\u200c]*وله|\bDW\b|deutsche[\s-]*welle/i, fa: 'دویچه‌وله', en: 'DW', domain: 'dw.com' },
+  { re: /گاردین|guardian/i, fa: 'گاردین', en: 'The Guardian', domain: 'theguardian.com' },
+  { re: /تلگراف|telegraph/i, fa: 'تلگراف', en: 'The Telegraph', domain: 'telegraph.co.uk' },
+  { re: /ایندیپندنت|independent/i, fa: 'ایندیپندنت', en: 'The Independent', domain: 'independent.co.uk' },
+  { re: /اکسایوس|axios/i, fa: 'اکسایوس', en: 'Axios', domain: 'axios.com' },
+  { re: /هاآرتس|haaretz/i, fa: 'هاآرتس', en: 'Haaretz', domain: 'haaretz.com' },
+  { re: /تایمز[\s\u200c]*اسرائیل|times\s*of\s*israel/i, fa: 'تایمزاسرائیل', en: 'Times of Israel', domain: 'timesofisrael.com' },
+  { re: /جروزالم|اورشلیم[\s\u200c]*پست|jerusalem\s*post/i, fa: 'جروزالم‌پست', en: 'Jerusalem Post', domain: 'jpost.com' },
+  { re: /العربیة|al[\s-]*arabiya/i, fa: 'العربیه', en: 'Al Arabiya', domain: 'alarabiya.net' },
+  { re: /\bTASS\b|\bتاس\b/i, fa: 'تاس', en: 'TASS', domain: 'tass.com' },
+  { re: /شین[\s\u200c]*هوا|xinhua/i, fa: 'شین‌هوا', en: 'Xinhua', domain: 'xinhuanet.com' },
+  { re: /اینترفکس|interfax/i, fa: 'اینترفکس', en: 'Interfax', domain: 'interfax.com' },
+  { re: /کیودو|kyodo/i, fa: 'کیودو', en: 'Kyodo News', domain: 'kyodonews.net' },
+  { re: /ان[\s\u200c]*بی[\s\u200c]*سی|\bNBC\b/i, fa: 'ان‌بی‌سی', en: 'NBC News', domain: 'nbcnews.com' },
+  { re: /سی[\s\u200c]*بی[\s\u200c]*اس|\bCBS\b/i, fa: 'سی‌بی‌اس', en: 'CBS News', domain: 'cbsnews.com' },
+  { re: /فاکس[\s\u200c]*نیوز|fox\s*news/i, fa: 'فاکس‌نیوز', en: 'Fox News', domain: 'foxnews.com' },
+  // — ایرانی (خبرگزاری‌ها) —
+  { re: /ایرنا|irna/i, fa: 'ایرنا', en: 'IRNA', domain: 'irna.ir' },
+  { re: /ایسنا|isna/i, fa: 'ایسنا', en: 'ISNA', domain: 'isna.ir' },
+  { re: /تسنیم|tasnim/i, fa: 'تسنیم', en: 'Tasnim', domain: 'tasnimnews.com' },
+  { re: /خبرگزاری[\s\u200c]*مهر|mehrnews/i, fa: 'مهر', en: 'Mehr', domain: 'mehrnews.com' },
+  { re: /خبرگزاری[\s\u200c]*فارس|fars\s*news/i, fa: 'فارس', en: 'Fars News', domain: 'farsnews.ir' },
+  { re: /ایلنا|ilna/i, fa: 'ایلنا', en: 'ILNA', domain: 'ilna.news' },
+  { re: /باشگاه[\s\u200c]*خبرنگاران/i, fa: 'باشگاه خبرنگاران', en: 'YJC', domain: 'yjc.news' },
+  // — بین‌المللیِ فارسی‌زبان (موثق و غیرموثق، هر دو — خواستهٔ صریح کاربر) —
+  { re: /رادیو[\s\u200c]*فردا|radio\s*farda/i, fa: 'رادیو فردا', en: 'Radio Farda', domain: 'radiofarda.com' },
+  { re: /بی[\s\u200c]*بی[\s\u200c]*سی[\s\u200c]*فارسی/i, fa: 'بی‌بی‌سی فارسی', en: 'BBC Persian', domain: 'bbc.com' },
+  { re: /ایران[\s\u200c]*اینترنشنال|iran\s*international/i, fa: 'ایران اینترنشنال', en: 'Iran Intl', domain: 'iranintl.com' },
+  { re: /رادیو[\s\u200c]*زمان|radio\s*zamaneh/i, fa: 'رادیو زمان', en: 'Radio Zamaneh', domain: 'radiozamaneh.com' },
+];
+
+/** نشان‌های ارجاع فارسی/انگلیسی — قبل از نامِ رسانه می‌آیند */
+const ATTRIB_FA_RE = /به[\s\u200c]*(?:نقل|گزارش|گفته|استناد|اعلام)[\s\u200c]*(?:از|به)?[\s\u200c]+([\u0600-\u06FF\u200c0-9][^،؛.!؟?\n]{2,48})/g;
+const ATTRIB_EN_RE = /\b(?:according\s+to|citing|reported\s+by)\s+(?:(?:the)\s+)?((?:[A-Z][\w.'’-]*\s?){1,4})/gi;
+
+/** واژه‌های پُرتی که نباید در نامِ گرفته‌شده بمانند */
+const NAME_TAIL_STOP = /[\s\u200c]*(?:گفت|گفته|اعلام|گزارش|رسید|کرد|کردند|شد|است|بود|و|را|که|در|به|از|با|برای|آورده|نوشت|افزود|تصریح|اشاره|تأکید)[\s\u200c]*$/;
+
+/** استخراج همهٔ ارجاع‌های «به نقل از X» / "citing X" از یک متن — خالص.
+ *  اولویت: رسانهٔ شناخته (رژستری)؛ نامِ ناشناخته فقط با پاک‌سازی محافظه‌کارانه می‌ماند. */
+export function extractAttributions(text: string): AttributionHit[] {
+  const out: AttributionHit[] = [];
+  const seen = new Set<string>();
+  const push = (h: AttributionHit) => {
+    if (!h || seen.has(h.outlet)) return;
+    seen.add(h.outlet);
+    out.push(h);
+  };
+  const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
+  for (const m of t.matchAll(ATTRIB_FA_RE)) {
+    const raw = (m[1] || '').trim();
+    const known = RESEARCH_OUTLETS.find((o) => o.re.test(raw));
+    if (known) {
+      push({ outlet: known.fa, outletEn: known.en, domain: known.domain, known: true, raw });
+    } else {
+      // نامِ ناشناخته — پاک‌سازی: حداکثر ۴ واژه، بدون واژه‌های دُم
+      let name = raw.replace(NAME_TAIL_STOP, '').trim();
+      const words = name.split(/[\s\u200c]+/).filter(Boolean).slice(0, 4);
+      name = words.join('\u200c');
+      if (name.replace(/[\u200c\s]/g, '').length >= 3) {
+        push({ outlet: name, known: false, raw });
+      }
+    }
+  }
+  for (const m of t.matchAll(ATTRIB_EN_RE)) {
+    const raw = (m[1] || '').trim();
+    const known = RESEARCH_OUTLETS.find((o) => new RegExp(`\\b${o.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(raw));
+    if (known) {
+      push({ outlet: known.fa, outletEn: known.en, domain: known.domain, known: true, raw });
+    } else if (/^[A-Z]/.test(raw) && raw.replace(/\s/g, '').length >= 3) {
+      push({ outlet: raw.trim(), known: false, raw });
+    }
+  }
+  return out;
+}
+
+/** آیا متن با بیانیه/توییتِ شخصِ توییت‌زننده آغاز می‌شود؟ («ترامپ: …»، «نتانیاهو: …»)
+ *  — نخستین گویندهٔ چنین خبری خودِ شخص است (آمار «توییت‌زننده» همین‌جا ساخته می‌شود) */
+const KNOWN_VOICES: Array<[RegExp, string]> = [
+  [/ترامپ|trump/i, 'ترامپ'],
+  [/خامنه[\s\u200c]*ای/, 'رهبری'],
+  [/پزشکیان|pezeshkian/i, 'پزشکیان'],
+  [/قالی[\s\u200c]*باف|qalibaf/i, 'قالیباف'],
+  [/عراقچی|araghchi/i, 'عراقچی'],
+  [/نتانی[\s\u200c]*اهو|netanyahu/i, 'نتانیاهو'],
+  [/هرتسوغ|herzog/i, 'هرتسوغ'],
+  [/پمپئو|pompeo/i, 'پمپئو'],
+  [/روبیو|rubio/i, 'روبیو'],
+  [/لاوروف|lavrov/i, 'لاوروف'],
+  [/پوتین|putin/i, 'پوتین'],
+  [/شی[\s\u200c]*جین[\s\u200c]*پینگ|jinping/i, 'شی‌جین‌پینگ'],
+  [/اردوغان|erdogan/i, 'اردوغان'],
+];
+
+/** سخنرانِ نخستِ متن — فقط اگر در ۹۰ نویسهٔ آغاز، نامِ شناخته + جداکنندهٔ بیانیه باشد */
+export function voiceLeadOf(text: string): string | null {
+  const head = (text || '').slice(0, 90).replace(/[\u200f\u200e]/g, '');
+  for (const [re, name] of KNOWN_VOICES) {
+    const m = head.match(re);
+    if (m && m.index !== undefined && m.index < 60) {
+      const after = head.slice(m.index, m.index + name.length + 10);
+      if (/[:：]/.test(after) || /در[\s\u200c]*(?:توییتی|توئیتی|بیانیه)/.test(head)) return name;
+    }
+  }
+  return null;
+}
+
+// ---------- داوری «نخستین گوینده» (خالص) ----------
+
+export interface StoryMember {
+  source: string;
+  text: string;
+  /** مُهر زمان (epoch ms) — اعضای ورودی باید مُهر داشته باشند (پیش‌شرط ردیابی) */
+  at: number;
+}
+
+export interface FirstVerdict {
+  first: string | null;
+  firstAt: number | null;
+  /** منشأ از ارجاع — «به نقل از X»؛ ناشرِ قدیمی، دنباله‌روی X است */
+  viaAttribution: string | null;
+  /** قدیمی‌ترین ناشر (اگر ارجاع بود: دنباله‌رو) */
+  earliestPublisher: string | null;
+  /** سخنرانِ نخست (توییت‌زننده/بیانیه) */
+  voice: string | null;
+  /** داستان چندمنبعی/ارجاع‌دار است؟ (تک‌منبعیِ بی‌ارجاع = بدون داوری در آمار) */
+  multi: boolean;
+}
+
+/** داوریِ نخستین گویندهٔ یک داستان — اولویت: سخنرانِ نخست > ارجاعِ ناشرِ قدیمی > قدیمی‌ترین مُهر.
+ *  خالص و قطعی (بدون شبکه/مدل — الگوی ریپو). */
+export function firstSourceOf(members: StoryMember[]): FirstVerdict {
+  const out: FirstVerdict = { first: null, firstAt: null, viaAttribution: null, earliestPublisher: null, voice: null, multi: false };
+  const ts = members.filter((m) => m && m.source && Number.isFinite(m.at)).sort((a, b) => a.at - b.at);
+  if (ts.length === 0) return out;
+  const earliest = ts[0];
+  out.earliestPublisher = earliest.source;
+  out.firstAt = earliest.at;
+  // ۱) سخنران نخست — خبر با بیانیهٔ شخص آغاز می‌شود؛ شخص (توییت‌زننده) منشأ است
+  const voice = voiceLeadOf(earliest.text);
+  if (voice) {
+    out.voice = voice;
+    out.first = `${voice} (بیانیه/توییت)`;
+    out.multi = true; // منشأ با قطعیت شناسایی شد — بیانیهٔ خودِ شخص است
+    return out;
+  }
+  // ۲) ارجاعِ ناشرِ قدیمی — «به نقل از X» یعنی X منشأ است و قدیمی‌ترین ناشر، دنباله‌رو
+  for (const hit of extractAttributions(earliest.text)) {
+    if (hit.outlet === earliest.source) continue;
+    out.viaAttribution = hit.outlet;
+    out.first = hit.outlet;
+    out.multi = true; // منشأ با ارجاع شناسایی شد
+    return out;
+  }
+  // ۳) قدیمی‌ترین مُهر — نخست‌گویی فقط با تأییدِ دومنبعی در آمار می‌نشیند؛
+  //    تک‌منبعیِ بی‌ارجاع ثبت می‌شود اما first=null (نمی‌توان «اول گفت» را قطعی داوری کرد)
+  out.multi = ts.length >= 2;
+  if (out.multi) out.first = earliest.source;
+  return out;
+}
+
+/** اعمال داوری به کارنامهٔ منابع — خالص (جهش درون رکورد)؛ تأخیر فقط تا ۱۲ ساعت معتبر است */
+export function applyVerdictToScores(
+  scores: Record<string, SourceScore>,
+  verdict: FirstVerdict,
+  members: StoryMember[],
+  nowIso: string,
+): void {
+  if (!verdict.first || !verdict.firstAt) return;
+  const bump = (name: string): SourceScore => {
+    const k = name || '?';
+    if (!scores[k]) scores[k] = { firstCount: 0, relayCount: 0, attribCredited: 0, lagSumMin: 0, lagSamples: 0 };
+    return scores[k];
+  };
+  if (verdict.viaAttribution) {
+    const origin = bump(verdict.viaAttribution);
+    origin.firstCount += 1;
+    origin.attribCredited += 1;
+    origin.lastFirstAt = nowIso;
+    if (verdict.earliestPublisher && verdict.earliestPublisher !== verdict.viaAttribution) {
+      bump(verdict.earliestPublisher).relayCount += 1;
+    }
+  } else {
+    const first = bump(verdict.first);
+    first.firstCount += 1;
+    first.lastFirstAt = nowIso;
+  }
+  // دنباله‌روهای بعدی + نمونه‌های تأخیر
+  for (const m of members) {
+    if (!m.source) continue;
+    if (verdict.viaAttribution ? m.source === verdict.earliestPublisher : m.source === verdict.first) continue;
+    const relay = bump(m.source);
+    relay.relayCount += 1;
+    const lagMin = (m.at - verdict.firstAt) / 60_000;
+    if (lagMin >= 1 && lagMin <= 720) {
+      relay.lagSumMin += lagMin;
+      relay.lagSamples += 1;
+    }
+  }
+  // ارجاع‌های ثانویهٔ بقیهٔ اعضا — «همه به رویترز ارجاع داده‌اند» حتی اگر نخستین ناشر دیگری بود
+  // (منشأِ ارجاعی بالاتر شمرده شد؛ تکرارش اینجا نمی‌آید — ضد شمارش دوباره)
+  for (const m of members) {
+    for (const hit of extractAttributions(m.text)) {
+      if (!hit.known) continue;
+      if (hit.outlet === m.source || hit.outlet === verdict.first || hit.outlet === verdict.viaAttribution) continue;
+      bump(hit.outlet).attribCredited += 1;
+    }
+  }
+}
+
+/** شمارش دنباله‌روهای تازه — منابعی که بعداً به داستانِ ازقبل‌حساب‌شده پیوسته‌اند؛ فقط یک‌بار هر منبع (خالص) */
+export function applyLateMembersToScores(
+  scores: Record<string, SourceScore>,
+  story: { firstSource: string; firstAt: string | null },
+  members: StoryMember[],
+): void {
+  const firstAtMs = story.firstAt ? Date.parse(story.firstAt) : null;
+  if (!firstAtMs) return;
+  for (const m of members) {
+    if (!m.source || m.source === story.firstSource) continue;
+    if (!scores[m.source]) scores[m.source] = { firstCount: 0, relayCount: 0, attribCredited: 0, lagSumMin: 0, lagSamples: 0 };
+    scores[m.source].relayCount += 1;
+    const lagMin = (m.at - firstAtMs) / 60_000;
+    if (lagMin >= 1 && lagMin <= 720) {
+      scores[m.source].lagSumMin += lagMin;
+      scores[m.source].lagSamples += 1;
+    }
+  }
+}
+
+/** بازگشتِ امتیاز نخست‌گویی هنگام تغییر منشأ (مثلاً با مُهر کهنه‌تر در جست‌وجوی گسترده) — خالص */
+export function reassignFirstSource(
+  scores: Record<string, SourceScore>,
+  prevFirst: string | undefined,
+  newFirst: string,
+  nowIso: string,
+): void {
+  if (prevFirst && prevFirst !== newFirst) {
+    const old = scores[prevFirst];
+    if (old && old.firstCount > 0) old.firstCount -= 1;
+  }
+  if (!scores[newFirst]) scores[newFirst] = { firstCount: 0, relayCount: 0, attribCredited: 0, lagSumMin: 0, lagSamples: 0 };
+  scores[newFirst].firstCount += 1;
+  scores[newFirst].lastFirstAt = nowIso;
+}
+
+// ---------- کلید داستان + یافتن داستانِ موجود (خالص) ----------
+
+/** کلید پایدار داستان — همان titleKey ربات (هش عنوانِ نرمال‌شده) */
+export function storyKeyOf(text: string): string {
+  return makeIds({ content: text }).titleKey;
+}
+
+/** عنوان نمایشی داستان — ۱۴۰ نویسهٔ اول، تک‌خطی */
+export function storyTitleOf(text: string): string {
+  return (text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+}
+
+/** آیا متنِ تازه به داستانِ موجود می‌خورد؟ — همان معناشناسیِ تجمیع‌کنندهٔ ربات
+ *  (isDuplicateText با پل انکری) تا «همان داستان» در ردیابی و خوشه‌بندی یکی تعریف شود */
+export function matchesStory(textTokens: Set<string>, story: ResearchStory): boolean {
+  if (!story?.title) return false;
+  return isDuplicateText(textTokens, tokensFa(story.title), { strong: 0.55 });
+}
+
+/** یافتن داستانِ موجودِ همان رویداد در پنجرهٔ اخیر — خالص؛ توکنِ متن یک‌بار ساخته می‌شود */
+export function findExistingStory(
+  stories: Record<string, ResearchStory>,
+  text: string,
+  sinceMs: number,
+): ResearchStory | null {
+  const T = tokensFa(text);
+  let best: ResearchStory | null = null;
+  for (const s of Object.values(stories)) {
+    const last = Date.parse(s.lastSeenAt || '');
+    if (!Number.isFinite(last) || last < sinceMs) continue;
+    if (matchesStory(T, s)) {
+      if (!best || last > Date.parse(best.lastSeenAt)) best = s;
+    }
+  }
+  return best;
+}
+
+/** هرس داستان‌ها — سقف تعداد + عمر ۳۰ روز (کلید پژوهش می‌ماند، فقط کهنسال‌ها می‌روند) */
+export function trimStories(stories: Record<string, ResearchStory>, cap: number, maxAgeMs: number, now: number): void {
+  const cutoff = now - maxAgeMs;
+  for (const [k, s] of Object.entries(stories)) {
+    const last = Date.parse(s.lastSeenAt || '');
+    if (!Number.isFinite(last) || last < cutoff) delete stories[k];
+  }
+  const keys = Object.keys(stories);
+  if (keys.length <= cap) return;
+  keys
+    .map((k) => [k, Date.parse(stories[k].lastSeenAt || '')] as const)
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, keys.length - cap)
+    .forEach(([k]) => delete stories[k]);
+}
+
+// ---------- جست‌وجوی گستردهٔ گوگل‌نیوز (خالص: ساخت پرس‌وجو + پارس) ----------
+
+/** واژه‌های عام خبری — برای «شناسایی داستان» بی‌ارزشند و پرس‌وجوی گوگل را منحرف می‌کنند
+ *  («درباره»، «انتخاب»، «آمادگی»…)؛ شناسهٔ داستان «اسم‌ها» هستند نه واژه‌های عمومی */
+const QUERY_FILLER = new Set([
+  'درباره', 'تغییرات', 'گزارش', 'رسانه', 'رسانهها', 'امروز', 'دیروز', 'واکنش', 'هشدار',
+  'تهدید', 'ادعا', 'نشست', 'جلسه', 'تصمیم', 'پایان', 'آغاز', 'اعلام', 'انتخاب', 'امادگی',
+  'آمادگی', 'افزود', 'اشاره', 'تاکید', 'تأکید', 'بیان', 'سخن', 'اظهار', 'شرح', 'بررسی',
+  'چرا', 'چگونه', 'مورد', 'میلیون', 'میلیارد', 'دلار', 'نفر', 'تنها', 'بزرگ', 'جدید',
+  'دونالد', 'مشاور', 'دبیر', 'رئیس', 'رییس', 'معاون', 'سخنگو',
+]);
+
+/** پاک‌سازی نقطه‌گذاریِ بلوکِ عربی از توکن — «عربستان؛» → «عربستان» (توکنایزر مشترک ربات
+ *  آن را نگه می‌دارد چون در بازهٔ یونیکدِ عربی است؛ گوگل با «؛» نتیجه‌ای نمی‌دهد) */
+function cleanQueryToken(t: string): string {
+  return t.replace(/[\u060C\u061A\u061B\u061F\u0640\u06D4]/g, '');
+}
+
+/** موضوع‌های بسیار پُرتکرار — کمترین شناسایی‌بخشی را دارند؛ در پرس‌وجو عقب می‌افتند تا
+ *  تک‌واژهٔ سقوط‌یافته (نردبان تخریب) همیشه شناسهٔ متمایز باشد (شمخانی نه امریکا) */
+const COMMON_TOPICS = new Set([
+  'امریکا', 'آمریکا', 'ایران', 'اسرائیل', 'تهران', 'واشنگتن', 'روسیه', 'چین', 'جنگ', 'خبر',
+  'دنیا', 'مردم', 'کشور', 'حکومت', 'دولت', 'رژیم', 'بازار', 'قیمت', 'سیاسی', 'نظامی', 'امنیت',
+]);
+
+/** پرس‌وجوی گوگل‌نیوز از شناسه‌های داستان — اولویت: نام لاتین → عدد شناسه → بلندترین
+ *  واژهٔ فارسیِ غیرعمومی؛ سقف ۴ واژه (زنجیرهٔ طولانی AND در گوگل‌نیوز بی‌نتیجه می‌شود) */
+export function buildSearchQuery(title: string, maxTerms = 4): string {
+  const raw = [...tokensFa(title || '')].map(cleanQueryToken).filter((t) => t.length >= 4 && !QUERY_FILLER.has(t));
+  const latin = raw.filter((t) => /^[a-z]/.test(t)).sort((a, b) => b.length - a.length);
+  const nums = raw.filter((t) => !/^[a-z]/.test(t) && /^\d{3,}$/.test(t));
+  // فارسی: واژه‌های متمایز جلوتر از موضوع‌های پُرتکرار — تک‌واژهٔ سقوطی، شناسهٔ خوب می‌شود
+  const faAll = raw.filter((t) => !/^[a-z]/.test(t) && !/^\d+$/.test(t)).sort((a, b) => b.length - a.length);
+  const faRare = faAll.filter((t) => !COMMON_TOPICS.has(t));
+  const faCommon = faAll.filter((t) => COMMON_TOPICS.has(t));
+  const out = [...latin.slice(0, 2), ...nums.slice(0, 1), ...faRare, ...faCommon];
+  return [...new Set(out)].slice(0, maxTerms).join(' ');
+}
+
+export function googleNewsSearchUrl(query: string, lang: string): string {
+  const u = new URL('https://news.google.com/rss/search');
+  u.searchParams.set('q', query);
+  if (lang === 'fa') {
+    u.searchParams.set('hl', 'fa');
+    u.searchParams.set('gl', 'IR');
+    u.searchParams.set('ceid', 'IR:fa');
+  } else {
+    u.searchParams.set('hl', 'en');
+    u.searchParams.set('gl', 'US');
+    u.searchParams.set('ceid', 'US:en');
+  }
+  return u.toString();
+}
+
+export interface NewsSearchHit {
+  title: string;
+  domain: string;
+  outletName: string;
+  at: number | null;
+  link?: string;
+}
+
+/** دامنهٔ نرمال — www./edition./m. پیشوندها حذف (طبق نتایج واقعی: edition.cnn.com → cnn.com) */
+export function normalizeDomain(host: string): string {
+  return (host || '').toLowerCase().replace(/^www\./, '').replace(/^(edition|m|mobile)\./, '').trim();
+}
+
+/** پرس‌وجوهای متای روزانه — کشف منابع جدید (چرخشی با metaCursor) */
+export const META_QUERIES: Array<{ q: string; lang: string; region: string }> = [
+  { q: 'خبرگزاری ایران اخبار', lang: 'fa', region: 'ایران' },
+  { q: 'اخبار فوری ایران', lang: 'fa', region: 'ایران' },
+  { q: 'خبرگزاری فارسی بین المللی', lang: 'fa', region: 'بین‌الملل' },
+  { q: 'خبرگزاری اقتصادی ایران', lang: 'fa', region: 'ایران' },
+  { q: 'اخبار تهران امروز', lang: 'fa', region: 'ایران' },
+  { q: 'Iran breaking news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'Iran military news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'Strait of Hormuz news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'Iran Israel war news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'أخبار إيران', lang: 'ar', region: 'بین‌الملل' },
+  { q: 'أخبار الخليج اليوم', lang: 'ar', region: 'بین‌الملل' },
+];
+
+/** پارس خوراک جست‌وجوی گوگل‌نیوز — <source url="https://domain">Name</source> در هر آیتم؛
+ *  پسوند « - نام رسانه» از عنوان کنده می‌شود تا شباهت‌سنجی تمیز بماند */
+export function parseGoogleNewsXml(xml: string, maxItems = 30): NewsSearchHit[] {
+  const out: NewsSearchHit[] = [];
+  for (const block of (xml || '').split(/<item[\s>]/i).slice(1, maxItems + 1)) {
+    let title = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+      ?.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim() || '';
+    const src = block.match(/<source[^>]*url="([^"]+)"[^>]*>([\s\S]*?)<\/source>/i);
+    const dateStr = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1]?.trim() || '';
+    const link = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1]?.trim()
+      || block.match(/<link[^>]*href="([^"]+)"/i)?.[1]?.trim();
+    let domain = '';
+    let outletName = '';
+    if (src) {
+      outletName = src[2].replace(/&amp;/g, '&').trim();
+      try { domain = normalizeDomain(new URL(src[1]).hostname); } catch { domain = normalizeDomain(src[1].replace(/^https?:\/\//, '').split('/')[0]); }
+    }
+    if (!domain && link) {
+      try { domain = normalizeDomain(new URL(link).hostname); } catch { /* بدون لینک */ }
+    }
+    if (!title || !domain) continue;
+    title = title.replace(/\s[-–—]\s[^-–—]{2,40}$/, '').trim(); // «... - Al Jazeera»
+    const t = dateStr ? Date.parse(dateStr) : NaN;
+    out.push({ title, domain, outletName: outletName || domain, at: Number.isFinite(t) ? t : null, link });
+  }
+  return out;
+}
+
+/** آیا نتیجهٔ جست‌وجو همان داستان است؟ — ژاکارد ≥۰٫۱۵ یا ≥۲ لنگر مشترک + پنجرهٔ زمانی ±۴۸h
+ *  (جست‌وجو با واژه‌های خودِ داستان ساخته شده؛ این صافی ضد انحراف پرس‌وجوست) */
+export function hitMatchesStory(hit: NewsSearchHit, story: ResearchStory): boolean {
+  if (!hit?.title || !story?.title) return false;
+  const words = jaccardSimilarity(hit.title, story.title);
+  const a = strongAnchors(tokensFa(hit.title));
+  const b = strongAnchors(tokensFa(story.title));
+  let shared = 0;
+  for (const x of a) if (b.has(x)) shared++;
+  if (!(words >= 0.15 || shared >= 2)) return false;
+  // پنجرهٔ زمانی — نتیجهٔ دور از عمر داستان، انحرافِ پرس‌وجو است نه همان خبر
+  if (hit.at !== null) {
+    const first = story.firstAt ? Date.parse(story.firstAt) : NaN;
+    const last = Date.parse(story.lastSeenAt || '');
+    if (Number.isFinite(first) && Math.abs(hit.at - first) > 48 * 3600_000) return false;
+    if (!Number.isFinite(first) && Number.isFinite(last) && Math.abs(hit.at - last) > 48 * 3600_000) return false;
+  }
+  return true;
+}
+
+// ---------- کشف فید RSS (خالص + شبکه) ----------
+
+/** مسیرهای رایج فید — به‌ترتیب احتمال؛ فقط ۳تای اول برای هر دامنه آزموده می‌شود */
+export const COMMON_FEED_PATHS = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/?feed=rss2', '/fa/rss'];
+
+/** یافتن فید از HTML صفحهٔ اصلی — <link rel="alternate" type="application/rss+xml"> (خالص) */
+export function findFeedLinkInHtml(html: string, siteUrl: string): string | null {
+  const links = html.match(/<link[^>]+rel=["']alternate["'][^>]*>/gi) || [];
+  for (const tag of links) {
+    if (!/application\/(rss|atom)\+xml/i.test(tag)) continue;
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
+    try { return new URL(href, siteUrl).toString(); } catch { /* href خام */ }
+  }
+  return null;
+}
+
+/** گیرندهٔ HTTP سبک با مهلت و پیروی از تغییر مسیر (گوگل‌نیوز ۳۰۲ می‌دهد) */
+async function httpGet(url: string, timeoutMs: number, accept: string): Promise<{ ok: boolean; text: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; raadban-research/1.0)', Accept: accept },
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    const text = await res.text().catch(() => '');
+    return { ok: res.ok && !!text, text };
+  } catch {
+    return { ok: false, text: '' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** فید سالم = حداقل یک آیتم با عنوان/شرح (خالص) */
+export function feedLooksValid(xml: string): boolean {
+  return parseFeed(xml, 5).some((f) => (f.title || f.desc || '').trim().length >= 10);
+}
+
+/** کاوش فید یک دامنه — اول لینکِ alternate صفحهٔ اصلی، بعد مسیرهای رایج (شبکه) */
+export async function probeDomainFeed(domain: string): Promise<{ feedUrl: string | null }> {
+  const siteUrl = `https://${domain}`;
+  const home = await httpGet(siteUrl, 10_000, 'text/html,application/xhtml+xml');
+  if (home.ok) {
+    const alt = findFeedLinkInHtml(home.text, siteUrl);
+    if (alt) {
+      const r = await httpGet(alt, 10_000, 'application/rss+xml,application/xml,*/*');
+      if (r.ok && feedLooksValid(r.text)) return { feedUrl: alt };
+    }
+  }
+  for (const p of COMMON_FEED_PATHS.slice(0, 3)) {
+    const cand = siteUrl + p;
+    const r = await httpGet(cand, 8_000, 'application/rss+xml,application/xml,*/*');
+    if (r.ok && feedLooksValid(r.text)) return { feedUrl: cand };
+  }
+  return { feedUrl: null };
+}
+
+// ---------- نامزد: امتیاز، ارتقا، رد (خالص) ----------
+
+/** امتیاز شواهد نامزد — ارجاع×۳ + جست‌وجو×۲ + نخست‌گوییِ بیرونی×۴ */
+export function candidateScore(c: Candidate): number {
+  return c.attribCredited * 3 + c.searchHits * 2 + c.externalFirsts * 4;
+}
+
+/** روزهای مشاهدهٔ نامزد تا حال */
+export function daysObservedOf(c: Candidate, now: number): number {
+  const first = Date.parse(c.firstSpottedAt || '');
+  if (!Number.isFinite(first)) return 0;
+  return Math.max(0, Math.floor((now - first) / 86_400_000));
+}
+
+/** پنج شرط ارتقا — «هوشمند»: شواهد کافی + فید سالم + بی‌تکراری + سقف‌ها */
+export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number }): boolean {
+  if (c.status !== 'observing') return false;
+  if (!c.feedUrl || !c.feedOk) return false;
+  if (opts.totalSources + opts.promotedToday >= opts.maxSources) return false;
+  if (opts.promotedToday >= opts.perDay) return false;
+  return candidateScore(c) >= opts.minScore && daysObservedOf(c, now) >= opts.minDays;
+}
+
+/** نامزد مرده — ۱۴ روز بدون شاهدِ کافی یا ۳۰ روز زیر نظر → رد (صف پژوهش تمیز می‌ماند) */
+export function shouldRejectCandidate(c: Candidate, now: number): boolean {
+  if (c.status !== 'observing') return false;
+  const days = daysObservedOf(c, now);
+  if (days >= 14 && candidateScore(c) < 3) return true;
+  return days >= 30;
+}
+
+/** حدس منطقه از دامنه/نام — برای فیلد منابع ربات (خالص) */
+export function regionGuessOf(domain: string | null, name: string): string {
+  const d = (domain || '').toLowerCase();
+  if (/(\.|^)ir$/.test(d) || /ایران|ایرنا|ایسنا|تسنیم|خبرگزاری/.test(name)) return 'ایران';
+  if (/(\.|^)il$/.test(d) || /اسرائیل|israel|jpost/.test(d + name)) return 'اسرائیل';
+  if (/(\.|^)ru$/.test(d) || /روسیه|russia|tass/.test(d + name)) return 'روسیه';
+  if (/(\.|^)tr$/.test(d) || /ترکیه|turkey|anadolu|trt/.test(d + name)) return 'ترکیه';
+  if (/(\.|^)eg$/.test(d)) return 'مصر';
+  if (/(\.|^)sa$/.test(d) || /السعودی/.test(name)) return 'عربستان';
+  if (/(\.|^)ae$/.test(d)) return 'امارات';
+  if (/(\.|^)qa$/.test(d) || /الجزیره|aljazeera/.test(d)) return 'قطر';
+  if (/(\.|^)cn$/.test(d) || /چین|china|cgtn|xinhua/.test(d + name)) return 'چین';
+  if (/آمریکا|washington|nytimes|nbc|cbs|fox|axios|apnews/.test(d + name)) return 'آمریکا';
+  if (/بریتانیا|bbc|sky|guardian|telegraph|independent/.test(d + name)) return 'بریتانیا';
+  if (/فرانسه|france24|afp/.test(d + name)) return 'فرانسه';
+  if (/آلمان|dw\.com|deutsche/.test(d + name)) return 'آلمان';
+  return 'بین‌الملل';
+}
+
+/** ساخت مدخل منبع ربات از نامزدِ ارتقایافته — فقط append می‌شود، هرگز دست‌کاری نه */
+export function buildPromotedSource(c: Candidate): BotSource {
+  const name = (c.name || c.domain || 'منبع جدید').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return {
+    name,
+    platform: 'rss',
+    identifier: c.feedUrl as string,
+    url: c.domain ? `https://${c.domain}` : undefined,
+    language: ['fa', 'en', 'ar', 'he'].includes(c.language) ? c.language : 'en',
+    region: c.region || regionGuessOf(c.domain, name),
+    priority: 'عادی',
+  };
+}
+
+/** آیا این نامزد از پیش در منابع ربات هست؟ — تطبیق نام/شناسه/دامنه (خالص) */
+export function isKnownSource(existing: BotSource[], cand: { name: string; domain: string | null; feedUrl: string | null }): boolean {
+  const norm = (s: string) => (s || '').toLowerCase().replace(/[\s\u200c_-]+/g, '');
+  const candName = norm(cand.name);
+  const candDomain = (cand.domain || '').toLowerCase();
+  const candFeed = (cand.feedUrl || '').toLowerCase();
+  const domainOf = (u: string): string => {
+    try { return normalizeDomain(new URL(u).hostname); } catch { return ''; }
+  };
+  for (const s of existing) {
+    if (candName.length >= 3 && norm(s.name) === candName) return true;
+    // دامنهٔ هم شناسه و هم صفحهٔ اصلی بررسی می‌شود (شناسه گاهی پروکسی گوگل‌نیوز است و
+    // دامنهٔ واقعی ناشر فقط در url می‌نشیند)
+    if (candDomain && [s.identifier, s.url].some((u) => domainOf(u || '') === candDomain)) return true;
+    if (candFeed && s.identifier?.toLowerCase() === candFeed) return true;
+  }
+  return false;
+}
+
+/** دامنهٔ هر منبع ربات — برای فیلتر نامزدها (خالص) */
+export function sourceDomains(srcs: BotSource[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of srcs) {
+    for (const u of [s.identifier, s.url]) {
+      if (!u) continue;
+      try { out.add(normalizeDomain(new URL(u).hostname)); } catch { /* شناسهٔ غیر URL (تلگرام) */ }
+    }
+  }
+  return out;
+}
+
+/** دامنه‌های غیرخبری — سوشال‌مدیا/دانشنامه/فروشگاه هرگز نامزد منبعِ ربات نمی‌شوند؛
+ *  محتوای وایرال (یوتیوب/فیس‌بوک) داستانِ خبری می‌سازد اما «منبع خبری» نیست */
+const NON_NEWS_DOMAINS = new Set([
+  'youtube.com', 'youtu.be', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
+  'tiktok.com', 'reddit.com', 'wikipedia.org', 'linkedin.com', 't.me', 'telegram.me',
+  'pinterest.com', 'amazon.com', 'medium.com', 'quora.com', 'discord.com', 'twitch.tv',
+]);
+
+/** آیا دامنهٔ غیرخبری است؟ (خالص) */
+export function isNonNewsDomain(domain: string | null): boolean {
+  if (!domain) return false;
+  const d = normalizeDomain(domain);
+  if (NON_NEWS_DOMAINS.has(d)) return true;
+  // زیردامنه‌های سوشال (m.facebook.com و…)
+  return [...NON_NEWS_DOMAINS].some((b) => d.endsWith(`.${b}`));
+}
+
+/** کلید یکتای نامزد — دامنه در اولویت، وگرنه نامِ نرمال (خالص) */
+export function candidateKeyOf(domain: string | null, name: string): string {
+  if (domain) return 'd:' + normalizeDomain(domain);
+  return 'n:' + (name || '').toLowerCase().replace(/[\s\u200c_-]+/g, '').slice(0, 48);
+}
+
+/** ثبت شاهد روی نامزد — جهش درون state؛ خالص */
+export function addCandidateEvidence(
+  state: ResearchState,
+  input: { name: string; domain: string | null; language: string; region?: string; kind: 'attrib' | 'search' | 'externalFirst'; nowIso: string },
+): Candidate {
+  const key = candidateKeyOf(input.domain, input.name);
+  let c = state.candidates[key];
+  if (!c) {
+    c = {
+      name: input.name.slice(0, 60),
+      domain: input.domain,
+      language: input.language || 'en',
+      region: input.region,
+      feedUrl: null,
+      feedOk: false,
+      attribCredited: 0,
+      searchHits: 0,
+      externalFirsts: 0,
+      firstSpottedAt: input.nowIso,
+      lastEvidenceAt: input.nowIso,
+      status: 'observing',
+    };
+    state.candidates[key] = c;
+  }
+  if (input.kind === 'attrib') c.attribCredited += 1;
+  else if (input.kind === 'search') c.searchHits += 1;
+  else c.externalFirsts += 1;
+  c.lastEvidenceAt = input.nowIso;
+  return c;
+}
+
+// ---------- آمار و گزارش (خالص) ----------
+
+export interface FirstShareRow { source: string; n: number; share: number }
+
+/** سهم٪ نخست‌گوییِ اخبار مهمِ بازه — آمار «فلان درصد … فلان سایت گفته» (خالص) */
+export function computeFirstSourceStats(
+  stories: Record<string, ResearchStory>,
+  now: number,
+  opts: { windowDays: number; importantMin: number; internationalOnly?: boolean },
+): { window: number; tracked: number; rows: FirstShareRow[] } {
+  const since = now - opts.windowDays * 86_400_000;
+  const counts = new Map<string, number>();
+  let tracked = 0;
+  for (const s of Object.values(stories)) {
+    const last = Date.parse(s.lastSeenAt || '');
+    if (!Number.isFinite(last) || last < since) continue;
+    if (!s.multi || !s.firstSource) continue;
+    if (s.importance < opts.importantMin) continue;
+    if (opts.internationalOnly && !s.international) continue;
+    tracked += 1;
+    counts.set(s.firstSource, (counts.get(s.firstSource) || 0) + 1);
+  }
+  const rows = [...counts.entries()]
+    .map(([source, n]) => ({ source, n, share: tracked > 0 ? Math.round((n / tracked) * 1000) / 10 : 0 }))
+    .sort((a, b) => b.n - a.n || a.source.localeCompare(b.source));
+  return { window: opts.windowDays, tracked, rows };
+}
+
+/** میانگین تأخیر دنباله‌روی (دقیقه) — «چقدر دیر بازنشر کرد؟» (خالص) */
+export function avgLagOf(scores: Record<string, SourceScore>, source: string): number | null {
+  const s = scores[source];
+  if (!s || s.lagSamples === 0) return null;
+  return Math.round(s.lagSumMin / s.lagSamples);
+}
+
+const faNum = (n: number | string): string => enToFaDigits(String(n));
+
+/** گزارش فارسیِ روزانه — چهار بخش: آمار نخست‌گویی، ارتقاهای امروز، نامزدها، روش‌شناسی (خالص) */
+export function buildReportMarkdown(input: {
+  dateFa: string;
+  dateKey: string;
+  stats: { window: number; tracked: number; rows: FirstShareRow[] };
+  intlStats: { tracked: number; rows: FirstShareRow[] };
+  scores: Record<string, SourceScore>;
+  promotedToday: Array<{ name: string; domain: string | null; evidence: string }>;
+  observingTop: Array<{ name: string; domain: string | null; score: number; days: number; feedOk: boolean }>;
+  totals: { stories: number; sources: number; candidates: number };
+}): string {
+  const L: string[] = [];
+  L.push(`# 🔬 گزارش پژوهش — ${input.dateFa}`);
+  L.push('');
+  L.push(`> تاریخ: ${faNum(input.dateKey)} — بازهٔ آمار: ${faNum(input.stats.window)} روز اخیر`);
+  L.push('');
+  L.push(`**داستان‌های مهمِ ردیابی‌شده:** ${faNum(input.stats.tracked)}  |  **منابع فعال ربات:** ${faNum(input.totals.sources)}  |  **نامزدهای زیر نظر:** ${faNum(input.totals.candidates)}`);
+  L.push('');
+  L.push('## ۱) چه کسی اول گفت؟ — سهم منابع از نخست‌گویی اخبار مهم');
+  L.push('');
+  if (input.stats.rows.length === 0) {
+    L.push('_هنوز دادهٔ کافی نیست — آمار پس از چند روز ردیابی معنا پیدا می‌کند._');
+  } else {
+    L.push('| # | منبع اولیه | نخست‌گویی | سهم | تأخیر دنباله‌روها |');
+    L.push('| --- | --- | --- | --- | --- |');
+    input.stats.rows.slice(0, 15).forEach((r, i) => {
+      const lag = avgLagOf(input.scores, r.source);
+      L.push(`| ${faNum(i + 1)} | ${r.source} | ${faNum(r.n)} | ${faNum(r.share)}٪ | ${lag !== null ? `${faNum(lag)} دقیقه` : '—'} |`);
+    });
+    L.push('');
+    L.push(`**تفکیک اخبار مهم بین‌المللی (${faNum(input.intlStats.tracked)} داستان):**`);
+    if (input.intlStats.rows.length > 0) {
+      L.push(input.intlStats.rows.slice(0, 5).map((r, i) => `${faNum(i + 1)}. ${r.source} — ${faNum(r.share)}٪`).join('  \n'));
+    } else {
+      L.push('_داستان بین‌المللیِ مهم در این بازه ثبت نشد._');
+    }
+  }
+  L.push('');
+  L.push('## ۲) منابع جدیدِ امروزی — ارتقای خودکار به منابع ربات');
+  L.push('');
+  if (input.promotedToday.length === 0) {
+    L.push('_امروز نامزدی شرایط ارتقا (≥۳ روز مشاهده + امتیاز شواهد ≥۸ + فید سالم) را پیدا نکرد._');
+  } else {
+    for (const p of input.promotedToday) {
+      L.push(`- **${p.name}**${p.domain ? ` (${p.domain})` : ''} — شواهد: ${p.evidence}`);
+    }
+  }
+  L.push('');
+  L.push('## ۳) نامزدهای زیر نظر (۱۰ برتر از نظر شواهد)');
+  L.push('');
+  if (input.observingTop.length === 0) {
+    L.push('_نامزد فعالی در صف نیست._');
+  } else {
+    L.push('| # | نامزد | امتیاز | روزهای مشاهده | فید |');
+    L.push('| --- | --- | --- | --- | --- |');
+    input.observingTop.forEach((c, i) => {
+      L.push(`| ${faNum(i + 1)} | ${c.name}${c.domain ? ` (${c.domain})` : ''} | ${faNum(c.score)} | ${faNum(c.days)} | ${c.feedOk ? '✅' : '⏳'} |`);
+    });
+  }
+  L.push('');
+  L.push('## ۴) روش‌شناسی');
+  L.push('');
+  L.push('- نخستین منبع = قدیمی‌ترین مُهر زمانِ انتشار میان منابعِ حاملِ همان داستان؛ اگر قدیمی‌ترین ناشر خودش «به نقل از X» بگوید، منشأ X است؛ خبرِ آغازشده با بیانیه/توییت شخص، به خودِ شخص نسبت داده می‌شود.');
+  L.push('- داستان‌ها با خوشه‌بندی بین‌منبعی (پنجرهٔ ۴۸ ساعته، بازتر از چرخهٔ ۳ساعتهٔ ربات) شناسایی و در پنجرهٔ ۷روزهٔ آمار شمرده می‌شوند؛ آمار فقط داستان‌های چندمنبعی/ارجاع‌دار و مهم (امتیاز ≥۵۵) را می‌شمارد.');
+  L.push('- جست‌وجوی گستردهٔ گوگل‌نیوز مهم‌ترین داستان‌ها را در منابع بیرونی می‌یابد: اصلاح نخستین منبع و شاهد برای کشف منابع جدید.');
+  L.push('- ارتقای منبع فقط با: ≥۳ روز مشاهده، امتیاز شواهد ≥۸ (ارجاع×۳ + جست‌وجو×۲ + نخست‌گویی بیرونی×۴)، فیدِ سالمِ آزموده‌شده، نبودِ تکرار و سقف روزانه؛ افزودن فقط انتها-به-انتهاست و هیچ منبع موجود حذف/ویرایش نمی‌شود.');
+  return L.join('\n');
+}
+
+/** خلاصهٔ فشرده برای چت مدیر — حداکثر ~۱۲ خط (خالص) */
+export function buildNotifyText(input: { dateFa: string; stats: { tracked: number; rows: FirstShareRow[] }; promotedToday: Array<{ name: string; domain: string | null; evidence: string }>; observingTop: Array<{ name: string; score: number }> }): string {
+  const L: string[] = [`🔬 گزارش پژوهش — ${input.dateFa}`];
+  L.push('');
+  L.push(`چه کسی اول گفت؟ (${faNum(input.stats.tracked)} خبر مهم ردیابی‌شده):`);
+  if (input.stats.rows.length === 0) L.push('هنوز دادهٔ کافی نیست.');
+  else input.stats.rows.slice(0, 5).forEach((r, i) => L.push(`${faNum(i + 1)}. ${r.source} — ${faNum(r.share)}٪`));
+  L.push('');
+  L.push(input.promotedToday.length > 0
+    ? `✅ منبع جدید به ربات اضافه شد: ${input.promotedToday.map((p) => p.name).join('، ')}`
+    : 'امروز منبع جدیدی شرایط ارتقا نیافت.');
+  if (input.observingTop.length > 0) {
+    L.push(`👀 زیر نظر: ${input.observingTop.slice(0, 3).map((c) => `${c.name} (${faNum(c.score)})`).join('، ')}`);
+  }
+  return L.join('\n');
+}
+
+// ---------- بارگذاری/ذخیره ----------
+
+export function loadResearchState(path: string): ResearchState {
+  try {
+    if (!existsSync(path)) return emptyResearchState();
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as Partial<ResearchState>;
+    return {
+      version: 1,
+      stories: raw.stories && typeof raw.stories === 'object' ? raw.stories : {},
+      scores: raw.scores && typeof raw.scores === 'object' ? raw.scores : {},
+      candidates: raw.candidates && typeof raw.candidates === 'object' ? raw.candidates : {},
+      promotedLog: Array.isArray(raw.promotedLog) ? raw.promotedLog.slice(-500) : [],
+      statsHistory: Array.isArray(raw.statsHistory) ? raw.statsHistory.slice(-60) : [],
+      lastProvenanceAt: typeof raw.lastProvenanceAt === 'string' ? raw.lastProvenanceAt : undefined,
+      lastDiscoveryDateKey: typeof raw.lastDiscoveryDateKey === 'string' ? raw.lastDiscoveryDateKey : undefined,
+      metaCursor: Number.isFinite(raw.metaCursor) ? Math.max(0, Math.floor(Number(raw.metaCursor))) : 0,
+    };
+  } catch (e) {
+    console.error(`❌ خواندن ${path} ناموفق — از صفر شروع می‌کنیم (state پژوهش بازسازی می‌شود):`, e instanceof Error ? e.message : String(e));
+    return emptyResearchState();
+  }
+}
+
+export function saveResearchState(path: string, s: ResearchState): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify(s));
+  renameSync(tmp, path);
+}
+
+function loadSources(path: string): BotSource[] {
+  try {
+    const arr = JSON.parse(readFileSync(path, 'utf8')) as BotSource[];
+    return (Array.isArray(arr) ? arr : []).filter((s) => s && (s.platform === 'rss' || s.platform === 'telegram') && s.identifier);
+  } catch {
+    return [];
+  }
+}
+
+function tehranParts(now: number): { dateKey: string; hour: number; dateFa: string } {
+  const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const hh = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour12: false, hour: '2-digit' }).format(now));
+  let dateFa = '';
+  try {
+    dateFa = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'long' }).format(now);
+  } catch { dateFa = dateKey; }
+  return { dateKey, hour: hh, dateFa };
+}
+
+// ---------- اجرا ----------
+
+interface RunSummary {
+  mode: string;
+  fetched: number;
+  clusters: number;
+  storiesNew: number;
+  storiesSeen: number;
+  wideQueries: number;
+  wideHits: number;
+  candidatesNew: number;
+  promoted: string[];
+  reportFile: string;
+  notified: boolean;
+  error?: string;
+}
+
+export async function runResearch(): Promise<RunSummary> {
+  const summary: RunSummary = {
+    mode: 'provenance', fetched: 0, clusters: 0, storiesNew: 0, storiesSeen: 0,
+    wideQueries: 0, wideHits: 0, candidatesNew: 0, promoted: [], reportFile: '', notified: false,
+  };
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const tz = tehranParts(now);
+  const state = loadResearchState(RESEARCH_CFG.stateFile);
+  const srcs0 = loadSources(RESEARCH_CFG.sourcesFile);
+  const srcs = RESEARCH_CFG.maxFetchSources > 0 ? srcs0.slice(0, RESEARCH_CFG.maxFetchSources) : srcs0;
+
+  // حالت اجرا: دستی (پرچم) > خودکار (اولین اجرای بعد از ۴ بامداد تهران، روزانه)
+  const daily = RESEARCH_CFG.forceDaily
+    || (!RESEARCH_CFG.provenanceOnly && tz.hour >= 4 && state.lastDiscoveryDateKey !== tz.dateKey);
+  summary.mode = daily ? 'provenance+daily' : 'provenance';
+
+  // ═══ فاز ۱ — ردیابی منشأ: منابع → خوشهٔ بین‌منبعی → نخستین گوینده ═══
+  try {
+    const { items } = await fetchAllSources(srcs);
+    summary.fetched = items.length;
+    const windowStart = now - RESEARCH_CFG.windowHours * 3600_000;
+    const stampd = items.filter((it) =>
+      it.publishedAt && it.publishedAt.getTime() >= windowStart && (it.content || '').length >= 40);
+    const byId = new Map<string, BotItem>(stampd.map((it) => [it.id, it] as const));
+    const hItems: HourlyItem[] = stampd.map((it) => ({
+      id: it.id, source: it.sourceName, text: it.content, at: it.publishedAt!.toISOString(), cat: it.category,
+    }));
+    const clusters = mergeSimilarItems(hItems, 0.42);
+    summary.clusters = clusters.length;
+    const matchSince = now - RESEARCH_CFG.windowHours * 2 * 3600_000;
+    const updatedStories: ResearchStory[] = [];
+
+    for (const cl of clusters) {
+      // اعضا با مُهر زمان + خودِ BotItem (زبان/منطق/لینک) — از ids خوشه
+      const memberItems = cl.ids.map((id) => byId.get(id)).filter((b): b is BotItem => !!b);
+      if (memberItems.length === 0) continue;
+      const members: StoryMember[] = memberItems.map((b) => ({ source: b.sourceName, text: b.content, at: (b.publishedAt ?? new Date()).getTime() }));
+      const verdict = firstSourceOf(members);
+      const title = storyTitleOf(cl.text);
+      const existing = findExistingStory(state.stories, cl.text, matchSince);
+      const isNew = !existing;
+      const memberSources = [...new Set(memberItems.map((b) => b.sourceName))];
+      let story: ResearchStory;
+      if (isNew) {
+        story = {
+          key: storyKeyOf(cl.text),
+          title,
+          firstSource: verdict.first || '',
+          firstAt: verdict.firstAt ? new Date(verdict.firstAt).toISOString() : null,
+          viaAttribution: verdict.viaAttribution,
+          seenIn: [],
+          international: memberItems.some((b) => b.language !== 'fa' || b.region !== 'ایران'),
+          multi: verdict.multi,
+          importance: importanceScore(cl.text),
+          firstSeenAt: nowIso,
+          lastSeenAt: nowIso,
+        };
+        state.stories[story.key] = story;
+        summary.storiesNew += 1;
+      } else {
+        story = existing;
+        summary.storiesSeen += 1;
+      }
+      // اصلاح نخست‌گویی فقط با شاهدِ قوی‌تر (مُهر کهنه‌تر)؛ امتیازِ منبع قبلی با reassign بازپرداخت می‌شود
+      const prevFirstAt = story.firstAt ? Date.parse(story.firstAt) : null;
+      let prevFirst: string | undefined;
+      if (verdict.first && verdict.firstAt) {
+        if (!story.firstSource || story.firstSource === '' || prevFirstAt === null || verdict.firstAt < prevFirstAt) {
+          prevFirst = story.firstSource || undefined;
+          story.firstSource = verdict.first;
+          story.firstAt = new Date(verdict.firstAt).toISOString();
+          story.viaAttribution = verdict.viaAttribution;
+        }
+      }
+      story.multi = story.multi || verdict.multi;
+      story.importance = Math.max(story.importance, importanceScore(cl.text));
+      story.international = story.international || memberItems.some((b) => b.language !== 'fa' || b.region !== 'ایران');
+      story.lastSeenAt = nowIso;
+      for (const b of memberItems) if (!story.seenIn.includes(b.sourceName)) story.seenIn.push(b.sourceName);
+      const withUrl = memberItems.find((b) => b.url);
+      if (withUrl?.url) story.sampleUrl = withUrl.url;
+      // ── کارنامهٔ منابع — دقیقاً یک‌بار شمارش در عمر داستان + دلتاهای مجاز (ضد تورم) ──
+      const alreadyScored = !!story.scoredAt;
+      if (!alreadyScored && story.firstSource && story.firstAt) {
+        // نخستین شمارش: نخست‌گویی + همهٔ دنباله‌روهای کنونی
+        applyVerdictToScores(state.scores, {
+          first: story.firstSource,
+          firstAt: Date.parse(story.firstAt),
+          viaAttribution: story.viaAttribution,
+          earliestPublisher: verdict.earliestPublisher,
+          voice: verdict.voice,
+          multi: verdict.multi,
+        }, members, nowIso);
+        story.scoredAt = nowIso;
+        story.scoredSources = memberSources;
+      } else {
+        // داستانِ شمرده‌شده: (الف) منشأ عوض شد → فقط جابه‌جایی امتیاز نخست‌گویی؛ (ب) دنباله‌رو تازه → فقط همان
+        if (prevFirst && prevFirst !== story.firstSource) {
+          reassignFirstSource(state.scores, prevFirst, story.firstSource, nowIso);
+        }
+        const scoredBefore = new Set(story.scoredSources ?? []);
+        const lateMembers = members.filter((m) => !scoredBefore.has(m.source));
+        if (lateMembers.length > 0 && story.firstSource) {
+          applyLateMembersToScores(state.scores, story, lateMembers);
+          story.scoredSources = [...new Set([...(story.scoredSources ?? []), ...memberSources])];
+        }
+      }
+      // نامزد از ارجاع‌ها: منشأِ ارجاع‌شده که منبع ربات نیست → «معدن ارجاع‌ها»
+      for (const b of memberItems) {
+        for (const hit of extractAttributions(b.content)) {
+          if (!hit.outlet || hit.outlet === b.sourceName) continue;
+          if (isKnownSource(srcs0, { name: hit.outletEn || hit.outlet, domain: hit.domain ?? null, feedUrl: null })) continue;
+          if (isNonNewsDomain(hit.domain ?? null)) continue; // پادبند: دامنهٔ غیرخبری نامزد نمی‌شود
+          const before = Object.keys(state.candidates).length;
+          addCandidateEvidence(state, {
+            name: hit.outlet, domain: hit.domain ?? null, language: hit.known ? 'en' : 'fa',
+            kind: 'attrib', nowIso,
+          });
+          if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
+        }
+      }
+      updatedStories.push(story);
+    }
+    state.lastProvenanceAt = nowIso;
+
+    // ═══ فاز ۲ — جست‌وجوی گسترده: همان خبر در منابع بیرونی ═══
+    const existingDomains = sourceDomains(srcs0);
+    const widePool = updatedStories
+      .filter((s) => !s.wideSearchedAt && s.importance >= RESEARCH_CFG.wideImportanceMin && (s.international || s.multi))
+      .sort((a, b) => b.importance - a.importance)
+      .slice(0, RESEARCH_CFG.wideQueries);
+    for (const story of widePool) {
+      const q = buildSearchQuery(story.title);
+      story.wideSearchedAt = nowIso;
+      if (!q || q.length < 4) continue;
+      // تخریبِ سازگارانه: گوگل‌نیوزِ فارسی پرس‌وجوی چندواژه‌ای را سخت AND می‌گیرد و غالباً
+      // صفر نتیجه می‌دهد (یافتهٔ واقعی: «نتانیاهو آیزنکوت» = ۰، اما هر واژه جدا = ۷۴/۱۴)؛
+      // نردبان: پرس‌وجوی کامل → ۲ واژهٔ نخست → تک‌واژهٔ شناسه — تطبیق نهایی داستان را جدا می‌کند
+      const terms = q.split(' ').filter(Boolean);
+      const attempts = [q];
+      if (terms.length > 2) attempts.push(terms.slice(0, 2).join(' '));
+      if (terms.length > 1) attempts.push(terms[0]);
+      let hits: NewsSearchHit[] = [];
+      let lang = 'fa';
+      for (const attempt of attempts) {
+        if (!attempt || attempt.length < 4) continue;
+        lang = /^[a-z]/.test(attempt.split(' ')[0]) ? 'en' : 'fa';
+        const res = await httpGet(googleNewsSearchUrl(attempt, lang), 12_000, 'application/rss+xml,application/xml,*/*');
+        if (!res.ok) continue;
+        summary.wideQueries += 1;
+        hits = parseGoogleNewsXml(res.text, 30);
+        if (hits.length > 0) break;
+      }
+      if (hits.length === 0) continue;
+      for (const hit of hits) {
+        if (!hitMatchesStory(hit, story)) continue;
+        summary.wideHits += 1;
+        // مُهر کهنه‌تر در دامنهٔ بیرونی → اصلاح نخستین گوینده (امتیاز قبلی بازگشته)
+        if (hit.at && story.firstAt && hit.at < Date.parse(story.firstAt)) {
+          const prev = story.firstSource;
+          story.firstSource = hit.outletName;
+          story.firstAt = new Date(hit.at).toISOString();
+          story.viaAttribution = null;
+          reassignFirstSource(state.scores, prev, hit.outletName, nowIso);
+        }
+        if (existingDomains.has(hit.domain)) continue;
+        if (isNonNewsDomain(hit.domain)) continue; // سوشال‌مدیا/دانشنامه — داستان می‌سازد، منبعِ ربات نمی‌شود
+        const before = Object.keys(state.candidates).length;
+        addCandidateEvidence(state, { name: hit.outletName, domain: hit.domain, language: lang, kind: 'search', nowIso });
+        if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
+      }
+    }
+  } catch (e) {
+    summary.error = `provenance: ${e instanceof Error ? e.message : String(e)}`;
+    console.error('❌ فاز ردیابی منشأ شکست خورد (بقیهٔ اجرا ادامه می‌یابد):', summary.error);
+  }
+
+  // ═══ فاز ۳ — روزانه: کشف منبع، ارتقا، آمار، گزارش ═══
+  const promotedToday: Array<{ at: string; name: string; domain: string | null; evidence: string }> = [];
+  let reportMd = '';
+  if (daily) {
+    try {
+      const existingDomains = sourceDomains(srcs0);
+      // ۳-الف) جست‌وجوی متای چرخشی — کشف منابع جدید
+      const picked: Array<typeof META_QUERIES[number]> = [];
+      for (let i = 0; i < RESEARCH_CFG.metaQueries; i++) {
+        picked.push(META_QUERIES[(state.metaCursor + i) % META_QUERIES.length]);
+      }
+      state.metaCursor = (state.metaCursor + RESEARCH_CFG.metaQueries) % META_QUERIES.length;
+      for (const mq of picked) {
+        const res = await httpGet(googleNewsSearchUrl(mq.q, mq.lang), 12_000, 'application/rss+xml,application/xml,*/*');
+        if (!res.ok) continue;
+        for (const hit of parseGoogleNewsXml(res.text, 30)) {
+          if (existingDomains.has(hit.domain)) continue;
+          if (isNonNewsDomain(hit.domain)) continue; // سوشال‌مدیا/دانشنامه — نامزد منبع نمی‌شود
+          if (isKnownSource(srcs0, { name: hit.outletName, domain: hit.domain, feedUrl: null })) continue;
+          const before = Object.keys(state.candidates).length;
+          addCandidateEvidence(state, { name: hit.outletName, domain: hit.domain, language: mq.lang, region: mq.region, kind: 'search', nowIso });
+          if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
+        }
+      }
+      // ۳-ب) کاوش فید نامزدهای بی‌فید (سقف روزانه) — فقط نامزدِ شاهددار
+      let probed = 0;
+      const observing = Object.values(state.candidates)
+        .filter((c) => c.status === 'observing' && !c.feedOk && c.domain && candidateScore(c) >= 2)
+        .sort((a, b) => candidateScore(b) - candidateScore(a));
+      for (const c of observing) {
+        if (probed >= RESEARCH_CFG.feedProbes) break;
+        const { feedUrl } = await probeDomainFeed(c.domain as string);
+        probed += 1;
+        if (feedUrl) { c.feedUrl = feedUrl; c.feedOk = true; }
+      }
+      // ۳-پ) ارتقا — پنج شرط + سقف روزانه/کل؛ فقط append به sources.json
+      let currentSources = loadSources(RESEARCH_CFG.sourcesFile);
+      for (const c of Object.values(state.candidates)) {
+        if (shouldRejectCandidate(c, now)) {
+          c.status = 'rejected';
+          c.note = 'بی‌شاهد در ۱۴ روز / بیش از ۳۰ روز زیر نظر';
+          continue;
+        }
+        if (promotedToday.length >= RESEARCH_CFG.promotePerDay) break;
+        if (!shouldPromoteCandidate(c, now, {
+          minScore: RESEARCH_CFG.promoteMinScore, minDays: RESEARCH_CFG.promoteMinDays,
+          promotedToday: promotedToday.length, perDay: RESEARCH_CFG.promotePerDay,
+          totalSources: currentSources.length, maxSources: RESEARCH_CFG.maxSources,
+        })) continue;
+        if (isKnownSource(currentSources, { name: c.name, domain: c.domain, feedUrl: c.feedUrl })) continue;
+        const entry = buildPromotedSource(c);
+        currentSources = [...currentSources, entry];
+        c.status = 'promoted';
+        c.promotedAt = nowIso;
+        const logEntry = {
+          at: nowIso, name: entry.name, domain: c.domain,
+          evidence: `رجوع منابع دیگر: ${c.attribCredited} · دیده‌شدن در جست‌وجو: ${c.searchHits} · نخست‌گویی بیرونی: ${c.externalFirsts} · ${daysObservedOf(c, now)} روز زیر نظر`,
+        };
+        promotedToday.push(logEntry);
+        state.promotedLog.push(logEntry);
+      }
+      if (promotedToday.length > 0 && !RESEARCH_CFG.dry) {
+        writeFileSync(RESEARCH_CFG.sourcesFile, JSON.stringify(currentSources, null, 1) + '\n');
+      }
+      // ۳-ت) آمار + تاریخچه + گزارش
+      const statsAll = computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin });
+      const statsIntl = computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin, internationalOnly: true });
+      state.statsHistory.push({ dateKey: tz.dateKey, tracked: statsAll.tracked, top: statsAll.rows.slice(0, 10) });
+      if (state.statsHistory.length > 60) state.statsHistory = state.statsHistory.slice(-60);
+      const observingTop = Object.values(state.candidates)
+        .filter((c) => c.status === 'observing')
+        .map((c) => ({ name: c.name, domain: c.domain, score: candidateScore(c), days: daysObservedOf(c, now), feedOk: c.feedOk }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+      reportMd = buildReportMarkdown({
+        dateFa: tz.dateFa, dateKey: tz.dateKey,
+        stats: statsAll, intlStats: statsIntl,
+        scores: state.scores,
+        promotedToday,
+        observingTop,
+        totals: {
+          stories: Object.keys(state.stories).length,
+          sources: srcs0.length,
+          candidates: Object.values(state.candidates).filter((c) => c.status === 'observing').length,
+        },
+      });
+      if (RESEARCH_CFG.reportFile && !RESEARCH_CFG.dry) {
+        try {
+          mkdirSync(dirname(RESEARCH_CFG.reportFile), { recursive: true });
+          writeFileSync(RESEARCH_CFG.reportFile, reportMd);
+          summary.reportFile = RESEARCH_CFG.reportFile;
+        } catch (e) {
+          console.error('❌ نوشتن گزارش ناموفق:', e instanceof Error ? e.message : String(e));
+        }
+      } else {
+        summary.reportFile = '(dry-run — گزارش در کنسول)';
+      }
+      state.lastDiscoveryDateKey = tz.dateKey;
+    } catch (e) {
+      summary.error = `${summary.error ? `${summary.error} | ` : ''}daily: ${e instanceof Error ? e.message : String(e)}`;
+      console.error('❌ فاز روزانه شکست خورد:', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // ═══ فاز ۴ — هرس، ذخیره، اعلان مدیر ═══
+  trimStories(state.stories, RESEARCH_CFG.storyCap, 30 * 86_400_000, now);
+  if (!RESEARCH_CFG.dry) {
+    try {
+      saveResearchState(RESEARCH_CFG.stateFile, state);
+    } catch (e) {
+      summary.error = `${summary.error ? `${summary.error} | ` : ''}save: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+  if (daily && RESEARCH_CFG.notify) {
+    const token = (process.env.BALE_BOT_TOKEN || '').trim();
+    const chat = (process.env.BALE_ADMIN_CHAT || '').trim();
+    if (token && chat) {
+      try {
+        const text = buildNotifyText({
+          dateFa: tz.dateFa,
+          stats: computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin }),
+          promotedToday,
+          observingTop: Object.values(state.candidates)
+            .filter((c) => c.status === 'observing')
+            .map((c) => ({ name: c.name, score: candidateScore(c) }))
+            .sort((a, b) => b.score - a.score),
+        });
+        await baleApi(token, 'sendMessage', { chat_id: chat, text });
+        summary.notified = true;
+      } catch (e) {
+        console.error('❌ ارسال گزارش به مدیر ناموفق (اجرا ادامه می‌یابد):', e instanceof Error ? e.message : String(e));
+      }
+    } else {
+      console.log('ℹ️ اعلان مدیر خواسته شد اما BALE_BOT_TOKEN/BALE_ADMIN_CHAT تنظیم نیست');
+    }
+  }
+  summary.promoted = promotedToday.map((p) => p.name);
+  if (reportMd && RESEARCH_CFG.dry) {
+    console.log('\n===== پیش‌نمایش گزارش (dry-run) =====');
+    console.log(reportMd);
+    console.log('===== پایان پیش‌نمایش =====\n');
+  }
+  return summary;
+}
+
+if (import.meta.main) {
+  runResearch()
+    .then((s) => {
+      console.log('=== خلاصهٔ پژوهش ===');
+      console.log(JSON.stringify(s, null, 2));
+    })
+    .catch((e) => {
+      console.error('❌ خطای مهلک پژوهش:', e instanceof Error ? e.stack || e.message : e);
+      process.exitCode = 1;
+    });
+}

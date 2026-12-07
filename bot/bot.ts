@@ -651,6 +651,8 @@ export interface BotSource {
   region: string; // ایران | ...
   /** دستهٔ پیش‌فرض منبع (در نبود دسته‌بندی مدل) — از sources.json */
   category?: string;
+  /** اولویت منبع («عادی») — فیلد مدیریتی اپلیکیشن؛ موتور پژوهش هم هنگام ارتقا می‌نویسد */
+  priority?: string;
 }
 
 export interface BotItem {

@@ -1,0 +1,157 @@
+name: پژوهش — کشف منبع و ردیابی منشأ خبر (ساعتی + روزانه)
+
+# ── موتور پژوهش — خواستهٔ کاربر ۸ دسامبر ۲۰۲۶ (پرامپت کامل: docs/dec8-research-prompt.md) ──
+# «۱) تمامی منابع خبری موثق و غیرموثق خودکار اضافه شوند + هر روز جست‌وجوی هوشمند منابع جدید؛
+#  ۲) هر خبر در منابع دیگر هم شناسایی شود و از ذکر منبع («به نقل از…») اولین گوینده پیدا شود؛
+#  ۳) آمار بدهد: فلان درصد اخبار مهم بین‌المللی را فلان سایت یا توییت‌زننده نخست گفته؛
+#  ۴) منابع مطلعِ یافته‌شده خودکار وارد منابع ربات شوند.»
+#
+# معماری — کاملاً مستقل از چرخهٔ ~۱۰دقیقه‌ای bale-bot.yml (بدون تصادم):
+# • پژوهش هرگز به bot/state.json نمی‌نویسد و هرگز به کانال کاربر چیزی نمی‌فرستد (فقط چت مدیر).
+# • حافظهٔ پژوهش روی شاخهٔ اختصاصی «research-state» (تنها فایل bot/research.json) — همان الگوی
+#   تک‌کامیتیِ bot-state: force-push بدون رشد تاریخچه؛ main پاک می‌ماند.
+# • main فقط دو چیز از پژوهش می‌گیرد (حداکثر ~۱ کامیت/روز): bot/sources.json (فقط append —
+#   ارتقای خودکار منابع) و bot/research/last-report.md (گزارش فارسی «چه کسی اول گفت؟»).
+# • ریتم: هر ساعت ردیابی منشأ (کرون :47 — دور از دقیقه‌های ۳/۱۳/۲۳/۳۳/۴۳/۵۳ ربات)؛ بخش
+#   روزانه (کشف منبع + ارتقا + آمار + گزارش) با اولین اجرای بعد از ۴ بامداد تهران خودکار
+#   روشن می‌شود — پاسدار lastDiscoveryDateKey درون state پژوهش تکرار روزانه را می‌بندد؛
+#   کرونِ گیتهاب هم اگر لرزید، اجرای ساعتیِ بعد همان کار را می‌کند (۴۸h پنجرهٔ ردیابی =
+#   هیچ داستانی گم نمی‌شود).
+# • سهمیهٔ گیتهاب: ریپو عمومی → دقایق رانر رایگان و نامحدود (همان نتیجهٔ ممیزی bale-bot.yml)؛
+#   بارِ این ورک‌فلو ~۲۴ اجرای ۳-۶ دقیقه‌ای در شبانه‌روز.
+
+on:
+  schedule:
+    - cron: '47 * * * *' # هر ساعت، دقیقهٔ ۴۷ — دور از رأس ساعت و از ریتم ۱۰دقیقه‌ای ربات
+  workflow_dispatch:
+    inputs:
+      daily:
+        description: 'اجرای کامل بخش روزانه (کشف منبع + ارتقا + آمار + گزارش)'
+        type: boolean
+        default: false
+      provenance_only:
+        description: 'فقط ردیابی منشأ (بدون بخش روزانه)'
+        type: boolean
+        default: false
+      notify:
+        description: 'ارسال گزارش به چت مدیر (نیازمند BALE_ADMIN_CHAT)'
+        type: boolean
+        default: false
+
+concurrency:
+  # همهٔ اجراها در یک گروه صف می‌شوند (سریال) — state تک‌خطی و بی‌تصادم باقی می‌ماند؛
+  # رانِ هم‌زمان دو نسخهٔ fork‌شدهٔ research.json یعنی از دست رفتن نامزدها/شمارندها.
+  group: research-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: write # ثبت research-state + کامیت منابع/گزارش به main
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25 # ردیابی ~۳-۵ دقیقه + روزانه (کشف فید) تا چند دقیقه — حاشیهٔ کامل
+    steps:
+      - name: دریافت ریپو
+        uses: actions/checkout@v4
+
+      # ── بارگذاری حافظهٔ پژوهش از شاخهٔ research-state (الگوی bot-state) — اگر شاخه هست اما
+      #    بارگذاری نشد، اجرا عمداً متوقف می‌شود: از دست دادن یک اجرای پژوهشی بهتر از بازنویسی
+      #    شمارنده‌های «چه کسی اول گفت» با state صفر است (سکوت = داده می‌ماند). ──
+      - name: بارگذاری حافظهٔ پژوهش از شاخهٔ research-state
+        id: load-state
+        run: |
+          REF=$(git ls-remote origin refs/heads/research-state | cut -f1)
+          if [ -z "$REF" ]; then
+            echo "شاخهٔ research-state هنوز ساخته نشده — اولین اجرا؛ state از صفر ساخته می‌شود"
+          elif git fetch --depth=1 origin research-state 2>/dev/null \
+            && git show FETCH_HEAD:bot/research.json > bot/research.json 2>/dev/null \
+            && [ -s bot/research.json ]; then
+            echo "research.json زنده از شاخهٔ research-state بارگذاری شد ($REF)"
+          else
+            echo "::error::شاخهٔ research-state موجود است اما بارگذاری نشد — برای حفظ شمارنده‌ها این اجرا متوقف می‌شود؛ ساعت بعد دوباره تلاش می‌کند"
+            exit 1
+          fi
+
+      - name: نصب Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: نصب وابستگی‌ها
+        run: bun install --frozen-lockfile
+
+      # ── اجرای موتور پژوهش (bot/research.ts) —
+      #    RESEARCH_FORCE_DAILY / RESEARCH_PROVENANCE_ONLY از ورودی دستی؛ RESEARCH_NOTIFY
+      #    اختیاری؛ حالت خودکار: ردیابی همیشه + روزانه بعد از ۴ بامداد تهران یک‌بار در شبانه‌روز.
+      #    (REST dispatch بولین را گاهی «true» رشته‌ای می‌دهد — هر دو صورت مقایسه می‌شود) ──
+      - name: اجرای موتور پژوهش (ردیابی منشأ + کشف منبع)
+        env:
+          RESEARCH_STATE_FILE: bot/research.json
+          RESEARCH_REPORT_FILE: bot/research/last-report.md
+          RESEARCH_FORCE_DAILY: ${{ (inputs.daily == true || inputs.daily == 'true') && '1' || '' }}
+          RESEARCH_PROVENANCE_ONLY: ${{ (inputs.provenance_only == true || inputs.provenance_only == 'true') && '1' || '' }}
+          RESEARCH_NOTIFY: ${{ (inputs.notify == true || inputs.notify == 'true') && '1' || '' }}
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }} # فقط برای پیام گزارش به مدیر
+          BALE_ADMIN_CHAT: ${{ secrets.BALE_ADMIN_CHAT }}
+        run: bun bot/research.ts
+
+      # ── ثبت حافظهٔ پژوهش در شاخهٔ research-state — تک‌کامیت با force-push (plumbing، بدون
+      #    جابه‌جایی working tree)؛ blob یکسان = push لازم نیست؛ سه‌تلاشی مثل bot-state. ──
+      - name: ثبت حافظهٔ پژوهش در شاخهٔ research-state
+        if: ${{ !cancelled() && steps.load-state.outcome == 'success' }}
+        run: |
+          git config user.name "raadban-research"
+          git config user.email "research@users.noreply.github.com"
+          if [ ! -s bot/research.json ]; then
+            echo "::warning::bot/research.json خالی/گم است — چیزی ثبت نمی‌شود"
+            exit 0
+          fi
+          BLOB=$(git hash-object -w bot/research.json)
+          git fetch --depth=1 origin research-state 2>/dev/null || true
+          PREV=$(git rev-parse FETCH_HEAD:bot/research.json 2>/dev/null || true)
+          if [ "$PREV" = "$BLOB" ]; then
+            echo "research.json تغییری نکرد — push لازم نیست"
+            exit 0
+          fi
+          TREE_BOT=$(printf '100644 blob %s\tresearch.json\n' "$BLOB" | git mktree)
+          TREE_ROOT=$(printf '040000 tree %s\tbot\n' "$TREE_BOT" | git mktree)
+          COMMIT=$(git commit-tree "$TREE_ROOT" -m "research $(date -u +'%Y-%m-%dT%H:%MZ')")
+          for ATTEMPT in 1 2 3; do
+            if git push --force origin "$COMMIT:refs/heads/research-state"; then
+              echo "research.json در تلاش $ATTEMPT ثبت شد"
+              exit 0
+            fi
+            echo "::warning::push research-state در تلاش $ATTEMPT ناموفق بود — ۱۵ ثانیه بعد دوباره"
+            sleep 15
+          done
+          echo "::error::ثبت research-state پس از سه تلاش ناموفق — ساعت بعد state کهنه می‌خواند؛ رسیدگی شود"
+          exit 1
+
+      # ── کامیت منابع ارتقایافته + گزارش روزانه به main — فقط اگر تغییر کردند؛
+      #    pull --rebase برای هم‌نشینی با ویرایش‌های دستی کاربر روی sources.json؛ سه‌تلاشی. ──
+      - name: کامیت منابع/گزارش جدید به main (فقط در صورت تغییر)
+        run: |
+          git config user.name "raadban-research"
+          git config user.email "research@users.noreply.github.com"
+          if git diff --quiet -- bot/sources.json bot/research/last-report.md 2>/dev/null \
+            && [ ! -f bot/research/last-report.md ]; then
+            echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
+            exit 0
+          fi
+          if git diff --quiet -- bot/sources.json bot/research/last-report.md; then
+            echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
+            exit 0
+          fi
+          git add bot/sources.json bot/research/last-report.md
+          MSG="research: کشف/ارتقای منبع + گزارش «چه کسی اول گفت؟» — $(date -u +'%Y-%m-%d')"
+          for ATTEMPT in 1 2 3; do
+            if git pull --rebase origin main; then
+              if git push origin HEAD:main; then
+                echo "کامیت پژوهش به main ثبت شد (تلاش $ATTEMPT)"
+                exit 0
+              fi
+            fi
+            echo "::warning::push به main در تلاش $ATTEMPT ناموفق بود — ۱۵ ثانیه بعد دوباره"
+            sleep 15
+          done
+          echo "::error::کامیت main پس از سه تلاش ناموفق — ساعت بعد دوباره می‌کوشد (تغییرات کار محفوظ‌اند)"
+          exit 1

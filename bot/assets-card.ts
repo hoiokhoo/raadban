@@ -132,7 +132,9 @@ export function assetsSectionsOf(quotes: Quote[], macro: MacroStats): AssetsSect
     .map(assetsRowOf);
   if (gold.length > 0) sections.push({ title: 'طلا و سکه', rows: gold });
 
-  const rest = ['usd', 'tedpix', 'btc', 'oil_brent']
+  // ۱۰ دسامبر — «قیمت جهانی نفت/بیت‌کوین»: بیت‌کوین جهانی (دلار — کوین‌گیکو/کوین‌بیس)
+  // و نفت WTI (خام آمریکا) کنار برنت؛ ردیف غایب صادقانه نمی‌آید
+  const rest = ['usd', 'tedpix', 'btc', 'btc_global', 'oil_brent', 'oil_wti']
     .map((k) => quotes.find((q) => q.key === k))
     .filter((q): q is Quote => Boolean(q))
     .map(assetsRowOf);

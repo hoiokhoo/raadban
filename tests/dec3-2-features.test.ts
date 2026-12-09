@@ -222,15 +222,22 @@ describe('کیفیت کارت قیمت خودرو — متن درشت‌تر (خ
   });
 });
 
-// ---------- (۶) اطلاعیهٔ فروش — فقط متن + بخشنامه در آخر ----------
+// ---------- (۶) اطلاعیهٔ فروش — کارت تصویری + بخشنامه (بازگشت ۱۰ دسامبر) ----------
 
-describe('اطلاعیهٔ فروش خودرو — متن خالص + لینک بخشنامه (خواستهٔ ۳ دسامبر)', () => {
-  test('هیچ کارت تصویری — فقط پیام متنی', () => {
+describe('اطلاعیهٔ فروش خودرو — کارت تصویری اول + پشتیبان متنی (خواستهٔ ۱۰ دسامبر: «از حالت عکس در اومدن! درستشون کن»)', () => {
+  test('کارت بنفش «متن کامل» اول + لینک‌ها در کپشن + پشتیبان متنی کامل', () => {
     const start = SRC.indexOf('export async function runSaleAlerts');
     const end = SRC.indexOf('// ---------- پیام‌های روزانه', start);
     const block = SRC.slice(start, end);
-    expect(block).not.toContain('renderFullTextCardPages');
-    expect(block).not.toContain('sendBalePhotoBytes');
+    // کارت تصویری بازگشت — خواستهٔ ۱۰ دسامبر (فرمان متن‌سادگیِ ۳ دسامبر لغو شد)
+    expect(block).toContain('renderFullTextCardPages');
+    expect(block).toContain("title: 'اطلاعیه فروش خودرو'");
+    expect(block).toContain('sendBalePhotoBytes(CFG.token, t, salePages.pages[pi]!.png');
+    // لینک‌های قابل‌کلیک در کپشن عکس — سامانهٔ فروش + بخشنامه (خواستهٔ ۳ دسامبر حفظ شد)
+    expect(block).toContain('لینک فروش/ثبت‌نام: ${portal.url}');
+    expect(block).toContain('📎 بخشنامه: https://t.me/${p.dataPost}');
+    // پشتیبان متنی کامل — شکست رندر/ارسال هیچ اطلاعیه‌ای را گم نمی‌کند
+    expect(block).toContain('if (!saleCardOk) {');
     expect(block).toContain('sendBaleMessage(CFG.token, t, msg)');
   });
 

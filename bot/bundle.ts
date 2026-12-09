@@ -49,6 +49,40 @@ export function shouldFlushBundle(lastBundleAt: string | undefined, now: number,
   return now - t >= minMinutes * 60_000;
 }
 
+// ---------- هرس کهنگی صف انتشار (۱۰ دسامبر — ارتقای هوشمندانه) ----------
+// یافتهٔ زندهٔ ۸-۹ دسامبر از لاگ تولید: سقف روزانهٔ انتشار (۲۰۰) تا عصر پُر می‌شود و صف
+// پشت آن تا ۶۱۵+ می‌رود؛ «مازاد به فردا به‌تعویق» یعنی انتشارِ خبرِ ۲۰+ ساعته که دیگر
+// خبر نیست، و سرریز سقف ۹۰۰ با splice خبرِ تازه‌تر را حذف می‌کرد (تنها نقطهٔ حذف قطعی).
+// حالا موردِ کهنه‌تر از TTL صادقانه از صفِ «انتشار» حذف می‌شود — خبر در آرشیو روزانهٔ
+// تحلیل می‌ماند (هیچ دادهٔ تحلیلی از دست نمی‌رود)؛ فقط انتشارِ دیرهنگام رها می‌شود و
+// خبر تازه دیگر با splice قربانی سرریز نمی‌شود. خالص و تست‌پذیر.
+
+/** آیا مورد صف از TTL گذشته است؟ — مورد بدون مُهر queuedAt (state نسخه‌های قدیمی)
+ *  کهنده فرض می‌شود: اولین چرخهٔ پس از استقرار صفِ مانده را یک‌جا پاک می‌کند.
+ *  TTL صفر = هرس خاموش. خالص تست‌پذیر. */
+export function isStaleBundleItem(item: BundleItem, ttlHours: number, nowMs: number = Date.now()): boolean {
+  if (!Number.isFinite(ttlHours) || ttlHours <= 0) return false;
+  const at = Date.parse(item.queuedAt || '');
+  if (!Number.isFinite(at)) return true;
+  return nowMs - at > ttlHours * 3_600_000;
+}
+
+/** هرس موارد کهنهٔ صف — ترتیب موارد سالم حفظ می‌شود. خالص تست‌پذیر. */
+export function pruneStaleBundleItems(
+  items: BundleItem[],
+  ttlHours: number,
+  nowMs: number = Date.now(),
+): { kept: BundleItem[]; dropped: number } {
+  if (!Number.isFinite(ttlHours) || ttlHours <= 0) return { kept: items, dropped: 0 };
+  const kept: BundleItem[] = [];
+  let dropped = 0;
+  for (const it of items) {
+    if (isStaleBundleItem(it, ttlHours, nowMs)) dropped++;
+    else kept.push(it);
+  }
+  return { kept, dropped };
+}
+
 // ---------- اسلات‌های قطعی بسته‌ها (خواستهٔ کاربر ۱۲ نوامبر ۲۰۲۶) ----------
 
 /** کلید اسلات تکرارشونده — هر periodMin دقیقه با آغاز offsetMin از نیمه‌شب (به وقت کانال).

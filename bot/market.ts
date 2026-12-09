@@ -6,9 +6,11 @@
  *
  * منابع (به ترتیب اولویت — خواستهٔ صریح کاربر):
  *   دلار و بیت‌کوین: نوبیتکس (api.nobitex.ir) → پشتیبان: tgju
+ *   بیت‌کوین جهانی (دلار): کوین‌گیکو → پشتیبان: کوین‌بیس (خواستهٔ ۱۰ دسامبر: «قیمت جهانی نفت/بیت‌کوین»)
  *   طلا و سکه: tgju آنلاین (call1.tgju.org/ajax.json)
  *   شاخص بورس: سایت بورس (tsetmc) → پشتیبان: tgju («نشد از سایتهای جایگزین»)
- *   نفت برنت: tgju (oil_brent)
+ *   نفت برنت: tgju (oil_brent) → پشتیبان: stooq
+ *   نفت WTI (خام آمریکا): tgju (نماد oil) → پشتیبان: stooq (cl.f) — خواستهٔ ۱۰ دسامبر
  *   خودرو: کانال‌های خبری خودرو در تلگرام (t.me/s/… — فرمت «مدل⬅️قیمت»)
  *
  * صراحت: هر منبعی که پاسخ نداد صادقانه «دریافت نشد» می‌آید؛ هیچ عدد ساختگی.
@@ -215,6 +217,50 @@ export function parseNobitexStats(json: string): NobitexStats {
   } catch {
     return out;
   }
+}
+
+// ---------- قیمت جهانی بیت‌کوین (دلار) — خواستهٔ کاربر ۱۰ دسامبر ۲۰۲۶: «قیمت جهانی
+//    نفت/بیت‌کوین میخوام باشه» — جدا از قیمت تومانی نوبیتکس؛ منابع جهانی بی‌کلید ----------
+
+export interface GlobalBtc { usd: number; changePct24h?: number; srcLabel: string }
+
+/** پارس api.coingecko.com simple/price — پاسخ: {"bitcoin":{"usd":123456.78,"usd_24h_change":1.23}}
+ *  خالص تست‌پذیر؛ نامعتبر → null */
+export function parseCoinGeckoBtc(json: string): GlobalBtc | null {
+  try {
+    const o = JSON.parse(json) as { bitcoin?: { usd?: number; usd_24h_change?: number } };
+    const usd = num(String(o?.bitcoin?.usd ?? ''));
+    if (usd === null || usd <= 0) return null;
+    const chg = o?.bitcoin?.usd_24h_change;
+    return {
+      usd,
+      ...(typeof chg === 'number' && Number.isFinite(chg) ? { changePct24h: Math.round(chg * 100) / 100 } : {}),
+      srcLabel: 'CoinGecko',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** پارس api.coinbase.com/v2/prices/BTC-USD/spot — پاسخ: {"data":{"amount":"123456.78"}}
+ *  پشتیبان بی‌کلید کوین‌گیکو (بدون درصد ۲۴ساعته — درصد از snapshot دیروز ساعت ۱۵ می‌آید). خالص. */
+export function parseCoinbaseSpot(json: string): GlobalBtc | null {
+  try {
+    const o = JSON.parse(json) as { data?: { amount?: string } };
+    const usd = num(o?.data?.amount);
+    if (usd === null || usd <= 0) return null;
+    return { usd, srcLabel: 'Coinbase' };
+  } catch {
+    return null;
+  }
+}
+
+/** پارس CSV عمومی stooq — نمونهٔ نفتی: «Symbol,Date,Time,Open,High,Low,Close,Volume» → close
+ *  (cb.f = برنت، cl.f = WTI خام آمریکا). خالص تست‌پذیر؛ نامعتبر → null */
+export function parseStooqClose(text: string): number | null {
+  const line = (text || '').trim().split('\n')[1] || '';
+  const close = num(line.split(',')[6]);
+  return close !== null && close > 5 ? close : null;
 }
 
 // ---------- شاخص بورس (tsetmc — سایت خود بورس؛ خواستهٔ کاربر) ----------
@@ -720,6 +766,18 @@ export async function fetchMarketData(opts: FetchMarketOpts = {}): Promise<Marke
   const qBrent = tgjuQuote(tgjuCur, 'oil_brent', brentUsd, 'نفت برنت', 'usd', '🛢');
   if (qBrent) quotes.push(qBrent); else failures.push('برنت: در tgju یافت نشد');
 
+  // ── نفت WTI (خام آمریکا — جهانی) — خواستهٔ ۱۰ دسامبر؛ tgju (نماد oil = نفت خام آمریکا) → پشتیبان stooq (cl.f) ──
+  //    نمادِ tgju «oil» با کلید کوتیشن «oil_wti» (ثابت در پیام/کارت/snapshot) جدا شده است.
+  const wtiTgju = num(tgjuCur.oil?.p);
+  if (wtiTgju !== null && wtiTgju > 0) {
+    quotes.push({
+      key: 'oil_wti', title: 'نفت WTI (خام آمریکا)', value: wtiTgju, unit: 'usd', srcLabel: 'tgju', emoji: '🛢',
+      changePct: tgjuChangePct(tgjuCur.oil),
+    });
+  } else {
+    failures.push('WTI: در tgju یافت نشد');
+  }
+
   const btcUsd = num(tgjuCur['crypto-bitcoin']?.p);
   const usdTgju = rialToToman(num(tgjuCur.price_dollar_rl?.p));
   const tedpixTgju = num(tgjuCur.bourse?.p);
@@ -796,15 +854,51 @@ export async function fetchMarketData(opts: FetchMarketOpts = {}): Promise<Marke
     try {
       const st = await get('https://stooq.com/q/l/?s=cb.f&f=sd2t2ohlcv&h&e=csv', timeoutMs);
       if (st.ok && st.text) {
-        const line = st.text.trim().split('\n')[1] || '';
-        const cols = line.split(',');
-        const close = num(cols[6]);
-        if (close && close > 5) {
+        const close = parseStooqClose(st.text);
+        if (close !== null) {
           sources.add('stooq');
           quotes.push({ key: 'oil_brent', title: 'نفت برنت', value: close, unit: 'usd', srcLabel: 'stooq', emoji: '🛢' });
         }
       }
     } catch { /* صادقانه دریافت نشد می‌ماند */ }
+  }
+
+  // ── ۴٫۵) نفت WTI — پشتیبان stooq (cl.f = خام آمریکا) — خواستهٔ ۱۰ دسامبر ۲۰۲۶ ──
+  if (!quotes.some((q) => q.key === 'oil_wti')) {
+    try {
+      const st = await get('https://stooq.com/q/l/?s=cl.f&f=sd2t2ohlcv&h&e=csv', timeoutMs);
+      if (st.ok && st.text) {
+        const close = parseStooqClose(st.text);
+        if (close !== null) {
+          sources.add('stooq');
+          quotes.push({ key: 'oil_wti', title: 'نفت WTI (خام آمریکا)', value: close, unit: 'usd', srcLabel: 'stooq', emoji: '🛢' });
+        }
+      }
+    } catch { /* صادقانه دریافت نشد می‌ماند */ }
+  }
+
+  // ── ۴٫۷) بیت‌کوین جهانی (دلار) — خواستهٔ ۱۰ دسامبر: کوین‌گیکو → پشتیبان کوین‌بیس ──
+  if (!quotes.some((q) => q.key === 'btc_global')) {
+    let gBtc: GlobalBtc | null = null;
+    try {
+      const cg = await get('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true', timeoutMs);
+      if (cg.ok && cg.text) gBtc = parseCoinGeckoBtc(cg.text);
+    } catch { /* پشتیبان پایین */ }
+    if (!gBtc) {
+      try {
+        const cb = await get('https://api.coinbase.com/v2/prices/BTC-USD/spot', timeoutMs);
+        if (cb.ok && cb.text) gBtc = parseCoinbaseSpot(cb.text);
+      } catch { /* صادقانه دریافت نشد می‌ماند */ }
+    }
+    if (gBtc) {
+      sources.add(gBtc.srcLabel);
+      quotes.push({
+        key: 'btc_global', title: 'بیت‌کوین جهانی', value: gBtc.usd, unit: 'usd',
+        srcLabel: gBtc.srcLabel, emoji: '🌐', changePct: gBtc.changePct24h,
+      });
+    } else {
+      failures.push('بیت‌کوین جهانی: کوین‌گیکو و کوین‌بیس هر دو در دسترس نبودند');
+    }
   }
 
   // ۵) خودرو — کانال‌های خبری خودرو (فهرست‌های «مدل⬅️قیمت» — کف بازار به اعلام کانال)
@@ -946,7 +1040,7 @@ export function formatMarketMessage(quotes: Quote[], prev?: PriceSnapshot, prevD
     for (const c of gold) L.push(`• ${line(c)}`);
     L.push('');
   }
-  for (const key of ['usd', 'tedpix', 'btc', 'oil_brent']) {
+  for (const key of ['usd', 'tedpix', 'btc', 'btc_global', 'oil_brent', 'oil_wti']) {
     const q = withDelta.find((x) => x.key === key);
     if (q) L.push(`${q.emoji} <b>${line(q)}</b>`);
   }
@@ -965,7 +1059,7 @@ export function formatAssetsMessage(quotes: Quote[], prev?: PriceSnapshot, prevD
     for (const c of gold) L.push(`• ${xmlEsc(c.title)}: ${formatMoney(c.value, c.unit)} (${formatPct(c.changePct)})${c.officialToman ? ` | بانکی (بهار آزادی): ${formatMoney(c.officialToman, 'toman')}` : ''}`);
     L.push('');
   }
-  for (const key of ['usd', 'tedpix', 'btc', 'oil_brent']) {
+  for (const key of ['usd', 'tedpix', 'btc', 'btc_global', 'oil_brent', 'oil_wti']) {
     const q = withDelta.find((x) => x.key === key);
     if (q) L.push(`${q.emoji} <b>${xmlEsc(q.title)}: ${formatMoney(q.value, q.unit)} (${formatPct(q.changePct)})</b>${q.officialToman ? ` — مرکز مبادله: ${formatMoney(q.officialToman, 'toman')}` : ''}`);
   }

@@ -100,7 +100,7 @@ import {
   type SourceHealth,
   type AdminHealth,
 } from './admin-alerts';
-import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, type BundleItem } from './bundle';
+import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type IntakeOpts, type LearnedTopic } from './news-intake';
 import { cutAtSentence, needsTranslationLang } from './lang';
 import {
@@ -351,6 +351,11 @@ const CFG = {
   // سقف روزانهٔ انتشار خبر (ممیزی ۲۷ نوامبر — «حجم اخبارمون خیلی زیاده»): سپر سوم پس از
   // گیت اهمیت و سقف هر اسلات؛ مازاد صف به روز بعد می‌ماند (حذف نمی‌شود — «خبری از قلم نمی‌افتد»)
   newsDailyMaxItems: Math.max(24, Math.min(400, Number(process.env.NEWS_DAILY_MAX_ITEMS ?? 96) || 96)),
+  // ── هرس کهنگی صف انتشار (۱۰ دسامبر): یافتهٔ زندهٔ ۸-۹ دسامبر — سقف روزانه تا عصر پُر می‌شود
+  //    و صف پشت آن تا ۶۱۵+ می‌رود؛ «به فردا به‌تعویق» یعنی انتشار خبر ۲۰+ ساعته که دیگر
+  //    خبر نیست، و سرریز سقف ۹۰۰ با splice خبرِ تازه را حذف می‌کرد. مورد کهنه‌تر از این
+  //    TTL صادقانه از صف «انتشار» حذف می‌شود (در آرشیو روزانهٔ تحلیل می‌ماند). ۰ = خاموش. ──
+  newsQueueTtlHours: Math.max(0, Math.min(48, Number(process.env.NEWS_QUEUE_TTL_HOURS ?? 12) || 0)),
   // سقف موارد هر کارت توییت‌های کلیدواژه‌ایِ همان چرخه («بلافاصله») — ۸ دسامبر حذف شد؛
   // بستهٔ ۲-۳ساعتهٔ توییت حذف شد (خواستهٔ ۳ دسامبر: فقط کلیدواژه‌ای‌ها، بلافاصله)
   tweetBundleMaxItems: Math.max(4, Math.min(60, Number(process.env.TWEET_BUNDLE_MAX_ITEMS || 16) || 16)),
@@ -1841,7 +1846,7 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
     if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
     form.append('photo', new Blob([dl.bytes as BlobPart], { type: dl.contentType || 'image/jpeg' }), 'photo.jpg');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
+    const timer = setTimeout(() => controller.abort(), 60_000); // (۱۰ دسامبر) ۳۰→۶۰ — آپلود به بله از رانر آمریکا در پیک کند است
     try {
       const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
       const text = await res.text().catch(() => '');
@@ -1862,10 +1867,27 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
   return { ok: false, error: 'آپلود عکس پس از ۳ تلاش ناموفق بود' };
 }
 
+/** آستانهٔ ترنسکد PNG→JPEG — کارت‌های ۲×/۳× (خواستهٔ کیفیت ۲۴-۲۵ نوامبر) تا ~۶MB PNG
+ *  می‌شوند و آپلودشان به بله در تایم‌آوت ۳۰-۶۰ ثانیه‌ای می‌سوخت (یافتهٔ زندهٔ ۹ دسامبر:
+ *  «timeout آپلود کارت» → هواشناسی به متن برگشته بود). JPEG در همان تراکم ۳× حدود ۱۰×
+ *  کوچکتر است و شارپ‌ness با زوم حفظ می‌شود (کیفیت ۹۲ + mozjpeg). خالص تست‌پذیر. */
+export const PHOTO_JPEG_TRANSCODE_MIN = 1_500_000;
+
+/** آیا این تصویر باید پیش از آپلود به JPEG تبدیل شود؟ — فقط PNGهای بزرگ (کارت‌های
+ *  رندرشدهٔ محلی)؛ عکس‌های دانلودشدهٔ ژپگ و گیف دست‌نخورده می‌مانند. خالص تست‌پذیر. */
+export function planPhotoTranscode(byteLength: number, mime: string): boolean {
+  return mime === 'image/png' && byteLength >= PHOTO_JPEG_TRANSCODE_MIN;
+}
+
 /** آپلود مستقیم بایت‌های تصویر (کارت رندرشدهٔ محلی) به sendPhoto بله —
  *  تلاش تا ۳ بار: خطای گذرای ۵xx سرور آپلود بله («Internal Error: failed to upload file bytes» —
  *  یافتهٔ ۱۶ نوامبر از لاگ تولید: آپلود گاهی به‌صورت گذرا ۵۰۰ می‌دهد و بدون تلاش مجدد، کارت همان
- *  مقصد را از دست می‌دهد) + احترام به ۴۲۹؛ کپشن HTML و بازگشت به کپشن ساده؛ شکست شفاف */
+ *  مقصد را از دست می‌دهد) + احترام به ۴۲۹؛ کپشن HTML و بازگشت به کپشن ساده؛ شکست شفاف.
+ *  (۱۰ دسامبر) PNG بزرگ → JPEG پیش از آپلود: کارت ۳× هواشناسی ۵٫۹MB PNG شد و هر سه تلاشِ
+ *  ۳۰ثانیه‌ایِ آپلود timeout خورد → پیام متنی می‌رفت و state «card» می‌نوشت (هواشناسی از حالت
+ *  عکس خارج شده بود!). JPEG ۹۲ همان رزولوشن ۳× را با ~۱۰× حجم کمتر می‌فرستد و شارپ‌بودن
+ *  با زوم را حفظ می‌کند؛ تایم‌آوت هم متناسب با حجم ۶۰ ثانیه شد (آپلود به سرور ایرانی از رانر
+ *  آمریکا در پیک شب کند است). */
 // (۶ دسامبر) replyMarkup — کیبورد درون‌خطی زیر کارت جنگ (بازخورد دکمه‌ای)؛ خطای markup
 // در بله = همان تلاش مجدد بدون دکمه — کارت هرگز قربانیِ دکمه نمی‌شود.
 export async function sendBalePhotoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, mime = 'image/png', replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
@@ -1874,15 +1896,36 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
   const cap = (caption || '').trim().slice(0, 1024);
   let lastErr = '';
   let markupDropped = false; // بلهٔ قدیمی markup را نپذیرفت → آپلود بدون دکمه
+  // ── ترنسکد یک‌باره پیش از حلقهٔ تلاش — یک بار تبدیل، سه بار استفاده ──
+  let uploadBytes = bytes as Uint8Array;
+  let uploadMime = mime;
+  let uploadName = filename;
+  if (planPhotoTranscode(bytes.length, mime)) {
+    try {
+      const sharp = (await import('sharp')).default;
+      const jpeg = await sharp(Buffer.from(bytes))
+        .flatten({ background: '#0a1c30' }) // کارت‌ها پس‌زمینهٔ تختِ تیره دارند — شفافیتِ احتمالی روی همان رنگ می‌نشیند
+        .jpeg({ quality: 92, mozjpeg: true })
+        .toBuffer();
+      if (jpeg.length > 0 && jpeg.length < bytes.length) {
+        uploadBytes = jpeg;
+        uploadMime = 'image/jpeg';
+        uploadName = filename.replace(/\.png$/i, '.jpg') || `${filename}.jpg`;
+        console.log(`🗜 کارت PNG بزرگ (${(bytes.length / 1024 / 1024).toFixed(1)}MB) به JPEG ${(jpeg.length / 1024 / 1024).toFixed(2)}MB تبدیل شد — آپلود سریع/پایدار (۱۰ دسامبر)`);
+      }
+    } catch {
+      // ترنسکد ناموفق → همان PNG آپلود می‌شود (مسیر قبل از این تغییر)
+    }
+  }
   const MAX_TRIES = 3;
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
     if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
     if (replyMarkup && !markupDropped) form.append('reply_markup', JSON.stringify(replyMarkup));
-    form.append('photo', new Blob([bytes as BlobPart], { type: mime }), filename);
+    form.append('photo', new Blob([uploadBytes as BlobPart], { type: uploadMime }), uploadName);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
+    const timer = setTimeout(() => controller.abort(), 60_000);
     try {
       const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
       const text = await res.text().catch(() => '');
@@ -2531,6 +2574,29 @@ let aiRotateCursor = 0;
 export function getAiCursor(): number { return aiRotateCursor; }
 export function setAiCursor(v: number): void { aiRotateCursor = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }
 
+// ── خنک‌سازی تأمین‌کنندگان کم‌سهمیه (۱۰ دسامبر — ارتقای هوشمندانه) ──
+// یافتهٔ زندهٔ ۹ دسامبر (لاگ ۱۷:۵۴-۱۷:۵۸ UTC): تا عصر سهمیهٔ روزانهٔ همهٔ کلیدهای جمینی
+// ۴۲۹ می‌شود؛ هر chainCall بعدی همان کلیدها را دوباره امتحان می‌کرد — ~۵ × ۹۰ثانیه
+// تأخیر تا رسیدن زنجیره به pollinations/GLM؛ تحلیل‌های عصر گرفتار و چرخه کند می‌شد.
+// حالا تأمین‌کننده‌ای که خطای «اتمام سهمیه» داد تا «پایان همین چرخه» رد می‌شود
+// (سهمیه در ۶۰ ثانیهٔ انتظارِ دور دوم برنمی‌گردد؛ چرخهٔ بعدی دوباره امتحان می‌کند).
+const quotaDeadProviders = new Set<string>();
+
+/** آیا خطا از نوع «اتمام سهمیه» است؟ — ۴۲۹ روزانهٔ جمینی و هم‌شکل‌ها. خالص تست‌پذیر. */
+export function isQuotaExhaustedError(err: string | undefined): boolean {
+  return /You exceeded your current quota|RESOURCE_EXHAUSTED|quota_exceeded/i.test(err || '');
+}
+
+/** زنجیرهٔ مؤثر پس از حذف خنک‌شده‌ها — همه مرده بودند → زنجیرهٔ کامل برمی‌گردد
+ *  (بات هرگز قفل نمی‌شود؛ خطای دیگر نوعش را دارد). خالص تست‌پذیر. */
+export function effectiveChain<T extends { id: string }>(chain: T[], dead: Set<string>): T[] {
+  const alive = chain.filter((p) => !dead.has(p.id));
+  return alive.length > 0 ? alive : chain;
+}
+
+/** پاک‌سازی خنک‌سازها — آغاز هر چرخه (سهمیه‌ها شاید برگشته باشند). */
+export function resetQuotaCooldown(): void { quotaDeadProviders.clear(); }
+
 /** چرخش زنجیره — تابع خالص تست‌پذیر: شروع از نشانگر، بقای ترتیب نسبی */
 export function rotateChain<T>(chain: T[], cursor: number): T[] {
   if (chain.length <= 1) return [...chain];
@@ -2611,15 +2677,29 @@ async function rawZaiCall(systemPrompt: string, userContent: string, timeoutMs: 
   }
 }
 
-/** زنجیره با انتقال خطا — تلاش مجدد ۶۰ ثانیه‌ای سراسری + چرخش یکی‌یکی تأمین‌کنندگان */
+/** زنجیره با انتقال خطا — تلاش مجدد ۶۰ ثانیه‌ای سراسری + چرخش یکی‌یکی تأمین‌کنندگان.
+ *  (۱۰ دسامبر) تأمین‌کنندهٔ «اتمام‌سهمیه» تا پایان چرخه رد می‌شود + اگر همهٔ زنجیرهٔ زنده
+ *  کم‌سهمیه است، دور دوم (۶۰ ثانیه انتظار بی‌فایده) اجرا نمی‌شود. */
 export async function chainCall(systemPrompt: string, userContent: string, opts: { maxTokens?: number; skipIds?: string[]; timeoutMs?: number } = {}): Promise<{
   ok: boolean; content?: string; providerId?: string; error?: string;
 }> {
   const base = buildChain().filter((p) => !opts.skipIds?.includes(p.id));
   const chain = rotateChain(base, aiRotateCursor);
+  const live = effectiveChain(chain, quotaDeadProviders);
+  if (live.length < chain.length) {
+    console.log(`⏭ ${enToFaDigits(String(chain.length - live.length))} تأمین‌کنندهٔ کم‌سهمیهٔ این چرخه رد شد (${[...quotaDeadProviders].join('، ')})`);
+  }
+  let sawNonQuotaFailure = false;
   for (let round = 1; round <= 2; round++) {
-    if (round === 2) await sleep(60_000); // خطاهای گذرا اغلب در این فاصله رفع می‌شود
-    for (const p of chain) {
+    if (round === 2) {
+      const allQuotaDead = !sawNonQuotaFailure && live.every((p) => quotaDeadProviders.has(p.id));
+      if (allQuotaDead) {
+        console.warn('🧊 همهٔ تأمین‌کنندگان زندهٔ این چرخه کم‌سهمیه‌اند — دور دوم (انتظار ۶۰ ثانیه) اجرا نمی‌شود');
+        break;
+      }
+      await sleep(60_000); // خطاهای گذرا اغلب در این فاصله رفع می‌شود
+    }
+    for (const p of live) {
       for (let attempt = 1; attempt <= p.maxAttempts; attempt++) {
         const r = await rawCall(p, systemPrompt, userContent, opts.timeoutMs ?? 90_000, opts.maxTokens ?? p.maxTokens);
         if (r.ok) {
@@ -2631,7 +2711,14 @@ export async function chainCall(systemPrompt: string, userContent: string, opts:
         if (attempt === 1 && round === 1) console.warn(`⚠️ ${p.id}: ${r.error}`);
         // سهمیهٔ روزانهٔ تمام‌شده (RESOURCE_EXHAUSTED) — تلاش مجدد روی همان کلید بی‌فایده است
         // (تا ۱۰+ ساعت خالی می‌ماند)؛ فوراً کلید/تأمین‌کنندهٔ بعدی — خواستهٔ کاربر: «سهمی‌اش تمام شد بره بعدی»
-        if (/You exceeded your current quota|RESOURCE_EXHAUSTED/i.test(r.error || '')) break;
+        if (isQuotaExhaustedError(r.error)) {
+          if (!quotaDeadProviders.has(p.id)) {
+            quotaDeadProviders.add(p.id);
+            console.warn(`🧊 ${p.id}: سهمیه تمام شد — تا پایان این چرخه از زنجیره رد می‌شود (چرخهٔ بعد دوباره امتحان می‌کند)`);
+          }
+          break;
+        }
+        sawNonQuotaFailure = true;
         if (r.rateLimited && p.rateLimitRetryMs) {
           await sleep(Math.min(p.rateLimitRetryMs, 32_000));
           continue; // یک تلاش مجدد درون همان تأمین‌کننده
@@ -2645,7 +2732,7 @@ export async function chainCall(systemPrompt: string, userContent: string, opts:
     }
   }
   const tried = chain.map((p) => p.id).join('، ') || 'هیچ';
-  return { ok: false, error: `همهٔ تأمین‌کنندگان زنجیره خطا دادند (${tried}) — دو دور با تلاش مجدد ۶۰ ثانیه‌ای` };
+  return { ok: false, error: `همهٔ تأمین‌کنندگان زنجیره خطا دادند (${tried})${quotaDeadProviders.size > 0 ? ` — ${enToFaDigits(String(quotaDeadProviders.size))} تأمین‌کنندهٔ کم‌سهمیهٔ همین چرخه` : ''}` };
 }
 
 // ---------- استخراج و اعتبارسنجی JSON مدل ----------
@@ -3458,6 +3545,8 @@ export interface RunSummary {
   intakeLowImportanceDropped?: number;
   /** ارجاع‌های تأییدشده با وب («به نقل از بلومبرگ» → برچسب رسانهٔ اصلی) */
   attributionVerified?: number;
+  /** موارد کهنه‌تر از TTL صف انتشار — هرس صادقانه (۱۰ دسامبر) */
+  queueStaleDropped?: number;
   // ── اخبار جنگ (جایگزین «خبر خاص» — تغییر عنوان کاربر ۳ دسامبر ۲۰۲۶) + ساعت سکوت ──
   /** اخبار جنگ ارسال‌شده با آلارم قرمز ثابت در پنجرهٔ ۲۳-۵ (کانال/سایت/توییت) */
   warSent?: number;
@@ -4653,16 +4742,55 @@ export async function runSaleAlerts(state: BotState, summary: RunSummary): Promi
       bulletinLine,
     ].join('\n');
     let sentOk = false;
-    // فقط متن — خواستهٔ کاربر ۳ دسامبر ۲۰۲۶: «اطلاعیه فروش خودرو نمیخوام عکس باشه همون متن باشه»
-    for (const t of CFG.targets) {
-      const s = await sendBaleMessage(CFG.token, t, msg);
-      if (s.ok) sentOk = true;
-      else console.error(`❌ ارسال اطلاعیه فروش به ${t} ناموفق: ${s.error}`);
+    // ── بازگشت به حالت عکس — خواستهٔ کاربر ۱۰ دسامبر ۲۰۲۶: «آب دیدم اطلاعیه فروش خودرو و
+    //    هواشناسی از حالت عکس در اومدن! درستشون کن» (فرمان متن‌سادگیِ ۳ دسامبر لغو شد) —
+    //    کارت بنفش «متن کامل» (زیرساخت ۲۵ نوامبر): متن کامل اطلاعیه + قیمت کارخانه/بازار
+    //    روی کارت؛ لینک‌های قابل‌کلیک (سامانهٔ فروش خودروساز + بخشنامهٔ ۳ دسامبر) در کپشن
+    //    عکس (روی تصویر لینک کلیک نمی‌شود)؛ شکست رندر/ارسال → همان پیام متنی کامل
+    //    (پشتیبان همیشگی — هیچ اطلاعیه‌ای گم نمی‌شود). ──
+    let saleCardOk = false;
+    if (!CFG.dryRun) {
+      try {
+        const pSale = tehranParts(Date.now());
+        const saleDate = tripleDateOf(pSale.dateKey, 'Asia/Tehran', 'umalqura');
+        const saleItems: FullTextCardItem[] = [
+          { source: 'متن کامل اطلاعیه', text: clean },
+          ...(portal ? [{ source: 'سایت فروش', text: `${portal.label} — ${portal.url}` }] : []),
+          { source: 'قیمت فروش کارخانه', text: factoryPlain },
+          { source: 'قیمت بازار آزاد', text: marketPlain },
+        ];
+        const salePages = await renderFullTextCardPages({ date: saleDate, title: 'اطلاعیه فروش خودرو', items: saleItems });
+        if (salePages.pages.length > 0) {
+          const capParts = [
+            ...(portal ? [`🛒 لینک فروش/ثبت‌نام: ${portal.url}`] : []),
+            `📎 بخشنامه: https://t.me/${p.dataPost}`,
+          ];
+          const cap = capParts.join('\n').slice(0, 1024) || undefined;
+          const fnameBase = String(p.dataPost).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'sale';
+          for (let pi = 0; pi < salePages.pages.length; pi++) {
+            for (const t of CFG.targets) {
+              const s = await sendBalePhotoBytes(CFG.token, t, salePages.pages[pi]!.png, `raadban-sale-${fnameBase}-${pi + 1}.png`, pi === 0 ? cap : undefined);
+              if (s.ok) { saleCardOk = true; sentOk = true; }
+              else console.error(`❌ ارسال کارت اطلاعیه فروش به ${t}: ${s.error}`);
+            }
+            await sleep(700);
+          }
+        }
+      } catch {
+        // رندر کارت اطلاعیه شکست خورد — پیام متنی کامل (پشتیبان همیشگی)
+      }
+    }
+    if (!saleCardOk) {
+      for (const t of CFG.targets) {
+        const s = await sendBaleMessage(CFG.token, t, msg);
+        if (s.ok) sentOk = true;
+        else console.error(`❌ ارسال اطلاعیه فروش به ${t} ناموفق: ${s.error}`);
+      }
     }
     if (sentOk) {
       state.saleAlertIds[p.dataPost] = Date.now(); // فقط حالا «دیده‌شده» است — چرخهٔ دیگر تکرارش نمی‌کند
       summary.saleAlertsSent = (summary.saleAlertsSent || 0) + 1;
-      console.log(`اطلاعیه فروش ارسال شد: ${p.dataPost}${portal ? ` — لینک: ${portal.label}` : ''}${model ? ` — مدل: ${model.label}` : ''}${aiUsed ? ' — با تکمیل هوشمند' : ''}`);
+      console.log(`اطلاعیه فروش ارسال شد: ${p.dataPost}${portal ? ` — لینک: ${portal.label}` : ''}${model ? ` — مدل: ${model.label}` : ''}${aiUsed ? ' — با تکمیل هوشمند' : ''}${saleCardOk ? ' — کارت تصویری' : ' — پیام متنی (پشتیبان)'}`);
     } else {
       console.warn(`⚠️ اطلاعیه ${p.dataPost} ارسال نشد — علامت نمی‌خورد و چرخهٔ بعد دوباره تلاش می‌کند`);
     }
@@ -4849,6 +4977,9 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       if (ci === 0) mainHours = hours; // گیف از شهر اصلی تغذیه می‌شود
       // کارت تصویری اول — خواستهٔ کاربر ۱۳ نوامبر ۲۰۲۶: بخش هواشناسی به‌صورت کارت/چارت در بله؛
       // رندر ناموفق یا شکست ارسال همهٔ مقصدها → بازگشت صادقانه به پیام متنی کامل (هیچ داده‌ای از دست نمی‌رود)
+      // (۱۰ دسامبر — باگ صداقت): پیش‌تر viaCard «پیش از» ارسال true می‌شد؛ آپلود کارت که timeout
+      // می‌خورد، متن می‌رفت اما state/لاگ «card» می‌نوشت و مشکل پنهان می‌ماند. حالا فقط پس از
+      // موفقیت واقعی عکس ثبت می‌شود — رصد دقیق از Actions ممکن است.
       let ok = false;
       let lastErr = '';
       let viaCard = false;
@@ -4857,11 +4988,11 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         // فقط عکس — کپشن زیر عکس حذف شد (خواستهٔ کاربر ۲۰ نوامبر:
         // «اینو که زیر عکس به شکل متنی میاد حذف کن چون داخل عکس هست») — کارت همهٔ
         // اطلاعات (شهر، تاریخ، کمینه/بیشینه، بارش، باد) را خودش دارد
-        viaCard = true;
         for (const t of CFG.targets) {
           const s = await sendBalePhotoBytes(CFG.token, t, card.png, 'raadban-weather.png');
           if (!s.ok) { lastErr = s.error || 'نامشخص'; console.error(`❌ ارسال کارت هواشناسی ${c.name} به ${t}: ${lastErr}`); continue; }
           ok = true;
+          viaCard = true; // فقط حالا که عکس واقعاً رسید — ثبت صادقانه
         }
         if (!ok) console.warn(`⚠️ ارسال کارت هواشناسی ${c.name} به هیچ مقصدی موفق نشد (${lastErr}) — پیام متنی کامل جایگزین می‌شود`);
       } else {
@@ -4930,8 +5061,16 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
     const fcRainKey = dueSlotKey(Date.now(), [dSettings.weatherHour], daily.lastForecastMapKey, pNow);
     if (fcRainKey && anySent) {
       const rainDate = tripleDateOf(pNow.dateKey, dSettings.timezone, dSettings.qamariBasis);
-      // پیش‌بینی ۲۴ ساعته — مدل عددی Open-Meteo، ۲۵ فریم ساعتی (اسلات ضدتکرار خودش)
-      const fc = await fetchForecastGif(rainDate).catch(() => null);
+      // پیش‌بینی ۲۴ ساعته — مدل عددی Open-Meteo، ۲۵ فریم ساعتی (اسلات ضدتکرار خودش).
+      // (۱۰ دسامبر) یک تلاش مجدد با ۵ ثانیه فاصله — شکست گذرا در ۹ دسامبر («دادهٔ
+      // Open-Meteo نیامد») نقشهٔ رادار را از دست داد در حالی که پیش‌بینی ساعتی همان
+      // سرویس چند دقیقه قبل جواب داده بود؛ دو تلاش، احتمال از‌دست‌رفتن نقشه را نصف می‌کند.
+      let fc = await fetchForecastGif(rainDate).catch(() => null);
+      if (!fc) {
+        await sleep(5_000);
+        fc = await fetchForecastGif(rainDate).catch(() => null);
+        if (fc) console.log('✅ گیف پیش‌بینی ۲۴ساعته در تلاش دوم ساخته شد (شکست گذرا)');
+      }
       if (fc) {
         let fcOk = false;
         for (const t of CFG.targets) {
@@ -5076,6 +5215,8 @@ async function main(): Promise<void> {
   }
   // نشانگر چرخش تأمین‌کنندگان مدل — از state بازیابی می‌شود (پس از ری‌استارت ادامه می‌یابد)
   if (typeof state.aiCursor === 'number') setAiCursor(state.aiCursor);
+  // خنک‌سازهای چرخهٔ قبل پاک می‌شوند — سهمیهٔ تأمین‌کننده‌ها شاید برگشته باشد (۱۰ دسامبر)
+  resetQuotaCooldown();
 
   // ── نقد سخت‌گیرانهٔ ۲۱ نوامبر — سه سپر ساختاری چرخه:
   //  ۱) مهلت چرخه: فازهای سنگین قبل از اجرا بودجه می‌سنجند (توضیح CYCLE_BUDGET_MS).
@@ -6214,6 +6355,19 @@ async function main(): Promise<void> {
     //    غیرفارسی‌ها ترجمهٔ دسته‌ای می‌گیرند (سقف ۲۴ مورد در چرخه)؛ ترجمه‌نشده در صف
     //    می‌مانند و اسلات بعد دوباره — نه متن خام، نه خبر گم‌شده. فقط وقتی اسلات «واقعاً»
     //    فرا رسیده ترجمه می‌کنیم (ترجمهٔ بی‌ارسال، هر ۱۰ دقیقه تکرار نمی‌شود). ──
+    // ── هرس کهنگی صف انتشار (۱۰ دسامبر) — پیش از گیت: مورد کهنه‌تر از TTL هرگز منتشر
+    //    نمی‌شود (خبر ۲۰+ ساعته دیگر خبر نیست)؛ در آرشیو تحلیل می‌ماند. این هرس بودجهٔ
+    //    اسلات را برای خبر تازه آزاد می‌کند و سرریز سقف ۹۰۰ (splice) را بی‌کار می‌کند. ──
+    if (CFG.newsQueueTtlHours > 0) {
+      const prunedRes = pruneStaleBundleItems(queue, CFG.newsQueueTtlHours);
+      if (prunedRes.dropped > 0) {
+        queue.length = 0;
+        queue.push(...prunedRes.kept);
+        persistNow(); // هرس کهنگی — بی‌درنگ ذخیره
+        console.log(`⌛ هرس صف انتشار: ${enToFaDigits(String(prunedRes.dropped))} مورد کهنه‌تر از ${enToFaDigits(String(CFG.newsQueueTtlHours))} ساعت صادقانه از صف حذف شد (در آرشیو تحلیل باقی‌اند؛ خبر تازه اولویت گرفت) — ${enToFaDigits(String(queue.length))} مورد تازه در صف`);
+        summary.queueStaleDropped = prunedRes.dropped;
+      }
+    }
     // ── گیت صفِ زنده (ممیزی ۲۶ نوامبر) — هر چرخه (نه فقط اسلات): موارد صفِ به‌جامانده
     //    از پیش از این استقرار هم داوری می‌شوند؛ تبلیغ/بازنشر توییت/ناساز تاریخی/کم‌اهمیت
     //    با دلیل حذف و دیگر برنمی‌گردند. پیش از محاسبهٔ newsGate می‌دود تا صفِ خالی‌شده

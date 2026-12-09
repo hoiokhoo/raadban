@@ -88,8 +88,9 @@ describe('گیت کلیدواژهٔ موضوعی — ۱۳ واژهٔ کاربر 
 // ---------- (۲) خط لولهٔ توییت — فقط کلیدواژه‌ای، بلافاصله، بدون بسته ----------
 
 describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصله (خواستهٔ ۳ دسامبر)', () => {
-  test('توییت بدون کلیدواژه هرگز منتشر/صف نمی‌شود — فقط «دیده‌شده» علامت می‌خورد', () => {
-    expect(SRC).toContain('if (!isTopicKeywordText(fa) && !(orig ? isTopicKeywordText(orig) : false)) {');
+  test('توییت بدون کلیدواژه/غیرایرانی هرگز منتشر/صف نمی‌شود — فقط «دیده‌شده» علامت می‌خورد (۱۰ دسامبر: کلیدواژه + ایران‌محوری)', () => {
+    expect(SRC).toContain('const kwOkTw = isTopicKeywordText(fa) || (orig ? isTopicKeywordText(orig) : false);');
+    expect(SRC).toContain('const iranOkTw = isIranFocusText(fa) || (orig ? isIranFocusText(orig) : false);');
     expect(SRC).toContain('offTopicTweets++');
     expect(SRC).toContain('هیچ صف، هیچ بسته، هیچ انتشار');
   });
@@ -120,9 +121,9 @@ describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصل�
 // ---------- (۳) بستهٔ خبری تصویری ۳۰دقیقه‌ای با عکس خودِ خبر ----------
 
 describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خود خبر + خلاصهٔ ۳خطی (خواستهٔ ۳ دسامبر)', () => {
-  test('دورهٔ اسلات ۳۰ دقیقه — اسلات‌های :۰۰ و :۳۰', () => {
+  test('دورهٔ اسلات ۱۰ دقیقه — تخلیهٔ صف هر ۱۰ دقیقه (خواستهٔ ۱۰ دسامبر؛ ۳۰دقیقه‌ایِ ۳ دسامبر بازطراحی شد)', () => {
     expect(SRC).toContain('newsSlotMinutes');
-    expect(YML).toContain("NEWS_SLOT_MINUTES: '30'");
+    expect(YML).toContain("NEWS_SLOT_MINUTES: '10'");
     expect(periodicSlotKey('2026-12-03', 10, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 29, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 31, 0, 30)).toBe('2026-12-03T00:30');
@@ -147,15 +148,17 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
     expect(saleStart).toBeGreaterThan(0);
   });
 
-  test('خبر کلیدواژه‌دار از گیت اهمیت عبور بی‌قید می‌کند — «هیچ خبری که اون کلید واژه ها رو داره حذف نشه»', () => {
-    expect(intakeVerdict('جنگ تجاری نفت شدت گرفت', { threshold: 90 })).toEqual(expect.objectContaining({ ok: true }));
+  test('خبر کلیدواژه‌دارِ «ایران‌محور و مهم» از گیت اهمیت عبور می‌کند — ۳ دسامبر + اصلاح ۱۰ دسامبر (ایران‌محوری و نشانِ کم‌اهمیت)', () => {
+    expect(intakeVerdict('جنگ تجاری نفت علیه ایران شدت گرفت', { threshold: 90 })).toEqual(expect.objectContaining({ ok: true }));
     expect(intakeVerdict('نمایشگاه گل و گیاه استان', { threshold: 55 }).ok).toBe(false);
+    expect(intakeVerdict('جنگ تجاری نفت شدت گرفت', { threshold: 90 }).ok).toBe(false); // بی‌ایران — ۱۰ دسامبر
     const r = filterNewsIntake(
-      [{ text: 'هرمز دوباره بسته شد' }, { text: 'ثبت‌نام مسابقه استانی' }, { text: 'بیتکوین صعود کرد' }],
+      [{ text: 'هرمز دوباره بسته شد' }, { text: 'ثبت‌نام مسابقه فرهنگی استان اصفهان' }, { text: 'بیتکوین صعود کرد' }],
       { threshold: 55, minKeep: 0 },
     );
-    expect(r.kept.length).toBe(2);
-    expect(r.droppedLowImportance.length).toBe(1);
+    expect(r.kept.length).toBe(1); // فقط هرمز — بیت‌کوینِ بی‌ایران دیگر نمی‌گذرد
+    expect(r.droppedLowImportance.length).toBe(1); // مسابقهٔ اصفهان = ایران‌دار اما کم‌اهمیت
+    expect(r.droppedOffTopic.length).toBe(1); // بیت‌کوینِ بی‌ایران — گیت ۶ (۱۰ دسامبر)
   });
 
   test('پرامپت ساعتی: خلاصهٔ ۳خطی ساده، بدون بخش تحلیل', () => {
@@ -167,17 +170,18 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
 
 // ---------- (۴) چهار بخش تحلیلی «فاقد خبر» ----------
 
-describe('چهار بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / شامگاهی ۲۱', () => {
+describe('پنج بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (۱۰ دسامبر)', () => {
   test('اسلات‌های ورک‌فلو', () => {
-    expect(YML).toContain("GEO_HOURS: '9,13,21'");
+    expect(YML).toContain("GEO_HOURS: '9,13,17,21'");
     expect(YML).toContain("DAWN_SUMMARY_HHMM: '05:00'");
-    expect(YML).toContain('(۰۵ سحرگاهی/۰۹ صبحگاهی/۱۳ ظهرگاهی/۲۱ شامگاهی)');
+    expect(YML).toContain('(۰۵ سحرگاهی/۰۹ صبحگاهی/۱۳ ظهرگاهی/۱۷ عصرگاهی/۲۱ شامگاهی)');
   });
 
-  test('برچسب چهارگانه', () => {
+  test('برچسب پنج‌گانه', () => {
     expect(geoDaypartLabel('2026-12-03T05:00')).toBe('سحرگاهی');
     expect(geoDaypartLabel('2026-12-03T09:00')).toBe('صبحگاهی');
     expect(geoDaypartLabel('2026-12-03T13:00')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T17:00')).toBe('عصرگاهی');
     expect(geoDaypartLabel('2026-12-03T21:00')).toBe('شامگاهی');
   });
 

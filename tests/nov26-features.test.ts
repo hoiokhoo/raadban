@@ -270,52 +270,57 @@ describe('intakeVerdict — حکم یکپارچهٔ ورودی', () => {
     expect(v.reason).toContain('تاریخی');
   });
 
-  test('خبر مهم سالم ok=true', () => {
-    expect(intakeVerdict(TANKER).ok).toBe(true);
-    expect(intakeVerdict(BESSENT).ok).toBe(true);
+  test('خبر مهم سالم ok=true — ۱۰ دسامبر: ایران‌دار می‌ماند؛ بی‌ایران (نفتکشِ بی‌نام از ایران/محور) رد', () => {
+    expect(intakeVerdict(BESSENT).ok).toBe(true); // ایران/جمهوری اسلامی دارد
+    const t = intakeVerdict(TANKER); // «غرب دبی» — هیچ نشانِ ایران/محور مقاومت ندارد
+    expect(t.ok).toBe(false);
+    expect(t.reason).toContain('غیرمرتبط با ایران');
+    expect(intakeVerdict('انفجار پرتابه ناشناس در نفتکش در دریای سرخ؛ حوثی‌ها مظنون‌اند').ok).toBe(true); // میدان حوثی‌ها
   });
 });
 
 describe('filterNewsIntake — پالایهٔ یکپارچهٔ دسته‌ای (نمونه‌های واقعی کاربر)', () => {
-  test('تفکیک دسته‌های رد + سپر کلیدواژه (خواستهٔ ۳ دسامبر: «هیچ خبر کلیدواژه‌دار حذف نشه»)', () => {
+  test('تفکیک دسته‌های رد + گیت‌های ایران‌محوری (۳ دسامبر + ۱۰ دسامبر)', () => {
     const items = [
-      { text: ISNA_HOSPITAL },      // کم‌اهمیت (۴۰) و بی‌کلیدواژه — حذف (minKeep=0 استقرار)
+      { text: ISNA_HOSPITAL },      // کم‌اهمیت + «بی‌نام از ایران» — ۱۰ دسامبر: غیرمرتبط
       { text: DONATION_AD },        // تبلیغ
       { text: 'ترامپ در توییتر نوشت: ایران آماده مذاکره است.' }, // توییت‌نما
-      { text: ETEKAF },              // کم‌اهمیت (۱۳) و بی‌کلیدواژه — حذف قطعی
-      { text: TANKER },              // مهم + کلیدواژهٔ نفت — می‌ماند
-      { text: BESSENT },             // مهم + کلیدواژه — می‌ماند
+      { text: ETEKAF },              // کم‌اهمیت (استان فارس = ایران‌دار؛ نشان کم‌اهمیت) — حذف قطعی
+      { text: TANKER },              // ۱۰ دسامبر: بی‌نام از ایران/محور — غیرمرتبط
+      { text: BESSENT },             // مهم + ایران‌دار — می‌ماند
       { text: 'جنگ جهانی دوم در سال ۲۰۰۳ آغاز شد و کشتار و ویرانی گسترده به بار آورد و تاریخ جهان عوض شد' }, // ناساز تاریخی (کلیدواژه هم دارد — دروغ، حذف)
     ];
     const r = filterNewsIntake(items, { threshold: 55, minKeep: 0 });
     expect(r.droppedAds.length).toBe(1);
     expect(r.droppedTweetRelay.length).toBe(1);
     expect(r.droppedHistory.length).toBe(1);
-    expect(r.droppedLowImportance.length).toBe(2); // ایسنا (۴۰) + اعتکاف (۱۳) — هر دو بی‌کلیدواژه
-    expect(r.kept.length).toBe(2);
-    expect(r.kept.map((x) => x.text)).toContain(TANKER);
+    expect(r.droppedOffTopic.length).toBe(2); // ایسنا (بی‌نام از ایران) + نفتکش دبی — ۱۰ دسامبر
+    expect(r.droppedLowImportance.length).toBe(1); // اعتکاف (ایران‌دار اما کم‌اهمیت مطلق)
+    expect(r.kept.length).toBe(1);
     expect(r.kept.map((x) => x.text)).toContain(BESSENT);
   });
 
-  test('سپر کلیدواژه — خبرِ کلیدواژه‌دارِ «کم‌اهمیت» هرگز حذف نمی‌شود (خواستهٔ ۳ دسامبر)', () => {
+  test('گیت ایران‌محوری — کلیدواژهٔ «بی‌ایران» دیگر نمی‌گذرد؛ کلیدواژهٔ ایران‌دار و مهم می‌گذرد (۱۰ دسامبر)', () => {
     const r = filterNewsIntake(
       [
-        { text: 'نفت خام رو به افزایش گذاشت' },          // امتیاز پایین + کلیدواژهٔ نفت
-        { text: 'بیتکوین امروز رکورد زد' },             // کلیدواژهٔ بیتکوین
-        { text: 'ثبت‌نام مسابقه فرهنگی آغاز شد' },        // بی‌کلیدواژه کم‌اهمیت
+        { text: 'نفت خام رو به افزایش گذاشت' },          // کلیدواژهٔ نفت، بی‌ایران → غیرمرتبط
+        { text: 'بیتکوین امروز رکورد زد' },             // کلیدواژهٔ بیتکوین، بی‌ایران → غیرمرتبط
+        { text: 'صادرات نفت ایران رو به افزایش گذاشت' }, // کلیدواژهٔ نفت + ایران → رهگذر
+        { text: 'ثبت‌نام مسابقه فرهنگی اصفهان آغاز شد' }, // ایران‌دار (اصفهان) و کم‌اهمیت — حذف قطعی
       ],
       { threshold: 55, minKeep: 0 },
     );
-    expect(r.kept.length).toBe(2);
-    expect(r.kept.map((x) => x.text)).toContain('نفت خام رو به افزایش گذاشت');
-    expect(r.kept.map((x) => x.text)).toContain('بیتکوین امروز رکورد زد');
+    expect(r.kept.length).toBe(1);
+    expect(r.kept.map((x) => x.text)).toContain('صادرات نفت ایران رو به افزایش گذاشت');
+    expect(r.droppedOffTopic.length).toBe(2); // نفت/بیت‌کوینِ بی‌ایران — ۱۰ دسامبر
     expect(r.droppedLowImportance.length).toBe(1); // فقط بی‌کلیدواژه
   });
 
-  test('بدون سهمیهٔ حداقل (minKeep=0) همهٔ زیر آستانه می‌افتند', () => {
+  test('بدون سهمیهٔ حداقل (minKeep=0) همهٔ زیر آستانه می‌افتند (ایسنا ۱۰ دسامبر: غیرمرتبط؛ اعتکاف: کم‌اهمیت)', () => {
     const r = filterNewsIntake([{ text: ISNA_HOSPITAL }, { text: ETEKAF }], { threshold: 55, minKeep: 0 });
     expect(r.kept.length).toBe(0);
-    expect(r.droppedLowImportance.length).toBe(2);
+    expect(r.droppedLowImportance.length).toBe(1);
+    expect(r.droppedOffTopic.length).toBe(1); // بیمارستانِ بی‌نام از ایران — گیت ۶
   });
 
   test('اهمیت خاموش (پیکرهٔ تحلیل جامع) — فقط گیت‌های سخت', () => {

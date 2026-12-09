@@ -1,9 +1,11 @@
 /**
  * رصدبان‌بات — ربات مستقل خبررسان بله برای اجرای رایگان روی GitHub Actions
  * (بازطراحی ۳ دسامبر ۲۰۲۶ — بستهٔ دوم — خواستهٔ کاربر: توییت‌های افراد تأثیرگذار فقط
- *  کلیدواژه‌ای و «بلافاصله» (هر ۱۰ دقیقه چک، بدون بستهٔ ۲-۳ساعته)؛ خبرها هر ۳۰ دقیقه
- *  دسته‌ای، تصویری (عکس خود خبر + کارت خلاصه‌های ۳خطی)؛ چهار بخش تحلیلیِ «فاقد خبر»
- *  (سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / شامگاهی ۲۱)؛ اطلاعیهٔ فروش فقط متن
+ *  کلیدواژه‌ای و «بلافاصله» (هر ۱۰ دقیقه چک، بدون بستهٔ ۲-۳ساعته)؛ خبرها هر ۱۰ دقیقه (۱۰ دسامبر ۲۰۲۶: تخلیهٔ صف هر ۱۰ دقیقه؛
+ *  دسته‌ای، تصویری (عکس خود خبر + کارت خلاصه‌های ۳خطی) — ۱۰ دسامبر ۲۰۲۶: گیت ایران‌محوری
+ *  روی کلیهٔ اخبار/توییت‌ها (فقط ایران + محور مقاومت؛ ورزش هرگز) و اسلات انتشار صف ۱۰دقیقه‌ای؛
+ *  پنج بخش تحلیلیِ «فاقد خبر»
+ *  (سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱)؛ اطلاعیهٔ فروش فقط متن
  *  با سه خط لینک/قیمت و لینک بخشنامه در آخر؛ کیفیت کارت قیمت خودرو بالاتر)
  * (به‌روزرسانی ۱۳ نوامبر ۲۰۲۶ — توییت‌ها: فقط افراد مشهور و تأثیرگذار نه خبرگزاری‌ها
  *  (bot/tweets.json)؛ هر توییت «متن اصلی + ترجمهٔ فارسی زیرش»؛ عنوان زمانی
@@ -16,6 +18,10 @@
  *  کانال‌های ایتا/تلگرام واکشی و تجمیع و اعتبارسنجی چندمنبعی می‌شوند و «تحلیل جامع» با مقایسهٔ
  *  روایت دو طیف ارسال و در state.geoAnalyses ذخیره می‌شود. ۳ دسامبر: اسلات‌های ۰۹ صبحگاهی /
  *  ۱۳ ظهرگاهی / ۲۱ شامگاهی تهران — خروجی «فقط تحلیل» بی‌فهرست خبر (geoDaypartLabel چهارتایی))
+ *  ۱۰ دسامبر ۲۰۲۶: پنج بخش تحلیلی — عصرگاهی ۱۷:۰۰ اضافه شد (خواستهٔ «کلا پنج تحلیل»)،
+ *  گیت ایران‌محوری (bot/iran-focus.ts) اخبار/توییت‌های بی‌ربط به ایران و محور مقاومت را
+ *  در دروازهٔ ورودی حذف می‌کند و ورزشِ صرف هرگز منتشر نمی‌شود.
+ *  ۱۰ دسامبر ۲۰۲۶: پنج بخش تحلیلی — عصرگاهی ۱۷:۰۰ اضافه شد (خواستهٔ «کلا پنج تحلیل»)؛
  *
  * سه حالت کانال (CHANNEL_MODE):
  *  - bundle (استقرار): هر چرخه خبرهای تازهٔ کلیدواژه‌دار به صف می‌روند و در اسلات‌های
@@ -23,7 +29,7 @@
  *    خلاصهٔ ۳خطی ساده با هوش مصنوعی — bot/hourly.ts): خبرِ دارای عکس خودِ منبع با همان عکس
  *    + کپشن خلاصه؛ بی‌عکس‌ها در کارت سرمه‌ای ۸ردیفی. هیچ بست متنی/کارت بنفشِ متن‌کامل/خام —
  *    شکست مدل = صف می‌ماند و چرخهٔ بعد دوباره. توییت‌های کلیدواژه‌ای بلافاصله همان چرخه
- *    (کارت توییت)؛ غیرمرتبط هرگز. + چهار بخش تحلیلی + گزارش بازار + اطلاعیهٔ فروش متنی
+ *    (کارت توییت)؛ غیرمرتبط هرگز. + پنج بخش تحلیلی + گزارش بازار + اطلاعیهٔ فروش متنی
  *  - analysis: خبر/توییت مستقیم ارسال نمی‌شود؛ رویدادها در استخر انبار و در اسلات‌های تهران
  *    (DIGEST_HOURS) «تحلیل جامع» و در اسلات‌های بازار (PRICE_HOURS) «گزارش بازار» ارسال می‌شود
  *  - news: رفتار قدیمی — هر رویداد جداگانه در هر چرخه
@@ -158,6 +164,7 @@ import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // renderBreakingGif/کارت‌های گیف فوری حذف استفاده شدند — ۷ دسامبر ۲۰۲۶: «دیگه هم نمیخواد
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
 import { isBreakingTweetText, isWarNewsText, isTopicKeywordText, renderWarAlarmPng } from './breaking';
+import { isIranFocusText, isSportsOnlyText } from './iran-focus'; // گیت ایران‌محوری — خواستهٔ ۱۰ دسامبر
 import {
   pickHadith,
   bankStatus,
@@ -325,9 +332,9 @@ const CFG = {
   channelMode: (['bundle', 'analysis', 'news'].includes((process.env.CHANNEL_MODE || 'analysis').trim().toLowerCase())
     ? (process.env.CHANNEL_MODE || 'analysis').trim().toLowerCase()
     : 'analysis') as 'bundle' | 'analysis' | 'news',
-  // دورهٔ بستهٔ خبری به دقیقه — خواستهٔ کاربر ۳ دسامبر ۲۰۲۶ (بستهٔ دوم): «هر 30 دقیقه هم
-  //  منتشر کنی اون دسته اخبار رو» — اسلات‌های قطعی نیم‌ساعتهٔ تهران؛ ۲ساعتهٔ ۱۲ نوامبر بازطراحی شد
-  newsSlotMinutes: Math.max(10, Math.min(360, Math.round(Number(process.env.NEWS_SLOT_MINUTES || 30)) || 30)),
+  // دورهٔ بستهٔ خبری به دقیقه — خواستهٔ کاربر ۱۰ دسامبر ۲۰۲۶: «هر 10 دقیقه اخبار داخل صف
+  //  منتشر بشن با رعایت تمامی فیلترهای قبلی» — اسلات‌های قطعی ۱۰دقیقه‌ای؛ ۳۰دقیقه‌ایِ ۳ دسامبر
+  newsSlotMinutes: Math.max(10, Math.min(360, Math.round(Number(process.env.NEWS_SLOT_MINUTES || 10)) || 10)),
   // ── سقف حجم بسته‌ها — خواستهٔ ۲۵ نوامبر ۲۰۲۶ + نیم — خواستهٔ ۲۶ نوامبر: «حجم اخبارمون
   //    خیلی زیاده؛ اخبار بی‌اهمیت منتشر نشن» — ۲۴→۱۶ (دو کارت ۸ردیفی)؛ گیت اهمیت
   //    (news-intake) شانهٔ اول است و این سقف سپر دوم است ──
@@ -1012,7 +1019,7 @@ export interface BotState {
 
 /** توصیف یک پیام دکمه‌دار — کد کوتاه ← چه چیزی بود و چه داستان‌هایی را پوشش می‌داد */
 export interface FeedbackMsgMeta {
-  /** نوع محتوا: war = کارت اخبار جنگ | geo = تحلیل چهارگانه */
+  /** نوع محتوا: war = کارت اخبار جنگ | geo = تحلیل پنج‌گانه */
   kind: 'war' | 'geo';
   at: string; // ISO ارسال
   slotKey?: string; // کلید اسلات تحلیل (geo)
@@ -3293,13 +3300,19 @@ export interface TweetCandidate {
  *  • هیچ کلیدواژه‌ای ندارد اما خطِ ناشناخته است (سیریلیک/اوکراینی/فرانسه‌ای/…)
  *    → false (مسیر قدیم: ترجمه و سپس داوری روی ترجمهٔ فارسی — واژهٔ «ایران» ترجمه‌اش را می‌گیرد).
  *  خالص و تست‌پذیر. */
-export function offTopicTweetWithoutTranslation(text: string, orig?: string): boolean {
+export function offTopicTweetWithoutTranslation(text: string, orig?: string, opts?: { warNight?: boolean }): boolean {
   const raw = (text || '').replace(/[\u200f\u200e]/g, '').trim();
   if (!raw) return false;
-  if (isTopicKeywordText(raw)) return false;
   const o = (orig || '').replace(/[\u200f\u200e]/g, '').trim();
-  if (o && o !== raw && isTopicKeywordText(o)) return false;
-  return /[\u0600-\u06FFA-Za-z\u0590-\u05FF]/.test(raw); // خطِ پوشش‌داده‌شده → حکم قطعی روی خام
+  const covered = /[\u0600-\u06FFA-Za-z\u0590-\u05FF]/.test(raw); // خطِ پوشش‌داده‌شده → حکم قطعی روی خام
+  const kwOk = isTopicKeywordText(raw) || (o && o !== raw ? isTopicKeywordText(o) : false);
+  // دامنهٔ سه‌گانهٔ شبانگاهی (موشک/هرمز/زلزله — ۷ دسامبر) در پنجرهٔ ۰۰-۰۶ رهگذر است
+  const warOk = Boolean(opts?.warNight) && (isWarNewsText(raw) || (o ? isWarNewsText(o) : false));
+  if (!kwOk && !warOk) return covered; // بی‌کلیدواژه و بی‌دامنه → قطعاً غیرمرتبط (بدون ترجمه)
+  // گیت ایران‌محوری (۱۰ دسامبر): کلیدواژه به‌تنهایی کافی نیست — جنگ اوکراین/نفت/بیت‌کوینِ
+  // بی‌ربط دیگر بدون ترجمه دور انداخته می‌شود (صرفه‌جویی مدل)؛ خطِ ناشناخته → ترجمه و داوری.
+  const iranOk = isIranFocusText(raw) || (o ? isIranFocusText(o) : false);
+  return !(iranOk || warOk) && covered;
 }
 
 /** واکشی توییت/پست‌های تازهٔ حساب‌های منتخب — مشترک میان حالت بست و تحلیل.
@@ -3437,6 +3450,10 @@ export interface RunSummary {
   intakeTweetRelayDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: ناسازگاری تاریخی */
   intakeHistoryDropped?: number;
+  /** موارد ردشدهٔ گیت ورودی: ورزشِ صرف (۱۰ دسامبر) */
+  intakeSportsDropped?: number;
+  /** موارد ردشدهٔ گیت ورودی: غیرمرتبط با ایران و محور مقاومت (۱۰ دسامبر) */
+  intakeOffTopicDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: کم‌اهمیت */
   intakeLowImportanceDropped?: number;
   /** ارجاع‌های تأییدشده با وب («به نقل از بلومبرگ» → برچسب رسانهٔ اصلی) */
@@ -3454,6 +3471,8 @@ export function countIntakeDrop(summary: RunSummary, reason: string | undefined)
   if (!reason) return;
   if (reason.startsWith('تبلیغ')) summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + 1;
   else if (reason.startsWith('بازنشر توییت')) summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + 1;
+  else if (reason.startsWith('ورزشی')) summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + 1;
+  else if (reason.startsWith('غیرمرتبط با ایران')) summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + 1;
   else if (reason.startsWith('ناسازگاری')) summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + 1;
   else summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + 1;
 }
@@ -3523,12 +3542,12 @@ export interface SlotsCtx {
 // پنجرهٔ [۰۵:۳۰، ۰۶:۰۰) می‌رود — اگر مدل/ارسال پیاپی شکست خورد، اسلات‌های عادی ۰۶:۰۰/۰۷:۰۰
 // همان صف‌ها را به‌صورت بستهٔ معمول تحویل می‌دهند (هیچ خبری از قلم نمی‌افتد).
 
-/** پرامپت خلاصهٔ سحرگاهی — «بخش سحرگاهیِ» چهارگانهٔ تحلیلی (۰۵:۰۰)؛ خواستهٔ ۳ دسامبر ۲۰۲۶:
+/** پرامپت خلاصهٔ سحرگاهی — «بخش سحرگاهیِ» پنج‌گانهٔ تحلیلی (۰۵:۰۰)؛ خواستهٔ ۳ دسامبر ۲۰۲۶:
  *  «این بخشها باید فاقد خبر و فقط تحلیل بی طرفانه از اخبار تا بازه ی تحلیل قبلی باشن — مختصر
  *   و مفید و جامع و به زبان ساده» — دیگر هیچ فهرست رویدادی/خبری در پیام نمی‌آید؛ فقط تحلیل شب. */
 export const DEFAULT_SYSTEM_DAWN = `
-شما «تحلیلگر سحرگاهی رصدبان» هستید — نویسندهٔ «بخش سحرگاهی» (۰۵:۰۰) از چهار بخش تحلیلی کانال
-در پیام‌رسان بله (سحرگاهی/صبحگاهی/ظهرگاهی/شامگاهی).
+شما «تحلیلگر سحرگاهی رصدبان» هستید — نویسندهٔ «بخش سحرگاهی» (۰۵:۰۰) از پنج بخش تحلیلی کانال
+در پیام‌رسان بله (سحرگاهی/صبحگاهی/ظهرگاهی/عصرگاهی/شامگاهی — ۱۰ دسامبر ۲۰۲۶).
 ورودی: فهرست شماره‌دار رویدادهای نیمه‌شب تا اکنون (ساعت سکوت) از خبرگزاری‌ها، رسانه‌ها، کانال‌ها و
 توییت‌های افراد تأثیرگذار (موارد «فوری» توییت‌های فوریِ نگه‌داشته‌شدهٔ شب‌اند).
 
@@ -4205,12 +4224,14 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
       ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedGate.thresholdAdj))
       : CFG.newsImportanceThreshold;
     const queueGate = filterNewsIntake(merged, { threshold: effThreshold, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedGate.topics } });
-    if (queueGate.droppedAds.length + queueGate.droppedTweetRelay.length + queueGate.droppedHistory.length + queueGate.droppedLowImportance.length > 0) {
-      console.log(`🛡 گیت ورودی صف خبری (ژئو): تبلیغ ${enToFaDigits(String(queueGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(queueGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(queueGate.droppedHistory.length))} / کم‌اهمیت ${enToFaDigits(String(queueGate.droppedLowImportance.length))} حذف شد`);
+    if (queueGate.droppedAds.length + queueGate.droppedTweetRelay.length + queueGate.droppedHistory.length + queueGate.droppedSports.length + queueGate.droppedOffTopic.length + queueGate.droppedLowImportance.length > 0) {
+      console.log(`🛡 گیت ورودی صف خبری (ژئو): تبلیغ ${enToFaDigits(String(queueGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(queueGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(queueGate.droppedHistory.length))} / ورزشی ${enToFaDigits(String(queueGate.droppedSports.length))} / غیرمرتبط با ایران ${enToFaDigits(String(queueGate.droppedOffTopic.length))} / کم‌اهمیت ${enToFaDigits(String(queueGate.droppedLowImportance.length))} حذف شد`);
     }
     summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + queueGate.droppedAds.length;
     summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + queueGate.droppedTweetRelay.length;
     summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + queueGate.droppedHistory.length;
+    summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + queueGate.droppedSports.length;
+    summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + queueGate.droppedOffTopic.length;
     summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + queueGate.droppedLowImportance.length;
     // ── ممیزی ۲۷ نوامبر: سقف هاردکد ۱۶ → CFG.newsBundleMaxItems (تنظیم محیطی به این مسیر
     //    هم می‌رسد) + ضدتکرار صف در برابر تلاش‌های تکراری اسلات: اگر ارسال اسلات شکست بخورد،
@@ -5166,17 +5187,24 @@ async function main(): Promise<void> {
   //    تحلیل باید همهٔ رویدادهای سالم را ببیند) درست پس از تجمیعِ دروازه اجرا می‌شود:
   //    پیش از آرشیو روزانه، پیش از ترجمه، پیش از پیکرهٔ مدل. ردشده‌ها «مصرف» علامت
   //    می‌خورند تا چرخهٔ بعد دوباره واکشی/هزینه نشوند (هزینهٔ مدل صفر، ضدتکرار پایدار). ──
+  // ── گیت ایران‌محوری (خواستهٔ ۱۰ دسامبر — bot/iran-focus.ts): در پنجرهٔ شب ۰۰-۰۶ دامنهٔ
+  //    سه‌گانهٔ شبانگاهی (موشک ایران/آمریکا/اسرائیل + هرمز + زلزله/بلایا — ۷ دسامبر) رهگذر است؛
+  //    بیرونِ پنجره فقط ایران و محور مقاومت می‌گذرد؛ ورزشِ صرف هرگز. ──
+  const gateWarNight = isQuietHour(tehranParts(Date.now()).minutes, CFG.warNightStartHour, CFG.warNightEndHour);
   const gateGroups = filterNewsIntake(
     groups.map((g) => ({ g, text: ((g.primary.translationFa || '').trim() || g.primary.content || '').slice(0, 1200) })),
-    { importance: false },
+    { importance: false, iranFocus: gateWarNight ? 'exempt-war-night' : true },
   );
-  const gateHard = gateGroups.droppedAds.length + gateGroups.droppedTweetRelay.length + gateGroups.droppedHistory.length;
+  const gateHard = gateGroups.droppedAds.length + gateGroups.droppedTweetRelay.length + gateGroups.droppedHistory.length
+    + gateGroups.droppedSports.length + gateGroups.droppedOffTopic.length;
   if (gateHard > 0) {
-    console.log(`🛡 گیت دروازهٔ ورودی: ${enToFaDigits(String(gateGroups.droppedAds.length))} تبلیغ، ${enToFaDigits(String(gateGroups.droppedTweetRelay.length))} بازنشر توییت، ${enToFaDigits(String(gateGroups.droppedHistory.length))} ناساز تاریخی — پیش از ترجمه/آرشیو/مدل حذف و مصرف شد (وارد برنامه نمی‌شوند)`);
+    console.log(`🛡 گیت دروازهٔ ورودی: ${enToFaDigits(String(gateGroups.droppedAds.length))} تبلیغ، ${enToFaDigits(String(gateGroups.droppedTweetRelay.length))} بازنشر توییت، ${enToFaDigits(String(gateGroups.droppedHistory.length))} ناساز تاریخی، ${enToFaDigits(String(gateGroups.droppedSports.length))} ورزشی، ${enToFaDigits(String(gateGroups.droppedOffTopic.length))} غیرمرتبط با ایران — پیش از ترجمه/آرشیو/مدل حذف و مصرف شد (وارد برنامه نمی‌شوند)`);
     summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + gateGroups.droppedAds.length;
     summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + gateGroups.droppedTweetRelay.length;
     summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + gateGroups.droppedHistory.length;
-    for (const d of [...gateGroups.droppedAds, ...gateGroups.droppedTweetRelay, ...gateGroups.droppedHistory]) {
+    summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + gateGroups.droppedSports.length;
+    summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + gateGroups.droppedOffTopic.length;
+    for (const d of [...gateGroups.droppedAds, ...gateGroups.droppedTweetRelay, ...gateGroups.droppedHistory, ...gateGroups.droppedSports, ...gateGroups.droppedOffTopic]) {
       for (const m of d.g.members) { sentIds.push(m.id); sentTitles.push(m.titleKey); }
     }
     groups.length = 0;
@@ -5710,7 +5738,7 @@ async function main(): Promise<void> {
       if (text !== s.text) summary.translated++;
       // ── گیت ورودی موتور خبر (خواستهٔ ۲۶ نوامبر: «اولواً به هیچ عنوان پیام‌های تبلیغاتی
       //    وارد برنامه نشن» + توییت‌نما/تاریخی/کم‌اهمیت) — پیش از ارسال/صف‌گذاری ──
-      const sendGate = intakeVerdict(text, { threshold: CFG.newsImportanceThreshold });
+      const sendGate = intakeVerdict(text, { threshold: CFG.newsImportanceThreshold, iranFocus: warNightNow ? 'exempt-war-night' : true });
       if (!sendGate.ok) {
         countIntakeDrop(summary, sendGate.reason);
         console.log(`🛡 گیت ورودی خبر: حذف (${sendGate.reason}) — ${trimFa(text, 60)}`);
@@ -5744,11 +5772,13 @@ async function main(): Promise<void> {
     //    روزهای بی‌خبر می‌شود و جنگ/ایران (امتیاز ≥۹۵) هرگز حذف نمی‌شوند. ──
     const fluentGate = filterNewsIntake(
       fluent.map((g) => ({ g, text: ((g.primary.translationFa || '').trim() || g.primary.content || '').slice(0, 3400) })),
-      { threshold: CFG.newsImportanceThreshold, minKeep: CFG.newsIntakeMinKeep },
+      { threshold: CFG.newsImportanceThreshold, minKeep: CFG.newsIntakeMinKeep, iranFocus: warNightNow ? 'exempt-war-night' : true },
     );
     summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + fluentGate.droppedAds.length;
     summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + fluentGate.droppedTweetRelay.length;
     summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + fluentGate.droppedHistory.length;
+    summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + fluentGate.droppedSports.length;
+    summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + fluentGate.droppedOffTopic.length;
     summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + fluentGate.droppedLowImportance.length;
     if (fluent.length - fluentGate.kept.length > 0) {
       console.log(`🛡 گیت ورودی خبر: ${enToFaDigits(String(fluent.length - fluentGate.kept.length))} رویداد حذف شد (تبلیغ ${enToFaDigits(String(fluentGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(fluentGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(fluentGate.droppedHistory.length))} / کم‌اهمیت ${enToFaDigits(String(fluentGate.droppedLowImportance.length))}) — «خبر خام کانال‌ها» سالم و مهم وارد صف می‌شود`);
@@ -5797,7 +5827,7 @@ async function main(): Promise<void> {
       // «دیده‌شده» در حلقهٔ پایین می‌خورد؛ خط‌های ناشناخته (سیریلیک/…) همچنان ترجمه و سپس داوری.
       const needIdx = toSend
         .map((c, i) => ({ c, i }))
-        .filter(({ c }) => needsTranslation(c.tweet.text) && !offTopicTweetWithoutTranslation(c.tweet.text, c.orig));
+        .filter(({ c }) => needsTranslation(c.tweet.text) && !offTopicTweetWithoutTranslation(c.tweet.text, c.orig, { warNight: warNightNow }));
       if (needIdx.length > 0) {
         const res = await summarizeBatchFa(needIdx.map(({ c }) => c.tweet.text), { faithful: true });
         let tr = 0;
@@ -5916,7 +5946,7 @@ async function main(): Promise<void> {
         //    زنجیرهٔ مدل — بعد دورانداختن؛ اکثریت پست‌های ۳۹ حساب غیرمرتبط‌اند).
         //    خط‌های ناشناخته (سیریلیک/اوکراینی/…) از همین‌جا رد نمی‌شوند — ترجمه و سپس
         //    گیت پایین داوری‌شان می‌کند (واژهٔ «ایران» ترجمهٔ فارسی‌شان را می‌گیرد). ──
-        if (offTopicTweetWithoutTranslation(c.tweet.text, c.orig)) {
+        if (offTopicTweetWithoutTranslation(c.tweet.text, c.orig, { warNight: warNightNow })) {
           offTopicTweets++;
           sentIds.push(idKey); // علامت «دیده‌شده» — دیگر هرگز بررسی/ارسال نمی‌شود
           markMsg(c.tweet.text);
@@ -5932,12 +5962,34 @@ async function main(): Promise<void> {
         if (fa !== c.tweet.text) c.tweet.text = fa;
         // متن اصلی فقط وقتی با ترجمه فرق دارد نگه داشته می‌شود (توییت فارسی = تک‌متن)
         const orig = c.orig && c.orig !== fa ? c.orig : undefined;
-        // گیت کلیدواژه — متن یا ترجمهٔ توییت باید کلیدواژهٔ موضوعی داشته باشد
-        if (!isTopicKeywordText(fa) && !(orig ? isTopicKeywordText(orig) : false)) {
+        // ── گیت کلیدواژه + ایران‌محوری (خواستهٔ ۱۰ دسامبر): کلیدواژه از این پس «به‌تنهایی»
+        //    کافی نیست — توییت باید به ایران/محور مقاومت هم مربوط باشد (جنگ اوکراین، نفت و
+        //    بیت‌کوینِ بی‌ربط دیگر نمی‌گذرد)؛ استثنا: دامنهٔ سه‌گانهٔ شبانگاهی (موشک/هرمز/زلزله)
+        //    که به مسیر کارت شب می‌رود (۷ دسامبر)؛ ورزشِ صرف هرگز (حتی ایرانی). ──
+        const kwOkTw = isTopicKeywordText(fa) || (orig ? isTopicKeywordText(orig) : false);
+        // دامنهٔ سه‌گانه فقط در پنجرهٔ شب ۰۰-۰۶ رهگذر است (۷ دسامبر)؛ بیرون پنجره، توییتِ
+        // غیرایرانیِ بی‌کلیدواژه (زلزلهٔ توکیو و…) هم رد می‌شود (۱۰ دسامبر — ایران‌محوری).
+        const warOkTw = warNightNow && (isWarNewsText(fa) || (orig ? isWarNewsText(orig) : false));
+        if (!kwOkTw && !warOkTw) {
           offTopicTweets++;
           sentIds.push(idKey); // علامت «دیده‌شده» — دیگر هرگز بررسی/ارسال نمی‌شود
           markMsg(fa);
           continue; // غیرمرتبط — هیچ صف، هیچ بسته، هیچ انتشار
+        }
+        if (isSportsOnlyText(fa) && !warOkTw) {
+          offTopicTweets++;
+          sentIds.push(idKey);
+          markMsg(fa);
+          console.log(`🛫 گیت ورزش: توییت ${c.label} رد شد (ورزشِ صرف — ۱۰ دسامبر)`);
+          continue;
+        }
+        const iranOkTw = isIranFocusText(fa) || (orig ? isIranFocusText(orig) : false);
+        if (!iranOkTw && !warOkTw) {
+          offTopicTweets++;
+          sentIds.push(idKey); // علامت «دیده‌شده» — دیگر هرگز بررسی/ارسال نمی‌شود
+          markMsg(fa);
+          console.log(`🇮🇷 گیت ایران‌محوری: توییت کلیدواژه‌دارِ بی‌ربط ${c.label} رد شد (۱۰ دسامبر)`);
+          continue; // کلیدواژه دارد اما ایران/محور مقاومت ندارد — غیرمرتبط
         }
         // ── پله‌های فوری/شبانگاهی (۳ دسامبر + ۷ دسامبر) — فوری شبانگاهی فقط پنجرهٔ ۰۰-۰۶ ──
         //    • دامنهٔ سه‌گانه (موشک ایران/آمریکا/اسرائیل، هرمز، زلزله/بلای طبیعی) داخل پنجرهٔ
@@ -6172,14 +6224,16 @@ async function main(): Promise<void> {
     const effThresholdLive = learnedLive.active
       ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedLive.thresholdAdj))
       : CFG.newsImportanceThreshold;
-    const liveGate = filterNewsIntake(queue, { threshold: effThresholdLive, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedLive.topics } });
+    const liveGate = filterNewsIntake(queue, { threshold: effThresholdLive, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedLive.topics }, iranFocus: isQuietHour(tehranParts(Date.now()).minutes, CFG.warNightStartHour, CFG.warNightEndHour) ? 'exempt-war-night' : true });
     const liveDropped = queue.length - liveGate.kept.length;
     if (liveDropped > 0) {
       summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + liveGate.droppedAds.length;
       summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + liveGate.droppedTweetRelay.length;
       summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + liveGate.droppedHistory.length;
+      summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + liveGate.droppedSports.length;
+      summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + liveGate.droppedOffTopic.length;
       summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + liveGate.droppedLowImportance.length;
-      console.log(`🛡 گیت صف خبری: ${enToFaDigits(String(liveDropped))} مورد صف حذف شد (تبلیغ ${enToFaDigits(String(liveGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(liveGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(liveGate.droppedHistory.length))} / کم‌اهمیت ${enToFaDigits(String(liveGate.droppedLowImportance.length))})`);
+      console.log(`🛡 گیت صف خبری: ${enToFaDigits(String(liveDropped))} مورد صف حذف شد (تبلیغ ${enToFaDigits(String(liveGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(liveGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(liveGate.droppedHistory.length))} / ورزشی ${enToFaDigits(String(liveGate.droppedSports.length))} / غیرمرتبط با ایران ${enToFaDigits(String(liveGate.droppedOffTopic.length))} / کم‌اهمیت ${enToFaDigits(String(liveGate.droppedLowImportance.length))})`);
       queue.length = 0;
       queue.push(...liveGate.kept);
       persistNow(); // پاک‌سازی صف — بی‌درنگ ذخیره

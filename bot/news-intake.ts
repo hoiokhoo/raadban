@@ -40,7 +40,8 @@
 // ---------- نرمال‌سازی ارقام فارسی/عربی → لاتین (خالص) ----------
 
 /** ارقام فارسی (۰-۹) و عربی (٠-٩) به لاتین — پایهٔ همهٔ الگوهای عددی این ماژول. خالص. */
-import { isTopicKeywordText } from './breaking'; // خواستهٔ ۳ دسامبر — خبر کلیدواژه‌دار هرگز حذف نمی‌شود
+import { isTopicKeywordText, isUrgentNightlyText } from './breaking'; // خواستهٔ ۳ دسامبر — خبر کلیدواژه‌دار هرگز حذف نمی‌شود
+import { isIranFocusText, isSportsOnlyText } from './iran-focus'; // خواستهٔ ۱۰ دسامبر — گیت ایران‌محوری + ورزش‌زدایی
 
 export function digitsToLatin(s: string): string {
   return (s || '').replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => {
@@ -164,6 +165,16 @@ const SCORE_LOW_RE = /آغاز ثبت[\s\u200c]*نام|ثبت[\s\u200c]*نام (
  *  کلیدواژهٔ ایران/تهران» به متن بی‌اهمیت امتیاز ممتاز می‌داد (ممیزی ۲۷ نوامبر — نمونهٔ
  *  زنده در صف: خروجی مهر رودسر). جنگ+ایران (=۱۰۰) پیش از سقف برمی‌گردد و هرگز حذف نمی‌شود. */
 export const LOW_STORY_SCORE_CAP = 50;
+
+/** متن، «نشانِ کم‌اهمیت» دارد؟ — همان منطقِ سقفِ importanceScore، خالص و بدون امتیاز:
+ *  جنگ+ایران هرگز کم‌اهمیت نمی‌شود (۱۰۰ زودتر برمی‌گردد)؛ در غیر این صورت نشانِ
+ *  SCORE_LOW_RE = کم‌اهمیت قطعی. سپر کلیدواژه (۱۰ دسامبر) خبرِ نشان‌دار را نجات نمی‌دهد. */
+export function isLowStoryMarked(text: string): boolean {
+  const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
+  if (!t.trim()) return false;
+  if (SCORE_WAR_RE.test(t) && SCORE_IRAN_RE.test(t)) return false; // اولویت حیاتی — همیشه مهم
+  return SCORE_LOW_RE.test(t);
+}
 
 // ---------- وزن‌های آموخته از بازخورد دکمه‌ای (خواستهٔ کاربر ۶ دسامبر ۲۰۲۶) ----------
 // «بعد از دو هفته، امتیاز اهمیت خودکار از رفتار واقعی کاربر یاد گرفته می‌شود» — دکمه‌های
@@ -446,6 +457,11 @@ export interface IntakeOpts {
   threshold?: number;
   /** وزن‌های آموختهٔ بازخورد کاربران (۶ دسامبر) — به اهمیت‌سنجی تزریق */
   learned?: { topics?: LearnedTopic[] } | null;
+  /** گیت ایران‌محوری (۱۰ دسامبر) — پیش‌فرض فعال؛ گیت «سخت» است و در پیکرهٔ تحلیل هم
+   *  برقرار است (سوخت تحلیل هم ایران‌محور می‌شود). 'exempt-war-night' = رهگذر دامنهٔ
+   *  سه‌گانهٔ شبانگاهی (موشک ایران/آمریکا/اسرائیل + هرمز + زلزله/بلایا) فقط در پنجرهٔ
+   *  ۰۰-۰۶ (خواستهٔ ۷ دسامبر دست‌نخورده می‌ماند)؛ false = خاموش (فقط ابزار/تست). */
+  iranFocus?: boolean | 'exempt-war-night';
 }
 
 /** حکم یکپارچهٔ یک متن خبر — ترتیب گیت‌ها: تبلیغ → توییت‌نما → سپر کلیدواژه → ناساز
@@ -463,9 +479,20 @@ export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdic
   if (isTweetRelayNews(text)) return { ok: false, reason: 'بازنشر توییت (بخش توییت خودمان)', score };
   const hist = historyConsistencyOf(text);
   if (!hist.ok) return { ok: false, reason: `ناسازگاری تاریخی: ${hist.issue}`, score };
-  // سپر کلیدواژه — پس از گیت‌های «صحت» (تبلیغ/بازنشر/ناساز تاریخی = خبر نیست یا دروغ است)؛
-  // «واقعی و مهم» است — کلیدواژه‌دار از این‌جا به بعد هرگز حذف نمی‌شود.
-  if (isTopicKeywordText(text)) return { ok: true, score };
+  // ── گیت‌های سختِ ایران‌محوری (خواستهٔ ۱۰ دسامبر — پرامپت: docs/dec10-iran-focus-prompt.md):
+  //    ورزشِ صرف + غیرمرتبط با ایران/محور مقاومت هرگز منتشر نمی‌شود؛ در هر حالتی اجرا می‌شود
+  //    (حتی پیکرهٔ تحلیل — سوخت تحلیل هم ایران‌محور می‌شود)؛ ردشده در دروازه «مصرف» می‌شود و
+  //    هیچ هزینهٔ ترجمه/مدل نمی‌گیرد. معافیت دامنهٔ سه‌گانهٔ شبانگاهی (۷ دسامبر) فقط با
+  //    iranFocus='exempt-war-night' و فقط در پنجرهٔ ۰۰-۰۶ (مقدار را caller برمی‌گزیند). ──
+  if (opts.iranFocus !== false) {
+    if (isSportsOnlyText(text)) return { ok: false, reason: 'ورزشی (غیرمرتبط با خط ایران‌محور)', score };
+    const focusOk = isIranFocusText(text) || (opts.iranFocus === 'exempt-war-night' && isUrgentNightlyText(text));
+    if (!focusOk) return { ok: false, reason: 'غیرمرتبط با ایران و محور مقاومت', score };
+  }
+  // سپر کلیدواژه — پس از گیت‌های «صحت»؛ اما (۱۰ دسامبر) خبرِ «نشان‌دارِ کم‌اهمیت»
+  // (ثبت‌نام/مراسم/امام‌جمعه…) را دیگر نجات نمی‌دهد — «اخبار بی‌اهمیت منتشر نشن» حتی با
+  // کلیدواژهٔ ایران؛ خبر کلیدواژه‌دارِ بی‌نشان (درگیری هرمز) همچنان رهگذر است.
+  if (isTopicKeywordText(text) && !isLowStoryMarked(text)) return { ok: true, score };
   if (opts.importance !== false && score < (opts.threshold ?? 55)) {
     return { ok: false, reason: `کم‌اهمیت (امتیاز ${score})`, score };
   }
@@ -477,6 +504,10 @@ export interface IntakeFilterResult<T> {
   droppedAds: T[];
   droppedTweetRelay: T[];
   droppedHistory: T[];
+  /** گیت ۵ (۱۰ دسامبر) — ورزشِ صرف، حتی ایرانی */
+  droppedSports: T[];
+  /** گیت ۶ (۱۰ دسامبر) — غیرمرتبط با ایران و محور مقاومت */
+  droppedOffTopic: T[];
   droppedLowImportance: T[];
 }
 
@@ -486,13 +517,15 @@ export function filterNewsIntake<T extends { text: string }>(
   items: T[],
   opts: IntakeOpts & { minKeep?: number } = {},
 ): IntakeFilterResult<T> {
-  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedLowImportance: [] };
+  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedSports: [], droppedOffTopic: [], droppedLowImportance: [] };
   const survivors: T[] = [];
   for (const it of items || []) {
-    const v = intakeVerdict(it.text, { importance: false, learned: opts.learned });
+    const v = intakeVerdict(it.text, { importance: false, learned: opts.learned, iranFocus: opts.iranFocus });
     if (!v.ok) {
       if (v.reason?.startsWith('تبلیغ')) out.droppedAds.push(it);
       else if (v.reason?.startsWith('بازنشر توییت')) out.droppedTweetRelay.push(it);
+      else if (v.reason?.startsWith('ورزشی')) out.droppedSports.push(it);
+      else if (v.reason?.startsWith('غیرمرتبط با ایران')) out.droppedOffTopic.push(it);
       else out.droppedHistory.push(it);
       continue;
     }
@@ -502,12 +535,15 @@ export function filterNewsIntake<T extends { text: string }>(
     out.kept = survivors;
     return out;
   }
-  // سپر کلیدواژه (۳ دسامبر): خبر کلیدواژه‌دار از پالایهٔ اهمیت هم بی‌قید می‌گذرد؛
-  // اهمیت‌سنجی فقط برای بی‌کلیدواژه‌ها («اگر موضوع خبر مهم نیست منتشر نشه اصلا»).
-  const kwSurvivors = survivors.filter((it) => isTopicKeywordText(it.text));
-  const rest = survivors.filter((it) => !isTopicKeywordText(it.text));
+  // سپر کلیدواژه (۳ دسامبر + اصلاح ۱۰ دسامبر): خبر کلیدواژه‌دارِ «مهم» (امتیاز بالای سقفِ
+  // کم‌اهمیت) از پالایهٔ اهمیت بی‌قید می‌گذرد؛ اما کلیدواژه‌دارِ سقف‌خورده (ثبت‌نام اعتکاف
+  // قم و…) دیگر نجات نمی‌شود و به droppedLowImportance می‌رود («اخبار بی‌اهمیت منتشر نشن»).
+  const kwAll = survivors.filter((it) => isTopicKeywordText(it.text));
+  const kwSurvivors = kwAll.filter((it) => !isLowStoryMarked(it.text));
+  const kwLow = kwAll.filter((it) => isLowStoryMarked(it.text));
+  const rest = survivors.filter((it) => !kwAll.includes(it));
   const imp = filterByImportance(rest, { threshold: opts.threshold ?? 55, minKeep: opts.minKeep ?? 3, learned: opts.learned });
   out.kept = [...kwSurvivors, ...imp.kept];
-  out.droppedLowImportance = imp.dropped;
+  out.droppedLowImportance = [...imp.dropped, ...kwLow];
   return out;
 }

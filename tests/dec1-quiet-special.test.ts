@@ -329,6 +329,6 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(yml).toContain("QUIET_START_HOUR: '0'");
     expect(yml).toContain("QUIET_END_HOUR: '6'");
     expect(yml).toContain("DAWN_SUMMARY_HHMM: '05:00'"); // «سحرگاهی در ساعت 5 صبح» — ۳ دسامبر
-    expect(yml).toContain("NEWS_SLOT_MINUTES: '30'"); // بستهٔ خبری هر ۳۰ دقیقه — ۳ دسامبر
+    expect(yml).toContain("NEWS_SLOT_MINUTES: '10'"); // تخلیهٔ صف خبر هر ۱۰ دقیقه — ۱۰ دسامبر
   });
 });

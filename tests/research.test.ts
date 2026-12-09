@@ -261,10 +261,11 @@ describe('storyKeyOf / matchesStory / findExistingStory / trimStories', () => {
 
 describe('buildSearchQuery / googleNewsSearchUrl / parseGoogleNewsXml / hitMatchesStory', () => {
   test('نام‌های لاتین در پرس‌وجو مقدم‌اند', () => {
-    const q = buildSearchQuery('Trump says Hormuz OPEC oil tanker Hormuz بمبی');
+    // واژهٔ پُرکاربرد فارسی (تهدید ∈ QUERY_FILLER) نباید پرس‌وجو را آلوده کند؛ لاتین‌ها مقدم‌اند
+    const q = buildSearchQuery('Trump says Hormuz OPEC oil tanker Hormuz تهدید');
     const terms = q.split(' ');
-    expect(terms[0]).toBe('hormuz'); // طولانی‌ترین لاتین (تکراری یکی می‌شود؟ خیر — Set توکن است ولی دو بار hornuz…)
-    expect(q.toLowerCase()).not.toContain('بمبی'.slice(0, 2));
+    expect(terms[0]).toBe('hormuz'); // طولانی‌ترین لاتین؛ تکراری با Set یکی می‌شود
+    expect(q.toLowerCase()).not.toContain('تهدید'); // پُرکاربرد = شناسهٔ بد — فیلتر است
   });
   test('آدرس فارسی/انگلیسی درست ساخته می‌شود', () => {
     const fa = googleNewsSearchUrl('تنگه هرمز', 'fa');

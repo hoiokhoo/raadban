@@ -203,14 +203,17 @@ describe('زمان‌بندی ۸ساعتهٔ ژئوپلیتیک — ۰۶ صبح�
     expect(geoDaypartLabel('2026-12-03T21:00')).toBe('شامگاهی');
   });
 
-  test('geoDaypartLabel — پوشش ساعات دیگر شبانه‌روز و کلید force', () => {
+  test('geoDaypartLabel — پوشش ساعات دیگر شبانه‌روز و کلید force (۱۰ دسامبر: عصرگاهی ۱۶–۱۹)', () => {
     expect(geoDaypartLabel('2026-12-03T04:00')).toBe('سحرگاهی');
     expect(geoDaypartLabel('2026-12-03T07:59')).toBe('سحرگاهی');
     expect(geoDaypartLabel('2026-12-03T08:00')).toBe('صبحگاهی');
     expect(geoDaypartLabel('2026-12-03T11:00')).toBe('صبحگاهی');
     expect(geoDaypartLabel('2026-12-03T12:00')).toBe('ظهرگاهی');
-    expect(geoDaypartLabel('2026-12-03T16:59')).toBe('ظهرگاهی');
-    expect(geoDaypartLabel('2026-12-03T17:00')).toBe('شامگاهی');
+    expect(geoDaypartLabel('2026-12-03T15:59')).toBe('ظهرگاهی');
+    expect(geoDaypartLabel('2026-12-03T16:00')).toBe('عصرگاهی'); // ۱۰ دسامبر — بخش پنجم
+    expect(geoDaypartLabel('2026-12-03T17:00')).toBe('عصرگاهی');
+    expect(geoDaypartLabel('2026-12-03T18:59')).toBe('عصرگاهی');
+    expect(geoDaypartLabel('2026-12-03T19:00')).toBe('شامگاهی');
     expect(geoDaypartLabel('2026-12-03T03:00')).toBe('شامگاهی');
     expect(geoDaypartLabel('force-2026-12-03T22:40')).toBe('شامگاهی');
   });

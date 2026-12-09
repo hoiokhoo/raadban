@@ -86,19 +86,22 @@ describe('offTopicTweetWithoutTranslation — گیت کلیدواژه پیش ا�
     expect(offTopicTweetWithoutTranslation('Great game last night, what a match!')).toBe(true);
   });
 
-  test('توییت انگلیسی با کلیدواژه (Iran / oil / bitcoin / Gaza) → ترجمه لازم', () => {
+  test('توییت انگلیسی با کلیدواژهٔ «ایران‌محور» → ترجمه لازم؛ کلیدواژهٔ بی‌ربط (۱۰ دسامبر) → بدون ترجمه رد', () => {
     expect(offTopicTweetWithoutTranslation('New sanctions on Iran announced today')).toBe(false);
-    expect(offTopicTweetWithoutTranslation('Oil prices surge after OPEC meeting')).toBe(false);
-    expect(offTopicTweetWithoutTranslation('Bitcoin hits new all-time high')).toBe(false);
-    expect(offTopicTweetWithoutTranslation('Ceasefire talks over Gaza continue')).toBe(false);
+    // گیت ایران‌محوری (۱۰ دسامبر): نفت/بیت‌کوینِ بدون ربط به ایران دیگر «خبر» نیست — بدون هزینهٔ ترجمه رد
+    expect(offTopicTweetWithoutTranslation('Oil prices surge after OPEC meeting')).toBe(true);
+    expect(offTopicTweetWithoutTranslation('Bitcoin hits new all-time high')).toBe(true);
+    expect(offTopicTweetWithoutTranslation('Ceasefire talks over Gaza continue')).toBe(false); // غزه = محور مقاومت
+    expect(offTopicTweetWithoutTranslation('Iran oil exports hit new low')).toBe(false); // ایران + نفت
   });
 
   test('توییت فارسی بدون کلیدواژه → قطعاً غیرمرتبط (خط فارسی پوشش‌داده‌شده)', () => {
     expect(offTopicTweetWithoutTranslation('امشب مسابقهٔ فوتزال هفت‌نفره برگزار می‌شود')).toBe(true);
   });
 
-  test('توییت فارسی با کلیدواژه → ترجمه لازم نیست ولی حکم انتشار است (false)', () => {
-    expect(offTopicTweetWithoutTranslation('وزیر نفت دربارهٔ صادرات نفت سخن گفت')).toBe(false);
+  test('توییت فارسی با کلیدواژه — ایران‌محور → انتشار (false)؛ بی‌ربط → رد (true) — ۱۰ دسامبر', () => {
+    expect(offTopicTweetWithoutTranslation('وزیر نفت دربارهٔ صادرات نفت ایران سخن گفت')).toBe(false);
+    expect(offTopicTweetWithoutTranslation('وزیر نفت دربارهٔ صادرات نفت سخن گفت')).toBe(true); // بدون ایران
   });
 
   test('توییت عربی/عبری — خط پوشش‌داده‌شده: حکم قطعی روی خام', () => {

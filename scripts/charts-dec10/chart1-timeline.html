@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face {
+    font-family: 'BNazanin';
+    src: url('file:///home/z/my-project/bot/assets/fonts/BNazanin.ttf');
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'BNazanin', 'DejaVu Sans', sans-serif;
+    background: #F8FAFC; color: #243447;
+    width: 1480px; padding: 34px 38px 26px;
+    font-variant-numeric: tabular-nums;
+  }
+  h1 { font-size: 27px; font-weight: bold; color: #1E293B; }
+  .sub { font-size: 15px; color: #64748B; margin-top: 6px; line-height: 1.7; }
+  .legendline { display: flex; gap: 22px; margin: 14px 2px 16px; font-size: 13.5px; color: #475569; align-items: center; flex-wrap: wrap; }
+  .lg { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 22px; height: 12px; border-radius: 3px; display: inline-block; }
+  .grid {
+    display: grid;
+    grid-template-columns: 236px repeat(24, 1fr);
+    border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden;
+    background: #FFFFFF; direction: ltr;
+  }
+  .grid > * { border-bottom: 1px solid #EDF2F7; }
+  .hourhead {
+    background: #F1F5F9; color: #334155; font-size: 12.5px;
+    text-align: center; padding: 7px 0; border-left: 1px solid #E8EEF4;
+    font-weight: bold;
+  }
+  .rowhead {
+    grid-column: 1 / 2; background: #F8FAFC; padding: 9px 12px; font-size: 14.5px;
+    border-left: 1px solid #E8EEF4; direction: rtl; line-height: 1.5;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .rowhead small { display: block; color: #64748B; font-size: 12px; font-weight: normal; }
+  .cell { position: relative; height: 100%; min-height: 46px; border-left: 1px solid #F1F5F9; }
+  .quiet { background: #EFF6FF; }
+  .bar {
+    position: absolute; top: 10px; bottom: 10px; right: 0; left: 0;
+    border-radius: 5px;
+  }
+  .bar.dim { top: 14px; bottom: 14px; }
+  .marker {
+    position: absolute; top: 7px; bottom: 7px; right: 10%; left: 10%;
+    border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: bold; white-space: nowrap;
+  }
+  .c-news-rep { background: repeating-linear-gradient(45deg, #4C6EF5 0 7px, #7C93F8 7px 14px); opacity: .85; }
+  .c-tweet-rep { background: repeating-linear-gradient(45deg, #0EA5A0 0 7px, #6ED4D0 7px 14px); opacity: .85; }
+  .c-night  { background: #C2402A; opacity: 0.78; }
+  .c-research { background: #64748B; opacity: 0.85; }
+  .c-quiet  { background: #DBEAFE; opacity: 0.9; }
+  .mk-an    { background: #EDE9FE; color: #5B21B6; border: 1.5px solid #7C3AED; }
+  .mk-an-new{ background: #7C3AED; color: #FFFFFF; border: 1.5px solid #7C3AED; }
+  .mk-daily { background: #FFF7ED; color: #9A3412; border: 1.5px solid #D97706; }
+  .mk-weather { background: #E0F2FE; color: #075985; border: 1.5px solid #0284C7; }
+  .mk-market{ background: #F0FDF4; color: #166534; border: 1.5px solid #16A34A; }
+  .mk-car   { background: #FDF6F0; color: #7C4A21; border: 1.5px solid #B57D52; }
+  .mk-quiet { background: #DBEAFE; color: #1E40AF; border: 1.5px solid #60A5FA; }
+  .quietlabel { position: absolute; top: 2px; right: 4px; font-size: 10.5px; color: #93A3C2; }
+  .foot { margin-top: 14px; font-size: 13.5px; color: #64748B; line-height: 1.9; border-top: 1px dashed #E2E8F0; padding-top: 10px; }
+  .badge-new { background: #7C3AED; color: #fff; font-size: 10.5px; border-radius: 8px; padding: 1px 8px 2px; margin-right: 4px; }
+</style>
+</head>
+<body>
+  <h1>رصدبان — نقشهٔ کامل دسته‌ها و زمان‌بندی ۲۴ ساعته (نسخهٔ ۱۰ دسامبر ۲۰۲۶)</h1>
+  <div class="sub">پانزده بخش فعال ربات — پس از بازطراحی امروز: تخلیهٔ صف خبر هر ۱۰ دقیقه، پنج بخش تحلیلی (عصرگاهی ۱۷:۰۰ تازه اضافه شد) و گیت ایران‌محوری روی همهٔ خبرها و توییت‌ها. نوار آبیِ کم‌رنگ = ساعت سکوت ۰۰ تا ۰۶ (جمع‌آوری ادامه دارد، ارسال عادی خواب است).</div>
+  <div class="legendline">
+    <span class="lg"><span class="swatch" style="background:#EFF6FF"></span>ساعت سکوت (۰۰–۰۶)</span>
+    <span class="lg"><span class="swatch" style="background:#4C6EF5"></span>خبر</span>
+    <span class="lg"><span class="swatch" style="background:#0EA5A0"></span>توییت</span>
+    <span class="lg"><span class="swatch" style="background:#C2402A"></span>فوری شبانگاهی</span>
+    <span class="lg"><span class="swatch" style="background:#7C3AED"></span>تحلیل پنج‌گانه</span>
+    <span class="lg"><span class="swatch" style="background:#D97706"></span>پیام روزانه</span>
+    <span class="lg"><span class="swatch" style="background:#0284C7"></span>هواشناسی</span>
+    <span class="lg"><span class="swatch" style="background:#16A34A"></span>بازار</span>
+    <span class="lg"><span class="swatch" style="background:#64748B"></span>پژوهش</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="foot">
+    • <b>بستهٔ خبری</b>: هر ۱۰ دقیقه از ۰۶ تا ۲۴ (پیش‌تر ۳۰ دقیقه) — فقط اخبارِ عبورکرده از شش گیت ورودی (ضدتبلیغ، بازنشر توییت، ناساز تاریخی، ورزش، ایران‌محوری، اهمیت ≥۵۵).<br>
+    • <b>توییت‌های تأثیرگذار</b>: هر چرخهٔ ~۱۰ دقیقه‌ای؛ فقط کلیدواژه‌دارِ مرتبط با ایران/محور مقاومت — کارت فوری همان چرخه؛ شب‌ها به خلاصهٔ سحرگاهی می‌پیوندند.<br>
+    • <b>اخبار فوری شبانگاهی</b>: فقط سه دامنه (زدوخورد موشکی ایران↔آمریکا/اسرائیل، تنگهٔ هرمز، زلزله/بلای طبیعی) — حداکثر ۱۰ دقیقه پس از رخداد، کارت قرمز ثابت، بیرونِ ۰۰–۰۶ هرگز.<br>
+    • <b>پنج بخش تحلیلی</b>: سحرگاهی (خلاصهٔ کل شب)، صبحگاهی ۰۹، ظهرگاهی ۱۳، <b>عصرگاهی ۱۷ (جدید)</b>، شامگاهی ۲۱ — «فقط تحلیل»، بدون فهرست خبر.<br>
+    • <b>هواشناسی</b>: پیام صبحگاهی ۰۵:۴۵ (حدیث، تاریخ سه‌گانه، مناسبت، اوقات شرعی، نقشهٔ رادار/پیش‌بینی) + پیش‌بینی ساعتی فردا ۲۱:۳۰.<br>
+    • <b>بازار</b>: قیمت‌ها و نمودار دارایی‌ها یک‌بار در روز ۱۵:۰۰ • <b>اطلاعیهٔ فروش خودرو</b>: بلافاصله پس از انتشار کانال‌ها • <b>پژوهش</b>: ردیابی منشأ هر ساعت (دقیقهٔ ۴۷) + کشف منبع/آمار روزانه بامداد ~۰۴.
+  </div>
+<script>
+  const G = document.getElementById('grid');
+  const hours = [...Array(24).keys()];
+  const corner = document.createElement('div');
+  corner.className = 'hourhead'; corner.style.gridColumn = '1 / 2'; corner.textContent = 'بخش \u2190 ساعت';
+  G.appendChild(corner);
+  hours.forEach(h => {
+    const d = document.createElement('div');
+    d.className = 'hourhead';
+    d.textContent = String(h).padStart(2,'0');
+    G.appendChild(d);
+  });
+  const rows = [
+    ['📰 بستهٔ خبری تصویری', 'هر ۱۰ دقیقه • ۰۶ تا ۲۴', ['rep', 6, 24, 'c-news-rep']],
+    ['🐦 توییت‌های تأثیرگذار', 'کارت فوری هر چرخه • ~۱۰ دقیقه', ['rep', 6, 24, 'c-tweet-rep']],
+    ['🚨 اخبار فوری شبانگاهی', 'فقط ۳ دامنه • ≤۱۰ دقیقه پس از رخداد', ['bar', 0, 6, 'c-night']],
+    ['🌅 تحلیل سحرگاهی', 'خلاصه و تحلیل کل شب', ['mk', 5, 'mk-an', '۰۵']],
+    ['🧭 تحلیل صبحگاهی', 'فقط تحلیل • بدون خبر', ['mk', 9, 'mk-an', '۰۹']],
+    ['🧭 تحلیل ظهرگاهی', 'فقط تحلیل • بدون خبر', ['mk', 13, 'mk-an', '۱۳']],
+    ['🧭 تحلیل عصرگاهی', 'فقط تحلیل — ۱۰ دسامبر', ['mk', 17, 'mk-an-new', '۱۷']],
+    ['🧭 تحلیل شامگاهی', 'فقط تحلیل • بدون خبر', ['mk', 21, 'mk-an', '۲۱']],
+    ['☀️ پیام صبحگاهی روزانه', 'حدیث، تاریخ سه‌گانه، مناسبت، اوقات شرعی، رادار', ['mk', 5, 'mk-daily', '۰۵:۴۵']],
+    ['🌙 پیام شبانگاهی روزانه', 'صلوت و حدیث', ['mk', 21, 'mk-daily', '۲۱']],
+    ['🌤 پیش‌بینی ساعتی هواشناسی', 'فردای تهران', ['mk', 21, 'mk-weather', '۲۱:۳۰']],
+    ['💰 گزارش بازار و دارایی‌ها', 'قیمت‌ها + نمودار دارایی — یک‌بار در روز', ['mk', 15, 'mk-market', '۱۵']],
+    ['🚗 اطلاعیهٔ فروش خودرو', 'بلافاصله پس از انتشار (خارج از سکوت)', ['mk', 10, 'mk-car', 'فوری']],
+    ['🔬 پژوهش و ردیابی منشأ', 'هر ساعت :۴۷ + بخش روزانه ~۰۴', ['spot', [4, 12, 17, 22], 'c-research']],
+    ['🌙 ساعت سکوت', 'جمع‌آوری ادامه دارد؛ ارسال عادی خواب', ['bar', 0, 6, 'c-quiet']],
+  ];
+  rows.forEach(([name, sub, spec]) => {
+    const head = document.createElement('div');
+    head.className = 'rowhead';
+    head.innerHTML = `<div><div>${name}${(spec[2]==='mk-an-new')?' <span class="badge-new">جدید</span>':''}</div><small>${sub}</small></div>`;
+    G.appendChild(head);
+    for (let h = 0; h < 24; h++) {
+      const c = document.createElement('div');
+      c.className = 'cell' + (h < 6 ? ' quiet' : '');
+      if (h === 0) c.innerHTML = '<span class="quietlabel">سکوت</span>';
+      const [kind, s, e, cls, txt] = spec;
+      if (kind === 'bar' && h >= s && h < e) {
+        const b = document.createElement('div'); b.className = 'bar ' + cls; c.appendChild(b);
+      } else if (kind === 'rep' && h >= s && h < e) {
+        const b = document.createElement('div'); b.className = 'bar ' + cls; c.appendChild(b);
+      } else if (kind === 'spot' && s.includes(h)) {
+        const b = document.createElement('div'); b.className = 'bar dim ' + cls; c.appendChild(b);
+      } else if (kind === 'mk' && h === s) {
+        const m = document.createElement('div');
+        m.className = 'marker ' + cls; m.textContent = txt;
+        c.appendChild(m);
+      }
+      G.appendChild(c);
+    }
+  });
+</script>
+</body>
+</html>

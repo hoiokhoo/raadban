@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: 'BNazanin'; src: url('file:///home/z/my-project/bot/assets/fonts/BNazanin.ttf'); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'BNazanin', 'DejaVu Sans', sans-serif;
+    background: #F8FAFC; color: #243447;
+    width: 1480px; padding: 34px 38px 30px;
+    font-variant-numeric: tabular-nums;
+  }
+  h1 { font-size: 27px; font-weight: bold; color: #1E293B; }
+  .sub { font-size: 15px; color: #64748B; margin-top: 6px; line-height: 1.75; }
+  .panel { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px 26px 18px; margin-top: 18px; }
+  .panel h2 { font-size: 18.5px; color: #1E293B; margin-bottom: 4px; }
+  .panel .psub { font-size: 13.5px; color: #64748B; margin-bottom: 16px; line-height: 1.7; }
+  .row { display: grid; grid-template-columns: 200px 1fr 110px; align-items: center; gap: 12px; margin: 13px 0; }
+  .rname { font-size: 14.5px; text-align: left; line-height: 1.5; }
+  .rname small { display: block; color: #64748B; font-size: 11.5px; }
+  .track { position: relative; height: 30px; background: #F1F5F9; border-radius: 6px; direction: ltr; }
+  .fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 6px; display: flex; align-items: center; justify-content: flex-end; padding-left: 8px; color: #fff; font-size: 12.5px; font-weight: bold; white-space: nowrap; }
+  .val { font-size: 14px; font-weight: bold; color: #334155; text-align: center; line-height: 1.4; }
+  .val small { display: block; font-weight: normal; color: #64748B; font-size: 11.5px; }
+  .infinity { position: absolute; inset: 0; border-radius: 6px; background: repeating-linear-gradient(45deg,#BBF7D0 0 14px,#D9FAE4 14px 28px); display:flex; align-items:center; justify-content:center; color:#166534; font-weight:bold; font-size:13.5px; direction:rtl; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; direction: rtl; }
+  th { background: #F1F5F9; color: #334155; font-size: 13.5px; padding: 8px 10px; border-bottom: 1.5px solid #E2E8F0; text-align: right; }
+  td { font-size: 13.5px; padding: 8px 10px; border-bottom: 1px solid #F1F5F9; color: #475569; vertical-align: top; line-height: 1.65; }
+  td b { color: #1E293B; }
+  .risk-crit { color: #B91C1C; font-weight: bold; }
+  .risk-mid  { color: #B45309; font-weight: bold; }
+  .risk-low  { color: #166534; font-weight: bold; }
+  .verdict { margin-top: 18px; background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 15px 18px; font-size: 15.5px; color: #14532D; line-height: 1.95; }
+  .verdict b { color: #166534; }
+  .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
+  .kpi .card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; text-align: center; }
+  .kpi .n { font-size: 21px; font-weight: bold; color: #1E293B; }
+  .kpi .t { font-size: 12.5px; color: #64748B; margin-top: 3px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>پایداری GitHub Actions — آیا جوابگوی ۲ تا ۳ سال استفادهٔ مستمر است؟</h1>
+  <div class="sub">ممیزی کامل دو ورک‌فلوی زمان‌بندی‌دار ربات: bale-bot (چرخهٔ ~۱۰دقیقه‌ای با زنجیرهٔ خودادامه + کرونِ پشتیبان) و پژوهش (ساعتی + بخش روزانه). بررسی: سهمیهٔ دقیقهٔ رانر، محدودیت نرخ API، پایداری کرون، و ریسک‌های دو-سه‌ساله.</div>
+
+  <div class="panel">
+    <h2>الف — آناتومی مصرف روزانه</h2>
+    <div class="psub">هر اجرای bale-bot پس از بهینه‌سازی ۲ دسامبر ~۳–۴ دقیقه است (خوابِ بی‌کارِ ۷دقیقه‌ای از زنجیره حذف شد)؛ هر اجرای پژوهش ~۴–۵ دقیقه.</div>
+    <div class="kpi">
+      <div class="card"><div class="n">~۱۴۴</div><div class="t">اجرای ربات در شبانه‌روز<br>(هر ۱۰ دقیقه — موتور: زنجیرهٔ خودادامه)</div></div>
+      <div class="card"><div class="n">~۲۴</div><div class="t">اجرای پژوهش در شبانه‌روز<br>(دقیقهٔ ۴۷ هر ساعت)</div></div>
+      <div class="card"><div class="n">~۶۱۵ دقیقه</div><div class="t">جمع دقایق رانر در روز<br>(~۱۸٬۵۰۰ دقیقه در ماه)</div></div>
+      <div class="card"><div class="n">۱۰۰٪ رایگان</div><div class="t">چون ریپو «عمومی» است — رانر استاندارد نامحدود</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>ب — مصرف ماهانه در برابر سهمیه (تصمیم‌ساز: عمومی یا خصوصی؟)</h2>
+    <div class="psub">سیاست رسمی گیت‌هاب (تأیید دسامبر ۲۰۲۶): «دقایق رانر استاندارد برای مخزن‌های عمومی رایگان و نامحدود است». سهمیهٔ ۲٬۰۰۰ دقیقه فقط مخصوص مخزن «خصوصی» پلن رایگان است.</div>
+    <div class="row">
+      <div class="rname">ریپوی عمومی <small>وضعیت فعلی رصدبان</small></div>
+      <div class="track"><div class="infinity">∞ نامحدود — رایگان (رانر استاندارد اوبونتو)</div></div>
+      <div class="val" style="color:#166534">۲–۳ سال ✓</div>
+    </div>
+    <div class="row">
+      <div class="rname">مصرف واقعی ما <small>~۱۸٬۵۰۰ دقیقه/ماه</small></div>
+      <div class="track"><div class="fill" style="width:92%;background:#D97706;opacity:.88">۱۸٬۵۰۰ دقیقه/ماه</div></div>
+      <div class="val">فقط برای گزارش</div>
+    </div>
+    <div class="row">
+      <div class="rname">ریپوی خصوصی <small>پلن رایگان — ۲٬۰۰۰ دقیقه/ماه</small></div>
+      <div class="track"><div class="fill" style="width:11%;background:#C2402A;opacity:.88">۲٬۰۰۰</div></div>
+      <div class="val" style="color:#B91C1C">روز چهارم تمام!</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>ج — دفترچهٔ ریسک‌های دو-سه‌ساله و ضدریسک‌ها</h2>
+    <table>
+      <tr><th style="width:26%">ریسک</th><th style="width:14%">شدت</th><th>وضعیت / اقدام</th></tr>
+      <tr><td><b>خصوصی‌شدن مخزن</b></td><td class="risk-crit">مرگبار</td><td>سهمیهٔ ۲٬۰۰۰ دقیقه در «۴ روز اولِ ماه» تمام می‌شود — مخزن باید عمومی بماند؛ محتوای حساس در Secrets است نه در کد</td></tr>
+      <tr><td><b>تغییر سیاست/قیمت گیت‌هاب در ۲–۳ سال آینده</b></td><td class="risk-mid">متوسط</td><td>تا امروز (۲۰۲۴–۲۰۲۶) رانرِ عمومیِ رایگان دست‌نخورده مانده؛ هرچه باشد با اطلاع قبلی می‌آید — طرح ب: رانر self-hosted خانگی/سرور رایگان</td></tr>
+      <tr><td><b>ناپایداری کرونِ schedule</b> (تأخیر ساعت‌ها یا اجرا نشدن — مشکل رسمی از اوت ۲۰۲۶)</td><td class="risk-low">خنثی</td><td>موتور اصلی «زنجیرهٔ خودادامه» است (۸ روز پیوسته بی‌نقص) و کرون فقط قلاب احیاست — ضدانتکرار state هیچ خبری را نمی‌لغد</td></tr>
+      <tr><td><b>محدودیت نرخ API گیت‌هاب</b> (۵٬۰۰۰ فراخوانی/ساعت)</td><td class="risk-low">بی‌خطر</td><td>مصرف ما ~۶ فراخوانی/ساعت برای dispatch زنجیره — کمتر از ۰٫۲٪ سقف هر ساعت</td></tr>
+      <tr><td><b>خاموشی خودکار بعد از ۶۰ روز غیرفعالی</b></td><td class="risk-low">بی‌خطر</td><td>ربات هر روز چند صد بار اجرا و کامیت می‌کند — شاخص غیرفعالی هرگز فعال نمی‌شود</td></tr>
+      <tr><td><b>رشد پیوستهٔ state.json</b> (اکنون ~۱ مگابایت)</td><td class="risk-mid">پایش</td><td>سقف‌های هرس آرشیو (استخر ۵۰۰، صف ۶۰۰، حافظهٔ ۶۰روزه) هست؛ باید حجم آن در ممیزی‌های ماهانه دیده شود تا اجراها کند نشوند</td></tr>
+      <tr><td><b>توقف حساب/توکن</b></td><td class="risk-mid">متوسط</td><td>توکن بی‌نام رو به اتمام (فوری‌ها) — پایش اعتبار توکن؛ پشتیبان: توکن شخصی از حساب دیگر</td></tr>
+    </table>
+  </div>
+
+  <div class="verdict">
+    <b>حکم نهایی ممیزی:</b> <b>بله — ورک‌فلوی فعلی جوابگوی ۲ تا ۳ سال استفادهٔ مستمر است</b>، بدون ریت‌لیمیت و بدون هزینه؛ زیرا مخزن عمومی است و دقایق رانر استاندارد رایگانِ نامحدود می‌گیرد و مصرف API ما ستونها زیر سقف‌هاست. تنها «مرگ ناگهانی» ممکن است خصوصی‌شدن مخزن است (سهمیه در ۴ روز تمام) و تنها ریسک جدی بلندمدت، تغییر سیاست آیندهٔ گیت‌هاب است که با یک رانر self-hosted رایگان قابل جذب است. توصیه‌های الزامی: عمومی بماند + زنجیرهٔ خودادامه بماند + حجم state.json ماهانه پایش شود.
+  </div>
+</body>
+</html>

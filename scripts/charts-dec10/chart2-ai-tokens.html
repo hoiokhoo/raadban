@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: 'BNazanin'; src: url('file:///home/z/my-project/bot/assets/fonts/BNazanin.ttf'); }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'BNazanin', 'DejaVu Sans', sans-serif;
+    background: #F8FAFC; color: #243447;
+    width: 1480px; padding: 34px 38px 30px;
+    font-variant-numeric: tabular-nums;
+  }
+  h1 { font-size: 27px; font-weight: bold; color: #1E293B; }
+  .sub { font-size: 15px; color: #64748B; margin-top: 6px; line-height: 1.75; }
+  .panel {
+    background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+    padding: 22px 26px 18px; margin-top: 18px;
+  }
+  .panel h2 { font-size: 18.5px; color: #1E293B; margin-bottom: 4px; }
+  .panel .psub { font-size: 13.5px; color: #64748B; margin-bottom: 16px; line-height: 1.7; }
+  /* ── پانل الف: نوارهای ظرفیت ── */
+  .chart { direction: rtl; }
+  .row { display: grid; grid-template-columns: 210px 1fr 92px; align-items: center; gap: 12px; margin: 13px 0; }
+  .rname { font-size: 14.5px; text-align: left; line-height: 1.5; }
+  .rname small { display: block; color: #64748B; font-size: 11.5px; }
+  .track { position: relative; height: 30px; background: #F1F5F9; border-radius: 6px; direction: ltr; }
+  .fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 6px; display: flex; align-items: center; justify-content: flex-end; padding-left: 8px; color: #fff; font-size: 12.5px; font-weight: bold; }
+  .val { font-size: 14px; font-weight: bold; color: #334155; text-align: center; line-height: 1.4; }
+  .val small { display: block; font-weight: normal; color: #64748B; font-size: 11.5px; }
+  .demand { position: absolute; top: -14px; bottom: -14px; width: 0; border-right: 2.5px dashed #C2402A; direction: rtl; }
+  .demand span { position: absolute; top: -22px; left: -66px; font-size: 12px; color: #C2402A; white-space: nowrap; font-weight: bold; }
+  .chainnote { margin-top: 10px; font-size: 12.5px; color: #64748B; }
+  /* ── پانل ب: خط ۲۴ ساعته ── */
+  .tl { direction: ltr; margin-top: 10px; }
+  .axis { position: relative; height: 34px; margin: 0 10px; border-bottom: 2px solid #CBD5E1; }
+  .tick { position: absolute; bottom: -26px; font-size: 11.5px; color: #64748B; transform: translateX(-50%); }
+  .tickline { position: absolute; bottom: 0; height: 8px; width: 1px; background: #CBD5E1; }
+  .exh { position: relative; height: 92px; margin: 0 10px; }
+  .pin { position: absolute; top: 6px; transform: translateX(-50%); text-align: center; }
+  .pin.lane2 { top: 48px; }
+  .pin .dot { width: 13px; height: 13px; border-radius: 50%; margin: 0 auto 4px; border: 2.5px solid; background: #fff; }
+  .pin .lbl { font-size: 11.5px; color: #475569; white-space: nowrap; line-height: 1.45; }
+  .pin .lbl b { display: block; font-size: 12.5px; }
+  .legendrow { display: flex; gap: 26px; margin-top: 34px; font-size: 13px; color: #475569; flex-wrap: wrap; }
+  /* ── جدول ── */
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; direction: rtl; }
+  th { background: #F1F5F9; color: #334155; font-size: 13.5px; padding: 8px 10px; border-bottom: 1.5px solid #E2E8F0; text-align: right; }
+  td { font-size: 13.5px; padding: 8px 10px; border-bottom: 1px solid #F1F5F9; color: #475569; vertical-align: top; line-height: 1.6; }
+  td b { color: #1E293B; }
+  .ok { color: #166534; font-weight: bold; }
+  .warn { color: #9A3412; font-weight: bold; }
+  .verdict {
+    margin-top: 18px; background: #F0FDF4; border: 1.5px solid #16A34A;
+    border-radius: 12px; padding: 14px 18px; font-size: 15px; color: #14532D; line-height: 1.9;
+  }
+  .verdict b { color: #166534; }
+  .est { font-size: 12px; color: #94A3B8; margin-top: 14px; }
+</style>
+</head>
+<body>
+  <h1>توکن‌های هوش مصنوعی رصدبان در طول شبانه‌روز — تا کی جواب می‌دهند؟</h1>
+  <div class="sub">زنجیرهٔ یازده‌مرحله‌ای ربات به‌ترتیب اولویت: جمینی (استخر چندکلیدی، چرخشی) ← OpenRouter ← GitHub Models ← Groq ← Cerebras ← Mistral ← Cohere ← Together ← NVIDIA ← Pollinations ← GLM داخلی. با هر خطای ۴۲۹ (پر شدن سهمیه) فراخوانی «خودکار» به تأمین‌کنندهٔ بعدی می‌رود — ربات هرگز بی‌مدل نمی‌ماند.</div>
+
+  <div class="panel">
+    <h2>الف — سقف رایگان روزانهٔ هر تأمین‌کننده در برابر مصرف ربات</h2>
+    <div class="psub">مصرف برآوردی امروز ربات: ~۱۱۰ تا ۱۷۰ فراخوانی در شبانه‌روز (میانگین ~۸ در ساعت، پیک ساعات شلوغ ~۱۵) — پس از گیت ایران‌محوری، سهم ترجمهٔ خبر/توییت‌های بی‌ربط حذف شد.</div>
+    <div class="chart">
+      <div class="row" style="margin-top:2px">
+        <div class="rname">خطِ مصرف ربات<small>میانگین روزانه ~۱۴۰</small></div>
+        <div class="track" style="background:transparent;height:2px"></div>
+        <div class="val"></div>
+      </div>
+      <!-- max=1000 -->
+      <div class="row">
+        <div class="rname">Groq <small>مدل Llama 3.3 70B</small></div>
+        <div class="track"><div class="fill" style="width:100%;background:#0EA5A0;opacity:.85">۱٬۰۰۰ فراخوانی/روز</div>
+          <div class="demand" style="left:14%"><span>مصرف ربات ~۱۴۰/روز</span></div>
+        </div>
+        <div class="val">۷ برابر<small>سرریز مصرف</small></div>
+      </div>
+      <div class="row">
+        <div class="rname">جمینی — هر کلید <small>استخر چندکلیدی ×N</small></div>
+        <div class="track"><div class="fill" style="width:25%;background:#4C6EF5;opacity:.88">۲۵۰/روز</div>
+          <div class="demand" style="left:14%"><span></span></div>
+        </div>
+        <div class="val">۱ کلید کافی<small>۲ کلید = اطمینان</small></div>
+      </div>
+      <div class="row">
+        <div class="rname">OpenRouter — مدل آزاد <small>با اعتبار ۱۰ دلاری: ۱٬۰۰۰</small></div>
+        <div class="track"><div class="fill" style="width:5%;min-width:64px;background:#D97706;opacity:.85">۵۰/روز</div>
+          <div class="demand" style="left:14%"><span></span></div>
+        </div>
+        <div class="val">تنها پشتیبان<small>ظرفیت کم</small></div>
+      </div>
+      <div class="chainnote">Cerebras ~۱ میلیون توکن/روز، Mistral/Cohere/Together/NVIDIA پشتیبان‌های میانی، و Pollinations و GLM داخلی در انتهای زنجیره عملاً بدون سقف روزانه — جدول پایین.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>ب — اگر هر تأمین‌کننده «تنها» بود، سهمیه‌اش کی تمام می‌شد؟</h2>
+    <div class="psub">محور ساعت ۰ تا ۲۴ تهران. مصرف یکنواخت با میانگین واقعی ربات فرض شده؛ در پرشلوغ‌ترین روزها (~۱۵ فراخوانی/ساعت) نقاط تخلیه زودتر می‌افتند.</div>
+    <div class="tl">
+      <div class="exh">
+        <div class="pin" style="left:2%"><div class="dot" style="border-color:#16A34A"></div><div class="lbl"><b>Groq ۱٬۰۰۰</b>هرگز — کل روز ✓</div></div>
+        <div class="pin lane2" style="left:6%"><div class="dot" style="border-color:#4C6EF5"></div><div class="lbl"><b>جمینی ۲ کلید</b>هرگز — کل روز ✓</div></div>
+        <div class="pin" style="left:91%"><div class="dot" style="border-color:#C2402A"></div><div class="lbl"><b>جمینی ۱ کلید</b>پرشلوغ‌ترین روز: ~۲۲:۰۰</div></div>
+        <div class="pin" style="left:35%"><div class="dot" style="border-color:#D97706"></div><div class="lbl"><b>OpenRouter 50</b>میانگین روز: ~۱۲:۰۰</div></div>
+      </div>
+      <div class="axis">
+        <div class="tickline" style="left:0%"></div><div class="tickline" style="left:25%"></div><div class="tickline" style="left:50%"></div><div class="tickline" style="left:75%"></div><div class="tickline" style="left:100%"></div>
+        <div class="tick" style="left:0%">۰۰</div><div class="tick" style="left:25%">۰۶</div><div class="tick" style="left:50%">۱۲</div><div class="tick" style="left:75%">۱۸</div><div class="tick" style="left:100%">۲۴</div>
+      </div>
+    </div>
+    <div class="legendrow">
+      <span>● <b style="color:#16A34A">سبز</b> — سهمیه در ۲۴ ساعت تمام نمی‌شود</span>
+      <span>● <b style="color:#C2402A">قرمز</b> — در روز پرخبار می‌رسد به انتهای سهمیه</span>
+      <span>چرخش کلیدهای جمینی + ۸ پشتیبان بعدی یعنی «رسیدن به سقف» فقط یعنی رفتنِ نرم به حلقهٔ بعدی</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>ج — دفترچهٔ سهمیهٔ رایگان همهٔ حلقه‌های زنجیره</h2>
+    <table>
+      <tr><th style="width:19%">تأمین‌کننده</th><th style="width:27%">سهمیهٔ رایگان (تأیید نوامبر/دسامبر ۲۰۲۶)</th><th>وضعیت برای ربات</th></tr>
+      <tr><td><b>جمینی</b> (Google AI Studio)</td><td>هر کلید: ~۱۰ درخواست/دقیقه و ~۲۵۰ درخواست/روز</td><td class="ok">اولویت اول — استخر چندکلیدی با چرخش خودکار؛ حتی یک کلید برای میانگین روزانه کافی است</td></tr>
+      <tr><td><b>OpenRouter</b></td><td>مدل آزاد: ۲۰/دقیقه و ۵۰/روز؛ با خرید ۱۰ دلار اعتبار: ۱٬۰۰۰/روز</td><td class="warn">حلقهٔ دوم — سهمیهٔ روزانهٔ کوچک؛ در روز پرخبار زود پر می‌شود (شبکهٔ پشتیبان جبران می‌کند)</td></tr>
+      <tr><td><b>Groq</b></td><td>~۳۰/دقیقه و ۱٬۰۰۰ درخواست/روز (Llama 3.3 70B)</td><td class="ok">حلقهٔ چهارم — ظرفیتی ۷ برابر مصرف ربات</td></tr>
+      <tr><td><b>Cerebras</b></td><td>~۱ میلیون توکن/روز، محدودیت دقیقه‌ای کم</td><td class="ok">حلقهٔ پنجم — از نظر توکن بسیار گشاد</td></tr>
+      <tr><td><b>Mistral / Cohere / Together / NVIDIA</b></td><td>سطوح آزمایشی/اعتباری متفاوت (Cohere ماهانه است، نه روزانه)</td><td>حلقه‌های میانی — سایهٔ امن اضافی</td></tr>
+      <tr><td><b>Pollinations</b></td><td>بدون کلید و عملاً بدون سقف روزانه (فاصله‌گذاری دارد)</td><td class="ok">پشتیبان بدون‌کلید — هرگز صفر نمی‌شود</td></tr>
+      <tr><td><b>GLM داخلی (z-ai)</b></td><td>تأمین‌کنندهٔ اختصاصی — بدون سهمیهٔ روزانه</td><td class="ok">حلقهٔ آخر — پشتوانهٔ همیشگی طبق خواستهٔ کاربر</td></tr>
+    </table>
+  </div>
+
+  <div class="verdict">
+    <b>جمع‌بندی:</b> توکن‌های هوش مصنوعی در هیچ نقطه از شبانه‌روز «تمام» نمی‌شوند — سهمیهٔ هر حلقه اگر پُر شود، فراخوانی همان لحظه و بی‌صدا به حلقهٔ بعد می‌افتد (Pollinations و GLM عملاً بی‌سقف‌اند). زنجیره یازده‌حلقه‌ای یعنی ربات حتی در پرشلوغ‌ترین روز خبری هم بدون وقفه جواب می‌دهد؛ تغییر امروز (گیت ایران‌محوری پیش از ترجمه) مصرف را هم پایین‌تر آورد.
+  </div>
+  <div class="est">* سقف‌های رایگان از مستندات رسمی Groq، OpenRouter، Cerebras و گیت‌هاب (بررسی دسامبر ۲۰۲۶). ارقام مصرف ربات، برآورد بر پایهٔ ساختار چرخه‌ها (۱۴۴ اسلات/روز، ۵ تحلیل، ترجمهٔ توییت‌های ایران‌محور و پژوهش ساعتی) است و روی شمار دقیق کلیدهای استخر جمینی حساس نیست — چرخش و پشتیبان پاسخ‌گویی را تضمین می‌کنند.</div>
+</body>
+</html>

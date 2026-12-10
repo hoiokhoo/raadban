@@ -109,6 +109,8 @@ import {
   mergeSimilarItems,
   dropAlreadySent,
   isDuplicateText,
+  bigramSimilarity,
+  nearDuplicateFa,
   tokensFa,
   buildHourlyCorpus,
   buildHistoryBlock,
@@ -164,12 +166,15 @@ import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // renderBreakingGif/کارت‌های گیف فوری حذف استفاده شدند — ۷ دسامبر ۲۰۲۶: «دیگه هم نمیخواد
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
 import { isBreakingTweetText, isWarNewsText, isTopicKeywordText, renderWarAlarmPng } from './breaking';
-import { isIranFocusText, isSportsOnlyText } from './iran-focus'; // گیت ایران‌محوری — خواستهٔ ۱۰ دسامبر
+import { isIranFocusText, isSportsOnlyText, isEssentialTweetText, isRallySloganText } from './iran-focus'; // گیت ایران‌محوری + توییت ضروری + تجمع/شعاری — خواستهٔ ۱۰ دسامبر
+import { parseAnalysisSections, renderAnalysisCardPages, type AnalysisCardInput } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
+import { renderUrgentTweetBannerPng, fetchAvatarDataUri, type UrgentTweetBannerInput, type UrgentTweetBannerItem } from './urgent-tweet-card'; // کارت فوری با آواتار + علامت هشدار — خواستهٔ ۱۰ دسامبر دومای
 import {
   pickHadith,
   bankStatus,
   fetchNatureImage,
   buildDailyMessage,
+  faDigits,
   type HadithUsage,
 } from './daily';
 import { fetchDayHistory, fetchWorldDayHistory, dayHistoryFromCache, pruneDayHistoryCache, filterDayHistoryEntries, EN_MONTHS_FA, type DayHistoryCacheEntry, type DayHistoryEntry } from './day-history';
@@ -1479,7 +1484,10 @@ export interface ItemGroup { primary: BotItem; members: BotItem[] }
 /** خوشه‌بندی حریصانه با شباهت عنوان — تابع خالص تست‌پذیر.
  *  نمایندهٔ گروه = نخستین انتشار (کهن‌ترین publishedAt؛ بی‌تاریخ = تازه‌ترین ورودی فید).
  *  ۱۵ نوامبر: پل انکری — پوششِ دوبارهٔ همان رویداد با واژه‌های متفاوت ولی عدد/نام مشترک
- *  هم به همان خوشه می‌رود (تجمیع اخبار تکراری). */
+ *  هم به همان خوشه می‌رود (تجمیع اخبار تکراری).
+ *  ۱۰ دسامبر (چهارمای کاربر: «فیلتر محکم بزار که اخبار تکراری حتی با تغییر چندین کلمه اما
+ *  محتوی یکسان فقط یه بار منتشر بشن») — لایهٔ دوگرامی: شباهت جفت‌واژه‌های مجاور ≥ ۰٫۴۶ هم
+ *  خوشه می‌سازد (ترتیب واژه‌ها را می‌بیند؛ بازنویسیِ کمی‌تغییرِ همان خبر را می‌گیرد). */
 export function clusterItems(items: BotItem[], threshold = 0.5): ItemGroup[] {
   const sorted = [...items].sort((a, b) => (a.publishedAt?.getTime() ?? Infinity) - (b.publishedAt?.getTime() ?? Infinity));
   const groups: ItemGroup[] = [];
@@ -1494,7 +1502,8 @@ export function clusterItems(items: BotItem[], threshold = 0.5): ItemGroup[] {
     const g = groups.find((grp) => grp.members.some((m) =>
       m.titleKey === it.titleKey ||
       jaccard(m.content, it.content) >= threshold ||
-      isDuplicateText(itSet, setOf(m), { strong: threshold })
+      isDuplicateText(itSet, setOf(m), { strong: threshold }) ||
+      bigramSimilarity(m.content, it.content) >= 0.46
     ));
     if (g) g.members.push(it);
     else groups.push({ primary: it, members: [it] });
@@ -1542,16 +1551,17 @@ export function verdictToEmoji(verdict: string | undefined | null): string {
 
 /** پیام هر خبر — فقط «نام منبع: متن خبر» + ایموجی حکم در صورت وجود.
  *  بدون پیوند، بدون زمان، بدون توضیح راستی‌آزمایی — خواستهٔ صریح کاربر.
+ *  ۱۰ دسامبر (اولای کاربر: «تمامی اخباری که منبع داخلی دارند، نقل منبعشون رو حذف کن»):
+ *  منبعِ خالی/حذف‌شده (اخبار داخلی) → «فقط متن خبر» — هیچ خطِ «منبع ناشناس» هم نمی‌آید.
  *  textLimit پیش‌فرض ۳۴۰۰ نویسه (زیر سقف پیام بله ۴۰۹۶) — خواستهٔ کاربر (۶ نوامبر ۲۰۲۶):
  *  «اخبار طولانی به‌جای خلاصه‌نویسی ناقص کامل بیایند» — خبر کامل می‌آید؛
  *  در حالت عکس، splitPhotoCaption خودش متن را به کپشن ۱۰۲۴ + پیام ادامه تقسیم می‌کند
  *  و ایموجی حکم هرگز به‌تنهایی در پیام جدایی نمی‌افتد. */
 export function composeNewsMessage(input: { sourceName: string; text: string; verdict?: string }, textLimit = 3400): string {
-  const src = (input.sourceName || '').trim() || 'منبع ناشناس';
-  // نقد سخت‌گیرانهٔ ۲۱ نوامبر: trimFa متنِ بلندتر از سقف را «میان‌واژه» با «…» می‌بُرید —
-  // حالا برش در مرز جمله است (پایان پیام همیشه جملهٔ کامل)؛ فقط متنِ بی‌هر مرزِ جمله
-  // در مرز واژه + «…» می‌ایستد.
-  const L: string[] = [`${esc(src)}: ${esc(cutAtSentence(input.text, textLimit))}`];
+  const src = (input.sourceName || '').trim();
+  const L: string[] = [];
+  if (src) L.push(`${esc(src)}: ${esc(cutAtSentence(input.text, textLimit))}`);
+  else L.push(esc(cutAtSentence(input.text, textLimit)));
   const em = verdictToEmoji(input.verdict);
   if (em) L.push('', em);
   return L.join('\n');
@@ -1569,9 +1579,70 @@ export function aggregateSourceLabel(names: string[]): string {
   return `خبرگزاری‌های ${shown.join(' و ')}${uniq.length > 5 ? ' و …' : ''}`;
 }
 
-/** پیام یک رویداد با ذکر همهٔ منابع پوشش‌دهنده — تک‌منبعی = «نام منبع: متن» (بدون تغییر) */
+// ---------- حذف نقل منبع داخلی — خواستهٔ صریح کاربر (۱۰ دسامبر ۲۰۲۶ اولا) ----------
+// «تمامی اخباری که منبع داخلی دارند، نقل منبعشون رو حذف کن» — اخبار منابع داخل ایران
+// (خبرگزاری‌های داخلی، کانال‌های رصدشدهٔ ایتا/تلگرام ایرانی) بدون خطِ «نام منبع:» ارسال
+// می‌شوند؛ اخبار خارجی و گروهِ مخلوط فقط منابع «خارجی» را نشان می‌دهند.
+
+let domesticSourceCache: Set<string> | null = null;
+
+/** فهرست منابع داخلی — از bot/sources.json (region=ایران) + bot/geo-channels.json.
+ *  کش یک‌بار در هر فرایند؛ شکست خواندن فایل = مجموعهٔ خالی (بی‌سروصدا، حکم خارجی). */
+function domesticSourceNames(): Set<string> {
+  if (domesticSourceCache) return domesticSourceCache;
+  const set = new Set<string>();
+  const addName = (n: unknown): void => {
+    const s = String(n || '').trim().toLowerCase();
+    if (s) set.add(s);
+  };
+  try {
+    const arr = JSON.parse(readFileSync(CFG.sourcesFile, 'utf8')) as Array<{ name?: string; region?: string; language?: string; platform?: string }>;
+    for (const s of arr || []) {
+      const region = String(s.region || '').trim();
+      const lang = String(s.language || '').trim().toLowerCase();
+      // داخلی = منطقهٔ «ایران» (زبان فارسیِ منبعِ خارجی — TRT Persian و… — داخلی نیست)
+      if (region === 'ایران') addName(s.name);
+      else if (!region && lang === 'fa' && (s.platform === 'telegram' || s.platform === 'eitaa')) addName(s.name); // کانال فارسی بی‌منطقه — داخلی
+    }
+  } catch { /* فایل خوانده نشد — فقط نام‌های ثابت پایین */ }
+  try {
+    const geo = JSON.parse(readFileSync(CFG.geoChannelsFile, 'utf8')) as { channels?: Array<{ name?: string }> } | Array<{ name?: string }>;
+    const list = Array.isArray(geo) ? geo : (geo.channels || []);
+    for (const c of list || []) addName(c.name);
+  } catch { /* بی‌اهمیت */ }
+  // نام‌های ثابتِ رایجِ خبرگزاری‌های داخلی — پشتیبان نکزهٔ فایل‌ها
+  for (const n of ['خبرگزاری تسنیم', 'تسنیم', 'ایرنا', 'خبرگزاری جمهوری اسلامی', 'ایسنا', 'خبرگزاری مهر', 'مهر', 'فارس', 'خبرگزاری فارس', 'فارس‌نیوز', 'میزان', 'خبرگزاری میزان', 'پارس‌تودی', 'خبرآنلاین', 'تابناک', 'عصر ایران', 'باشگاه خبرنگاران جوان', 'خبرگزاری برنا', 'بولتن نیوز', 'کیهان', 'اطلاعات', 'جمهور', 'پرس تی‌وی', 'پرس‌تی‌وی', 'Press TV', 'العالم', 'خبرگزاری المسیره', 'المسیره']) set.add(n.toLowerCase());
+  domesticSourceCache = set;
+  return set;
+}
+
+/** این منبع، داخلی (ایرانی) است؟ — پایهٔ حذف نقل منبع. نام‌های برچسب‌دارِ توییتی (𝕏 / تروث)
+ *  هرگز داخلی نیستند (خط لولهٔ توییت قالب خودش را دارد — خواستهٔ کاربر دربارهٔ «اخبار» بود). */
+export function isDomesticSourceName(name: string): boolean {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return false;
+  if (/^[𝕏🅣]|\b𝕏\b|تروث/.test(String(name || ''))) return false;
+  return domesticSourceNames().has(n);
+}
+
+/** برچسب منبعِ آگاه از داخلی/خارجی — خواستهٔ ۱۰ دسامبر اولا:
+ *  • همهٔ منابع داخلی → '' (بدون نقل منبع — فقط متن خبر)؛
+ *  • مخلوط داخلی/خارجی → فقط منابع خارجی (نقل داخلی حذف)؛
+ *  • همهٔ خارجی → برچسب پیشین. خالص‌پذیر با تزریق داوری (تست). */
+export function domesticAwareSourceLabel(names: string[], isDomestic: (n: string) => boolean = isDomesticSourceName): string {
+  const uniq = [...new Set(names.map((n) => (n || '').trim()).filter(Boolean))];
+  if (uniq.length === 0) return '';
+  const foreign = uniq.filter((n) => !isDomestic(n));
+  if (foreign.length === 0) return ''; // همهٔ منابع داخلی — نقل منبع حذف
+  if (foreign.length === uniq.length) return aggregateSourceLabel(uniq); // هیچ داخلی
+  return aggregateSourceLabel(foreign); // مخلوط — فقط خارجی‌ها ذکر می‌شوند
+}
+
+/** پیام یک رویداد با ذکر همهٔ منابع پوشش‌دهنده — تک‌منبعی = «نام منبع: متن».
+ *  ۱۰ دسامبر (اولای کاربر): منابع داخلی نقل نمی‌شوند — همه‌داخلی = بی‌برچسب؛ مخلوط = فقط خارجی‌ها. */
 export function composeGroupMessage(g: { members: Array<{ sourceName: string }> }, text: string, verdict?: string, textLimit = 3400): string {
-  return composeNewsMessage({ sourceName: aggregateSourceLabel(g.members.map((m) => m.sourceName)), text, verdict }, textLimit);
+  const label = domesticAwareSourceLabel(g.members.map((m) => m.sourceName));
+  return composeNewsMessage({ sourceName: label, text, verdict }, textLimit);
 }
 
 /** واکشی موجودیت‌های HTML برای مسیر ارسال بدون parse_mode — وگرنه «&amp;» عیناً نمایش داده می‌شود */
@@ -2049,7 +2120,7 @@ async function sendBreakingMediaToAll(bytes: Uint8Array, filename: string, capTe
   return ok;
 }
 
-async function sendBreakingNow(source: string, faText: string, faName?: string): Promise<boolean> {
+async function sendBreakingNow(source: string, faText: string, faName?: string, avatarUrl?: string): Promise<boolean> {
   const text = (faText || '').trim();
   if (!text) return false;
   const caption = `🚨 فوری — ${source}${faName ? ` • ${faName}` : ''}`.slice(0, 200);
@@ -2058,6 +2129,14 @@ async function sendBreakingNow(source: string, faText: string, faName?: string):
   const fullCaption = [`🚨 فوری — ${source}`, faName ? `${faName}:` : '', text]
     .filter(Boolean).join('\n');
   const date = tripleDateOf(tehranParts(Date.now()).dateKey, 'Asia/Tehran', 'umalqura');
+  // ── پلهٔ نخست (۱۰ دسامبر دومای): کارت آواتار‌دار — عکس توییت‌زننده + علامت هشدار روی عکس،
+  //    و متن کامل به شکل نوشتاری در زیر عکس (کپشن). شکست → پله‌های متن‌دار پیشین. ──
+  const bannerItems = await urgentBannerItemsOf([{ source, faName, text, avatarUrl }]);
+  const bannerOk = await sendUrgentAvatarBanner(bannerItems, fullCaption.split('\n'));
+  if (bannerOk) {
+    console.log('🚨 کارت فوری آواتار‌دار ارسال شد — عکس توییت‌زننده + علامت هشدار روی عکس + متن کامل زیر عکس (خواستهٔ ۱۰ دسامبر)');
+    return true;
+  }
   const card = await renderBreakingCardPng({ source, text, faName, date }).catch(() => null);
   let anyOk = false;
   // نردبان «ثابت» (۷ دسامبر — بدون هیچ گیف/حرکتی): کارت PNG → آلارم ثابت + کپشن کامل →
@@ -2097,11 +2176,41 @@ async function sendBreakingNow(source: string, faText: string, faName?: string):
 // صادقانه (۷ دسامبر — همه‌چیز «ثابت»): کارت PNG → آلارم قرمز ثابت + کپشن کامل همهٔ موارد
 // → پیام متنی کامل همه در یک پیام (sendBaleMessage خودش بلند را می‌شکند). هیچ فوری گم نمی‌شود.
 
-/** یک مورد بستهٔ فوری — منبع + نام فارسی + متن فارسی کامل */
+/** یک مورد بستهٔ فوری — منبع + نام فارسی + متن فارسی کامل + آدرس آواتار (۱۰ دسامبر دومای) */
 interface BreakingBatchSendItem {
   source: string;
   faName?: string;
   text: string;
+  /** آدرس عکس پروفایل توییت‌زننده — سوخت کارت آواتار‌دار (خواستهٔ ۱۰ دسامبر: «با عکسی از توییت زننده») */
+  avatarUrl?: string;
+}
+
+/** آواتارهای موارد → data URI — دانلود موازی با سقف؛ شکست هرکدام → بدون آواتار (آژیر برداری) */
+async function urgentBannerItemsOf(items: BreakingBatchSendItem[]): Promise<UrgentTweetBannerItem[]> {
+  return Promise.all(items.map(async (i) => ({
+    source: i.source,
+    faName: i.faName,
+    avatarDataUri: i.avatarUrl ? ((await fetchAvatarDataUri(i.avatarUrl).catch(() => null)) ?? undefined) : undefined,
+  })));
+}
+
+/** ارسال کارت فوری آواتار‌دار — عکسِ توییت‌زننده + علامت هشدار قرمز روی عکس + «متن کامل به شکل
+ *  نوشتاری در زیرش» (کپشن پیام عکس؛ بلندتر از ۱۰۲۴ → پیام متنی دنباله با splitPhotoCaption).
+ *  خواستهٔ صریح کاربر ۱۰ دسامبر دومای. شکست رندر → false (فراخواننده به پلهٔ متن‌دار می‌رود). */
+async function sendUrgentAvatarBanner(items: UrgentTweetBannerItem[], captionLines: string[]): Promise<boolean> {
+  const date = tripleDateOf(tehranParts(Date.now()).dateKey, 'Asia/Tehran', 'umalqura');
+  const banner = await renderUrgentTweetBannerPng({ items, date }).catch(() => null);
+  if (!banner) return false;
+  const cap = splitPhotoCaption(captionLines.filter(Boolean).join('\n\n'), 1024);
+  let anyOk = false;
+  for (const t of CFG.targets) {
+    const s = await sendBalePhotoBytes(CFG.token, t, banner.png, 'raadban-urgent.png', cap.caption, 'image/png');
+    if (s.ok) {
+      anyOk = true;
+      if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest);
+    } else console.error(`❌ ارسال کارت فوری آواتار‌دار به ${t}: ${s.error}`);
+  }
+  return anyOk;
 }
 
 /** ارسال بستهٔ فوری: همهٔ موارد در «یک» پیام. موردِ تنها → همان تک‌کارت پیشین. */
@@ -2111,16 +2220,29 @@ async function sendBreakingBatchNow(items: BreakingBatchSendItem[]): Promise<boo
       source: (i.source || '').trim() || 'توییت رصدشده',
       faName: (i.faName || '').trim() || undefined,
       text: (i.text || '').trim(),
+      avatarUrl: (i.avatarUrl || '').trim() || undefined,
     }))
     .filter((i) => i.text);
   if (clean.length === 0) return false;
   if (clean.length === 1) {
     const only = clean[0]!;
-    return sendBreakingNow(only.source, only.text, only.faName);
+    return sendBreakingNow(only.source, only.text, only.faName, only.avatarUrl);
   }
   const count = clean.length;
   const caption = `🚨 فوری — ${enToFaDigits(String(count))} پیام مهم در یک بسته`.slice(0, 200);
   const date = tripleDateOf(tehranParts(Date.now()).dateKey, 'Asia/Tehran', 'umalqura');
+  // ── پلهٔ نخست (۱۰ دسامبر دومای): کارت آواتار‌دار چندموردی — همهٔ فوری‌های چرخه در «یک»
+  //    پیام (خواستهٔ ۱ دسامبر): عکس هر توییت‌زننده + علامت هشدار روی عکس، و متن کامل همهٔ
+  //    موارد نوشتاری زیر عکس (کپشن). شکست → پله‌های متن‌دار پیشین. ──
+  const bannerItems = await urgentBannerItemsOf(clean);
+  const bannerOk = await sendUrgentAvatarBanner(
+    bannerItems,
+    clean.map((i) => [`${i.source}${i.faName ? ` • ${i.faName}` : ''}:`, i.text!].join('\n')),
+  );
+  if (bannerOk) {
+    console.log(`🚨 کارت فوری آواتار‌دار بستهٔ ${enToFaDigits(String(count))}تایی ارسال شد — یک پیام؛ عکس توییت‌زننده + علامت هشدار + متن کامل زیر عکس (خواستهٔ ۱۰ دسامبر)`);
+    return true;
+  }
   // (۷ دسامبر — «دیگه هم نمیخواد آلارم متحرک داشته باشه») فقط PNG ثابت؛ هیچ گیفی رندر/ارسال نمی‌شود
   const card = await renderBreakingBatchCardPng({ items: clean, date }).catch(() => null);
   let anyOk = false;
@@ -3340,16 +3462,19 @@ export function pickTweetAccountsForCycle(
   return { picked, nextCursor: rot.nextCursor };
 }
 
-/** فیلتر توییت‌های تازه — ضدتکرار: هش «tw-<handle>-<id>» در sentIds + شباهت متن با ارسال‌های ۳۶ ساعت اخیر.
+/** فیلتر توییت‌های تازه — ضدتکرار: هش «tw-<handle>-<id>» در sentIds + شباهت متن با ارسال‌های ۳۶ ساعت اخیر
+ *  (ژاکارد + ضریب اشتراک + دوگرام — لایه‌های سه‌گانهٔ ضدتکرار، خواستهٔ ۱۰ دسامبر چهارمای:
+ *  «فیلتر محکم بزار که اخبار تکراری حتی با تغییر چندین کلمه اما محتوی یکسان فقط یه بار منتشر بشن»).
  *  توییت بی‌تاریخ: رد (هیچ توییت قدیمی بی‌علامت ارسال نمی‌شود). تابع خالص تست‌پذیر. */
 export function freshTweets(
   st: BotState,
   tweets: ParsedTweet[],
   handle: string,
   titleSets: Set<string>[],
-  opts: { windowHours: number; nowMs: number; limit: number }
+  opts: { windowHours: number; nowMs: number; limit: number; rawTexts?: string[] }
 ): { fresh: ParsedTweet[]; blocked: number } {
   const windowStart = opts.nowMs - opts.windowHours * 3600_000;
+  const rawSent = opts.rawTexts || [];
   const fresh: ParsedTweet[] = [];
   let blocked = 0;
   for (const tw of tweets) {
@@ -3357,6 +3482,11 @@ export function freshTweets(
     const idKey = `tw-${handle.toLowerCase()}-${tw.id}`;
     if (st.sentIds[idKey]) { blocked++; continue; }
     if (isSimilarToAny(tw.text, titleSets, 0.55)) { blocked++; continue; }
+    let rawDup = false;
+    for (const sent of rawSent) {
+      if (nearDuplicateFa(tw.text, sent, { jaccard: 0.55 })) { rawDup = true; break; }
+    }
+    if (rawDup) { blocked++; continue; }
     fresh.push(tw);
   }
   fresh.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
@@ -3374,6 +3504,9 @@ export interface TweetCandidate {
   faName?: string;
   /** متن اصلی پیش از ترجمه */
   orig: string;
+  /** آدرس عکس پروفایل توییت‌زننده (pbs.twimg.com) — سوخت کارت فوری آواتار‌دار
+   *  (خواستهٔ ۱۰ دسامبر دومای: «توییت فوری با عکسی از توییت زننده») */
+  avatarUrl?: string;
 }
 
 /** توییتِ «قطعاً غیرمرتبط بدون هزینهٔ ترجمه»؟ — ممیزی ۴ دسامبر ۲۰۲۶:
@@ -3396,9 +3529,10 @@ export function offTopicTweetWithoutTranslation(text: string, orig?: string, opt
   // دامنهٔ سه‌گانهٔ شبانگاهی (موشک/هرمز/زلزله — ۷ دسامبر) در پنجرهٔ ۰۰-۰۶ رهگذر است
   const warOk = Boolean(opts?.warNight) && (isWarNewsText(raw) || (o ? isWarNewsText(o) : false));
   if (!kwOk && !warOk) return covered; // بی‌کلیدواژه و بی‌دامنه → قطعاً غیرمرتبط (بدون ترجمه)
-  // گیت ایران‌محوری (۱۰ دسامبر): کلیدواژه به‌تنهایی کافی نیست — جنگ اوکراین/نفت/بیت‌کوینِ
-  // بی‌ربط دیگر بدون ترجمه دور انداخته می‌شود (صرفه‌جویی مدل)؛ خطِ ناشناخته → ترجمه و داوری.
-  const iranOk = isIranFocusText(raw) || (o ? isIranFocusText(o) : false);
+  // گیت توییتِ ضروری (۱۰ دسامبر — دومای کاربر): تحریم/هسته‌ایِ تنها دیگر عبور نمی‌دهد؛
+  // هستهٔ ایران‌محور یا عوامل نیابتی لازم است («توییتهای فاقد اهمیت رو کلا حذف کن»).
+  // جنگ اوکراین/نفت/بیت‌کوینِ بی‌ربط دیگر بدون ترجمه دور انداخته می‌شود (صرفه‌جویی مدل).
+  const iranOk = isEssentialTweetText(raw) || (o ? isEssentialTweetText(o) : false);
   return !(iranOk || warOk) && covered;
 }
 
@@ -3455,9 +3589,9 @@ export async function collectFreshTweets(
     if (!r.ok) {
       console.warn(`⚠️ توییت ${isTruth ? 'تروث‌سوشال' : 'ایکس'} @${acc.handle}: ${r.error} (صادقانه — در چرخهٔ بعدی دوباره)`);
     } else {
-      const ft = freshTweets(st, r.tweets, dedupHandle, titleSets, { windowHours: CFG.tweetWindowHours, nowMs: Date.now(), limit: CFG.maxTweets });
+      const ft = freshTweets(st, r.tweets, dedupHandle, titleSets, { windowHours: CFG.tweetWindowHours, nowMs: Date.now(), limit: CFG.maxTweets, rawTexts: Object.keys(st.sentTitleTexts) });
       for (const tw of ft.fresh) {
-        candidates.push({ tweet: tw, dedupHandle, label, faName: acc.faName, orig: tw.text });
+        candidates.push({ tweet: tw, dedupHandle, label, faName: acc.faName, orig: tw.text, avatarUrl: r.avatarUrl });
       }
       console.log(`  ${label}: ${ft.fresh.length} پست تازه (${ft.blocked} قدیمی/تکراری رد شد)`);
     }
@@ -3718,11 +3852,45 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
   console.log(`خلاصهٔ سحرگاهی: ${text ? 'موفق' : 'ناموفق'} — ${enToFaDigits(String(total))} مورد شب — ${((Date.now() - t0) / 1000).toFixed(1)}s${r.ok && !text ? ' (متن مدل اعتبارسنجی نشد)' : ''}`);
   let ok = false;
   if (text) {
-    const full = `🌄 <b>خلاصه اخبار سحرگاهی</b> — ${esc(p.dateFa)}\n\n${esc(text)}`;
-    for (const t of CFG.targets) {
-      const s = await sendBaleMessage(CFG.token, t, full);
-      if (s.ok) ok = true;
-      else console.error(`❌ ارسال خلاصهٔ سحرگاهی به ${t} ناموفق: ${s.error}`);
+    // ── اینفوگرافیک سحرگاهی (۱۰ دسامبر هفتم) — خلاصه‌برداری هوشمندانه‌تر (هر بند ≤۴ خط،
+    //    برش در مرز جمله)؛ شکست رندر → پیام متنی کامل پیشین (هیچ چیزی گم نمی‌شود). ──
+    let cardOk = false;
+    try {
+      const parsedDawn = parseAnalysisSections(text);
+      if (parsedDawn.sections.length > 0) {
+        const dawnCards = await renderAnalysisCardPages({
+          headline: 'خلاصه اخبار سحرگاهی',
+          date: tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura'),
+          analysisTitle: parsedDawn.title,
+          sections: parsedDawn.sections.map((s) => ({
+            header: s.header || 'رویدادها',
+            icon: s.icon,
+            items: s.items.map((t, i) => ({ text: t, num: s.items.length > 1 ? faDigits(String(i + 1)) : undefined })),
+          })),
+        }, { maxLinesPerItem: 4 }).catch(() => []);
+        if (dawnCards.length > 0) {
+          const dawnCap = splitPhotoCaption(`🌄 خلاصه اخبار سحرگاهی — ${p.dateFa}${parsedDawn.title ? `\n${parsedDawn.title}` : ''}`, 1024);
+          for (let pi = 0; pi < dawnCards.length; pi++) {
+            const isLastPage = pi === dawnCards.length - 1;
+            for (const t of CFG.targets) {
+              const s = await sendBalePhotoBytes(CFG.token, t, dawnCards[pi]!.png, `raadban-dawn-${pi + 1}.png`, isLastPage ? dawnCap.caption : undefined);
+              if (s.ok) ok = true;
+              else console.error(`❌ ارسال اینفوگرافیک سحرگاهی به ${t}: ${s.error}`);
+            }
+            await sleep(600);
+          }
+          cardOk = ok;
+          if (cardOk) console.log(`🎨 اینفوگرافیک سحرگاهی ارسال شد — ${enToFaDigits(String(dawnCards.length))} صفحه تصویری (خواستهٔ ۱۰ دسامبر)`);
+        }
+      }
+    } catch { /* شکست کارت — متن پیشین */ }
+    if (!cardOk) {
+      const full = `🌄 <b>خلاصه اخبار سحرگاهی</b> — ${esc(p.dateFa)}\n\n${esc(text)}`;
+      for (const t of CFG.targets) {
+        const s = await sendBaleMessage(CFG.token, t, full);
+        if (s.ok) ok = true;
+        else console.error(`❌ ارسال خلاصهٔ سحرگاهی به ${t} ناموفق: ${s.error}`);
+      }
     }
   } else {
     // پشتیبان صادقانه: مدل ننشست — بست متنی کامل همهٔ موارد شب با همان عنوان (هیچ خبری از قلم نمی‌افتد)
@@ -4491,15 +4659,59 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   // کد پیش از ارسال ثبت می‌شود (در callback دکمه می‌نشیند)؛ رأی داستان‌های همین پیام را هم می‌گیرد
   const geoFbCode = ctx.dryRun ? undefined : registerFeedbackMsg('geo', { slotKey: dKey, stories: geoStory.ids });
   const geoMarkup = geoFbCode ? feedbackKeyboard(geoFbCode) : undefined;
+  // ── اینفوگرافیک تحلیل — خواستهٔ ۱۰ دسامبر هفتم: «تحلیلهای صبح و ظهر و ... فقط متن هستند،
+  //    میخوام در قالب یه عکس با کیفیت و اینفوگرافیک بشه نه متن خالی» — پارس ساختار مدل
+  //    (🧭 عنوان / بخش‌ها / بندها)، دسته‌بندی رنگی و شماره‌گذاری فارسی روی کارت؛ پیام متنی
+  //    فقط «پشتیبانِ» شکست رندر است — هیچ تحلیلی گم نمی‌شود. ──
+  const geoDaypart = geoDaypartLabel(dKey);
   let ok = false;
-  for (let ci = 0; ci < chunks.length; ci++) {
-    const isLastChunk = ci === chunks.length - 1;
-    for (const t of CFG.targets) {
-      const s = await sendBaleMessage(CFG.token, t, chunks[ci]!, isLastChunk && geoMarkup ? { replyMarkup: geoMarkup } : undefined);
-      if (s.ok) ok = true;
-      else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
+  let cardSent = false;
+  if (!ctx.dryRun) {
+    const parsedGeo = parseAnalysisSections(finalBody);
+    const cardInput: AnalysisCardInput = {
+      headline: `تحلیل جامع ${geoDaypart} رصدبان`,
+      date: tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura'),
+      analysisTitle: parsedGeo.title,
+      banner: geoStory.banner,
+      sections: parsedGeo.sections.map((s) => ({
+        header: s.header || 'تحلیل',
+        icon: s.icon,
+        items: s.items.map((t, i) => ({ text: t, num: s.items.length > 1 ? faDigits(String(i + 1)) : undefined })),
+      })),
+    };
+    const geoCards = await renderAnalysisCardPages(cardInput, { maxLinesPerItem: 8 }).catch(() => []);
+    if (geoCards.length > 0) {
+      const capLines = [`🧭 تحلیل جامع ${geoDaypart} رصدبان — ${weekday} ${p.dateFa}`];
+      if (parsedGeo.title) capLines.push(parsedGeo.title);
+      const cap = splitPhotoCaption(capLines.join('\n'), 1024);
+      for (let pi = 0; pi < geoCards.length; pi++) {
+        const isLastPage = pi === geoCards.length - 1;
+        let pageOk = false;
+        for (const t of CFG.targets) {
+          const s = await sendBalePhotoBytes(CFG.token, t, geoCards[pi]!.png, `raadban-analysis-${pi + 1}.png`, isLastPage ? cap.caption : undefined, 'image/png', isLastPage && geoMarkup ? geoMarkup : undefined);
+          if (s.ok) pageOk = true;
+          else console.error(`❌ ارسال اینفوگرافیک تحلیل به ${t}: ${s.error}`);
+        }
+        if (pageOk) ok = true;
+        await sleep(600);
+      }
+      if (ok) {
+        cardSent = true;
+        console.log(`🎨 اینفوگرافیک تحلیل ${geoDaypart} ارسال شد — ${enToFaDigits(String(geoCards.length))} صفحه تصویری با دسته‌بندی و شماره‌گذاری (خواستهٔ ۱۰ دسامبر)`);
+      }
     }
-    await sleep(600);
+  }
+  if (!cardSent) {
+    // مسیر پیشین — پیام متنی (پشتیبان صادقانهٔ شکست رندر کارت یا حالت پیش‌نمایش)
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const isLastChunk = ci === chunks.length - 1;
+      for (const t of CFG.targets) {
+        const s = await sendBaleMessage(CFG.token, t, chunks[ci]!, isLastChunk && geoMarkup ? { replyMarkup: geoMarkup } : undefined);
+        if (s.ok) ok = true;
+        else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
+      }
+      await sleep(600);
+    }
   }
   if (!ok) {
     console.warn('⚠️ ارسال تحلیل جامع ناموفق — اسلات و دفتر علامت نمی‌خورد تا چرخهٔ بعد تلاش کند');
@@ -5466,6 +5678,9 @@ async function main(): Promise<void> {
       //    تک‌تک کارت جدا نمی‌گیرند؛ همه در «یک» کارت فوری چندموردی (sendBreakingBatchNow)
       //    در یک پیام می‌روند. ──
       const brSentIds = new Set<string>();
+      // آدرس آواتار هر توییت — سوخت کارت فوری آواتار‌دار (خواستهٔ ۱۰ دسامبر دومای)
+      const avatarUrlOfId = new Map<string, string | undefined>();
+      for (const c of collected.candidates) avatarUrlOfId.set(`tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`, c.avatarUrl);
       // نقد سخت‌گیرانهٔ ۲۱ نوامبر (دو اصلاح):
       // ۱) خام‌ارسالی — «آخرین سپر» متن خامِ خارجی را عیناً می‌فرستاد (نقض «فقط فارسی
       //    روان»); حالا فوریِ بی‌ترجمه ارسال نمی‌شود و چرخهٔ بعد دوباره تلاش می‌کند (توییت
@@ -5475,7 +5690,7 @@ async function main(): Promise<void> {
       //    کاربر ۲-۳ کارت یکسان پشت‌سرهم می‌دید. حالا شباهت متن با فوری‌های همین چرخه سنجیده
       //    می‌شود (آستانهٔ ۰٫۵۵ — همان ضدتکرار توییت) و پژواک فقط «علامت» می‌خورد.
       const brCycleSets: Set<string>[] = [];
-      const brBatch: { id: string; source: string; text: string }[] = [];
+      const brBatch: { id: string; source: string; text: string; avatarUrl?: string }[] = [];
       for (const p of twItems) {
         if (!isBreakingTweetText(p.text || '') && !isBreakingTweetText((p.fa || '').trim())) continue;
         // ترجمهٔ کاملِ اختصاصی فوری (خواستهٔ کاربر ۲۰ نوامبر هشتم: «توییتهای فوری … اصلا خلاصه نکن
@@ -5496,7 +5711,7 @@ async function main(): Promise<void> {
           sentIds.push(p.id);
           continue;
         }
-        brBatch.push({ id: p.id, source: p.source || 'توییت رصدشده', text: faText });
+        brBatch.push({ id: p.id, source: p.source || 'توییت رصدشده', text: faText, avatarUrl: avatarUrlOfId.get(p.id) });
         brCycleSets.push(tokensOf(faText));
       }
       if (brBatch.length > 0 && !quietNow) {
@@ -6124,13 +6339,22 @@ async function main(): Promise<void> {
           console.log(`🛫 گیت ورزش: توییت ${c.label} رد شد (ورزشِ صرف — ۱۰ دسامبر)`);
           continue;
         }
-        const iranOkTw = isIranFocusText(fa) || (orig ? isIranFocusText(orig) : false);
+        const iranOkTw = isEssentialTweetText(fa) || (orig ? isEssentialTweetText(orig) : false);
         if (!iranOkTw && !warOkTw) {
           offTopicTweets++;
           sentIds.push(idKey); // علامت «دیده‌شده» — دیگر هرگز بررسی/ارسال نمی‌شود
           markMsg(fa);
-          console.log(`🇮🇷 گیت ایران‌محوری: توییت کلیدواژه‌دارِ بی‌ربط ${c.label} رد شد (۱۰ دسامبر)`);
-          continue; // کلیدواژه دارد اما ایران/محور مقاومت ندارد — غیرمرتبط
+          console.log(`🇮🇷 گیت توییت ضروری: توییت بی‌هستهٔ ایران‌محور/نیابتی ${c.label} رد شد (۱۰ دسامبر — «توییتهای فاقد اهمیت رو کلا حذف کن»)`);
+          continue; // کلیدواژه دارد اما ایران/نیابتی ندارد — غیرمرتبط
+        }
+        // ── گیت تجمع/شعاری (۱۰ دسامبر پنجم: «اخبار غیر مهم مثلا درباره تجمعات، یا اخبار
+        //    شعاری رو کلا حذف کن») — رویداد سنگین در متن = خبر واقعی (در خود گیت می‌گذرد). ──
+        if (isRallySloganText(fa)) {
+          offTopicTweets++;
+          sentIds.push(idKey);
+          markMsg(fa);
+          console.log(`📣 گیت تجمع/شعاری: توییت ${c.label} رد شد (۱۰ دسامبر)`);
+          continue;
         }
         // ── پله‌های فوری/شبانگاهی (۳ دسامبر + ۷ دسامبر) — فوری شبانگاهی فقط پنجرهٔ ۰۰-۰۶ ──
         //    • دامنهٔ سه‌گانه (موشک ایران/آمریکا/اسرائیل، هرمز، زلزله/بلای طبیعی) داخل پنجرهٔ
@@ -6207,7 +6431,7 @@ async function main(): Promise<void> {
         }
       }
       if (brBatch.length > 0) {
-        const brOk = await sendBreakingBatchNow(brBatch.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.fa })));
+        const brOk = await sendBreakingBatchNow(brBatch.map((b) => ({ source: b.c.label, faName: b.c.faName, text: b.fa, avatarUrl: b.c.avatarUrl })));
         if (brOk) {
           summary.breakingSent = (summary.breakingSent || 0) + brBatch.length;
           for (const b of brBatch) {
@@ -6483,8 +6707,20 @@ async function main(): Promise<void> {
       // اسلات اجرا شده باشد) — قبلاً فقط state پیشین دیده می‌شد
       const sentMsgSets = Object.keys(state.sentMsgTexts).map((t) => tokensOf(t));
       const dedup = dropAlreadySent(items, [...titleSets, ...sentMsgSets]);
-      if (dedup.dropped > 0) console.log(`ضدتکرار زمان جمع‌بندی: ${dedup.dropped} مورد با مضمون تکراریِ ارسال‌شده‌های قبل حذف شد`);
-      const mergedItems = mergeSimilarItems(dedup.kept);
+      // ── لایهٔ دوگرامی ضدتکرار (۱۰ دسامبر چهارمای: «فیلتر محکم بزار که اخبار تکراری حتی با
+      //    تغییر چندین کلمه اما محتوی یکسان فقط یه بار منتشر بشن») — مقایسهٔ متنِ خام هر مورد
+      //    با متنِ خام ارسال‌شده‌های ۳۶ ساعت اخیر (sentMsgTexts + sentTitleTexts): دوگرامِ
+      //    جفت‌واژه‌های مجاور، بازنویسیِ کمی‌تغییر را می‌گیرد که ژاکاردِ توکن‌هایش زیر آستانه است. ──
+      const rawSentTexts = [...Object.keys(state.sentMsgTexts), ...Object.keys(state.sentTitleTexts)];
+      const kept2: typeof dedup.kept = [];
+      let rawDupDropped = 0;
+      for (const it of dedup.kept) {
+        const dup = rawSentTexts.some((s) => nearDuplicateFa(it.text, s, { jaccard: 0.55 }));
+        if (dup) rawDupDropped++;
+        else kept2.push(it);
+      }
+      if (rawDupDropped > 0) console.log(`🛡 ضدتکرار دوگرامی: ${enToFaDigits(String(rawDupDropped))} مورد با محتویِ یکسانِ کمی‌تغییر (تغییر چند واژه) حذف شد (خواستهٔ ۱۰ دسامبر)`);
+      const mergedItems = mergeSimilarItems(kept2);
       // ── موتور حقیقت‌سنجی ارجاع‌ها (خواستهٔ ۲۶ نوامبر: «اگر زده به نقل از بلومبرگ، برنامه بره
       //    سایت بلومبرگ رو چک کنه اگر درست بود همون خبر از خبرگزاری اصلی رو بفرسته»):
       //    موردِ تک‌منبعیِ دارای ارجاع به رسانهٔ مرجع → جست‌وجوی خبری وب؛ یافتهٔ هم‌موضوع
@@ -6608,9 +6844,12 @@ async function main(): Promise<void> {
         //    لاگِ دروغینِ «اسلات می‌ماند». حالا فقط مواردِ واقعاً تحویل‌شده علامت می‌خورند؛
         //    نرسیده‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خبری گم نمی‌شود). ──
         // ── (۱) عکس خود خبر + کپشن خلاصهٔ ۳خطی — «با عکس اون خبر منتشر کنی» ──
+        // ۱۰ دسامبر (اولای کاربر: «تمامی اخباری که منبع داخلی دارند، نقل منبعشون رو حذف کن») —
+        // کپشنِ خبرِ داخلی بدون خطِ منبع؛ خبرِ خارجی/مخلوط همان «منبع: خلاصه» را دارد.
         for (const ph of photoQueue) {
           if (CFG.dryRun) break;
-          const cap = `${ph.tick ? '✅ ' : ''}<b>${esc(ph.source)}</b>\n\n${esc(ph.text.slice(0, 880))}`.slice(0, 1024);
+          const srcLine = isDomesticSourceName(ph.source) ? '' : `${ph.tick ? '✅ ' : ''}<b>${esc(ph.source)}</b>\n\n`;
+          const cap = `${srcLine}${esc(ph.text.slice(0, 880))}`.slice(0, 1024);
           let phOk = false;
           for (const t of CFG.targets) {
             const r2 = await sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap);
@@ -6631,15 +6870,17 @@ async function main(): Promise<void> {
         // ── (۲) کارت خبری — بی‌عکس‌ها و عکس‌ناموفق‌ها؛ ۸ ردیف هر کارت (خواستهٔ ۲۵ نوامبر) ──
         if (cardRaw.length > 0 && !CFG.dryRun) {
           // سپر ۳خطی — جاشونده در ۳ خط؛ جا نشد → بلندترین جملهٔ کامل؛ نبود → ۳ خط + «…»
+          // ۱۰ دسامبر (اولای کاربر) — ردیفِ خبرِ داخلی در کارت هم بدون منبع (بدون خط «منبع: …»)
           const fittedItems: Array<{ text: string; tick: boolean; source: string; crIdx: number }> = [];
           let hardTrimmed = 0;
           for (let cri = 0; cri < cardRaw.length; cri++) {
             const it = cardRaw[cri]!;
             const fitted = finalizeNewsCardText(it.text);
-            if (fitted !== null) { fittedItems.push({ ...it, text: fitted, crIdx: cri }); continue; }
+            const srcShown = isDomesticSourceName(it.source) ? '' : it.source;
+            if (fitted !== null) { fittedItems.push({ ...it, text: fitted, source: srcShown, crIdx: cri }); continue; }
             hardTrimmed++;
             const lines = wrapFaFull(stripCardEmoji(it.text), MAX_CHARS_PER_LINE).slice(0, NEWS_MAX_LINES).join(' ').trim();
-            fittedItems.push({ ...it, text: lines.length < it.text.trim().length ? `${lines}…` : lines, crIdx: cri });
+            fittedItems.push({ ...it, text: lines.length < it.text.trim().length ? `${lines}…` : lines, source: srcShown, crIdx: cri });
           }
           if (hardTrimmed > 0) console.warn(`⚠️ سپر ۳خطی: ${enToFaDigits(String(hardTrimmed))} خلاصه از ۳ خط بلندتر بود — فشرده‌سازی اضطراری ۳خطی (حذف نمی‌شود؛ خواستهٔ ۳ دسامبر)`);
           // دسته‌بندی + اولویت‌بندی (خواستهٔ ۱۹ نوامبر) — بنر دسته پیش از نخستین مورد هر دسته؛

@@ -68,7 +68,7 @@ describe('یکپارچگی تنظیمات ریپو (ششم)', () => {
     expect(batchCalls.length).toBe(2); // فقط خط لولهٔ توییت: حالت تحلیل + حالت بست/خبر
     const calls = src.match(/await sendBreakingNow\(/g) ?? [];
     expect(calls.length).toBe(0); // هیچ ارسال تکیِ مستقیمی — موردِ تنها داخل sendBreakingBatchNow برمی‌گردد
-    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName);');
+    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName, only.avatarUrl);');
   });
 
   test('state — فیلد تازگی پایهٔ درصد (priceSnapAt) نرمال‌سازی می‌شود', async () => {

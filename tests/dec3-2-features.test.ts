@@ -90,7 +90,7 @@ describe('گیت کلیدواژهٔ موضوعی — ۱۳ واژهٔ کاربر 
 describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصله (خواستهٔ ۳ دسامبر)', () => {
   test('توییت بدون کلیدواژه/غیرایرانی هرگز منتشر/صف نمی‌شود — فقط «دیده‌شده» علامت می‌خورد (۱۰ دسامبر: کلیدواژه + ایران‌محوری)', () => {
     expect(SRC).toContain('const kwOkTw = isTopicKeywordText(fa) || (orig ? isTopicKeywordText(orig) : false);');
-    expect(SRC).toContain('const iranOkTw = isIranFocusText(fa) || (orig ? isIranFocusText(orig) : false);');
+    expect(SRC).toContain('const iranOkTw = isEssentialTweetText(fa) || (orig ? isEssentialTweetText(orig) : false);'); // ۱۰ دسامبر سوما: گیت ضروری (سخت‌گیرانه‌تر از ایران‌محوری)
     expect(SRC).toContain('offTopicTweets++');
     expect(SRC).toContain('هیچ صف، هیچ بسته، هیچ انتشار');
   });

@@ -217,7 +217,7 @@ function sharedCount(a: Set<string>, b: Set<string>): number {
 export function isDuplicateText(
   candidate: Set<string>,
   against: Set<string>,
-  opts: { strong?: number; bridgeJ?: number; bridgeAnchors?: number; minShared?: number } = {}
+  opts: { strong?: number; bridgeJ?: number; bridgeAnchors?: number; minShared?: number; containment?: number } = {}
 ): boolean {
   if (candidate.size === 0 || against.size === 0) return false;
   const strong = opts.strong ?? 0.55;
@@ -228,6 +228,14 @@ export function isDuplicateText(
   if (shared === 0) return false;
   const j = shared / (candidate.size + against.size - shared);
   if (j >= strong) return true;
+  // ── پل سوم — ضریب اشتراک (containment؛ خواستهٔ ۱۰ دسامبر چهارمای کاربر: «فیلتر محکم بزار
+  //    که اخبار تکراری حتی با تغییر چندین کلمه اما محتوی یکسان فقط یه بار منتشر بشن»).
+  //    ژاکاردِ بازنویسیِ بلند می‌افتد (واژه‌های تازه از دو طرف مخرج را می‌دورند) اما «اشتراک»
+  //    (shared ÷ متنِ کوتاه‌تر) بالای ۰٫۶ می‌ماند — همان محتویِ یکسان. سفت‌بند: ≥۸ توکن مشترک
+  //    تا دو خبرِ کوتاهِ هم‌حوله (ترامپ + تحریم + آمریکا) یکی نشوند. ──
+  const containment = opts.containment ?? 0.62;
+  const minShort = Math.min(candidate.size, against.size);
+  if (shared / minShort >= containment && shared >= Math.max(8, minShared)) return true;
   if (j >= bridgeJ) {
     const ca = strongAnchors(candidate);
     if (ca.size >= bridgeAnchors) {
@@ -237,6 +245,58 @@ export function isDuplicateText(
     }
   }
   return false;
+}
+
+// ---------- شباهت دوگرامی — «محتوی یکسان با واژه‌های جابه‌جا» (خواستهٔ ۱۰ دسامبر چهارما) ----------
+// ژاکارد توکنِ ساده، ترتیب واژه‌ها را نمی‌بیند؛ بازنویسیِ هم‌مضمون با جابه‌جایی چند واژه
+// (و نمونهٔ زندهٔ کاربر: «گادی آیزنکوت … دکترین پنج محوری» که چندبار با کمی تغییر واژه
+// منتشر شد) از آستانه می‌گذشت. دوگرام (جفت‌واژه‌های مجاور) ترتیب را می‌بیند: تغییرِ چند واژه
+// فقط چند دوگرام را می‌شکند؛ شباهت دوگرامی بالا می‌ماند. توالی دوگرام‌ها از متنِ توکن‌شده.
+
+/** دوگرام‌های متن — جفت‌واژه‌های مجاورِ توکن‌های معنادار (همان توکنایزر tokensFa). خالص. */
+export function bigramsOf(s: string): Set<string> {
+  const words: string[] = [];
+  const t = (s || '').toLowerCase();
+  // همان نرمال‌سازی توکنایزر — بدون Set (توالی برای دوگرام لازم است)
+  const norm = t
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[ىي]/g, 'ی').replace(/ة/g, 'ه').replace(/[أإآ]/g, 'ا')
+    .replace(/ك/g, 'ک').replace(/ؤ/g, 'و').replace(/ئ/g, 'ی')
+    .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)))
+    .replace(/(?<=\d)[\u066C,](?=\d)/g, '')
+    .replace(/[^\u0600-\u06FF0-9a-z\s]/g, ' ');
+  for (const w of norm.split(/\s+/)) {
+    if (w.length > 2 && !STOP.has(w)) words.push(w);
+  }
+  const out = new Set<string>();
+  for (let i = 0; i + 1 < words.length; i++) out.add(`${words[i]} ${words[i + 1]}`);
+  return out;
+}
+
+/** شباهت ژاکارد دوگرامی دو متن — ۰..۱ (خالص و تست‌پذیر) */
+export function bigramSimilarity(a: string, b: string): number {
+  const A = bigramsOf(a);
+  const B = bigramsOf(b);
+  if (A.size === 0 || B.size === 0) return 0;
+  let inter = 0;
+  for (const g of A) if (B.has(g)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+/** آستانهٔ پیش‌فرض دوگرام — ۰٫۴۶: بازنویسیِ همان متن با تغییر چند واژه بالای آن می‌ماند؛
+ *  دو خبرِ متفاوتِ هم‌حوله (رویدادهای جداگانهٔ یک روز جنگ) زیر آن می‌مانند. */
+export const BIGRAM_DUP_THRESHOLD = 0.46;
+
+/** «تکراریِ نزدیک» دو متن؟ — لایهٔ سوم ضدتکرار (متن-به-متن، برای جایی که رشتهٔ خام هر دو
+ *  در دسترس است): ژاکارد توکن‌ها (با پل انکری و ضریب اشتراک) «یا» شباهت دوگرامی ≥ آستانه.
+ *  خالص و تست‌پذیر. */
+export function nearDuplicateFa(a: string, b: string, opts: { jaccard?: number; bigram?: number } = {}): boolean {
+  const A = tokensFa(a);
+  const B = tokensFa(b);
+  if (A.size === 0 || B.size === 0) return false;
+  if (isDuplicateText(A, B, { strong: opts.jaccard ?? 0.55 })) return true;
+  return bigramSimilarity(a, b) >= (opts.bigram ?? BIGRAM_DUP_THRESHOLD);
 }
 
 // ---------- تجمیع مشابه‌ها (خواستهٔ کاربر: «مشابه‌ها رو یکی کن») ----------

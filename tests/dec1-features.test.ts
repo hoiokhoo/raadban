@@ -163,12 +163,12 @@ describe('بستهٔ فوری — یکپارچگی خط لوله (ساختاری
     // دیگر هیچ ارسال تکیِ مستقیمی در چرخه‌ها نیست — تنها نمای داخلیِ موردِ تنها:
     const single = src.match(/await sendBreakingNow\(/g) ?? [];
     expect(single.length).toBe(0);
-    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName);');
+    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName, only.avatarUrl);');
   });
 
   test('موردِ تنها همان تک‌کارت پیشین را می‌گیرد (رفتار ۲۰ نوامبر دست‌نخورده)', () => {
     expect(src).toContain('if (clean.length === 1) {');
-    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName);');
+    expect(src).toContain('return sendBreakingNow(only.source, only.text, only.faName, only.avatarUrl);');
   });
 
   test('ضدپژواک هم‌چرخه‌ای (۰٫۵۵) پیش از ورود به بسته حفظ شده — هر دو مسیر', () => {

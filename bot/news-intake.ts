@@ -41,7 +41,7 @@
 
 /** ارقام فارسی (۰-۹) و عربی (٠-٩) به لاتین — پایهٔ همهٔ الگوهای عددی این ماژول. خالص. */
 import { isTopicKeywordText, isUrgentNightlyText } from './breaking'; // خواستهٔ ۳ دسامبر — خبر کلیدواژه‌دار هرگز حذف نمی‌شود
-import { isIranFocusText, isSportsOnlyText } from './iran-focus'; // خواستهٔ ۱۰ دسامبر — گیت ایران‌محوری + ورزش‌زدایی
+import { isIranFocusText, isSportsOnlyText, isRallySloganText } from './iran-focus'; // خواستهٔ ۱۰ دسامبر — گیت ایران‌محوری + ورزش‌زدایی + تجمع/شعاری
 
 export function digitsToLatin(s: string): string {
   return (s || '').replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => {
@@ -486,6 +486,10 @@ export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdic
   //    iranFocus='exempt-war-night' و فقط در پنجرهٔ ۰۰-۰۶ (مقدار را caller برمی‌گزیند). ──
   if (opts.iranFocus !== false) {
     if (isSportsOnlyText(text)) return { ok: false, reason: 'ورزشی (غیرمرتبط با خط ایران‌محور)', score };
+    // ── گیت ۸ — تجمع/شعاری (خواستهٔ ۱۰ دسامبر پنجم: «اخبار غیر مهم مثلا درباره تجمعات،
+    //    یا اخبار شعاری رو کلا حذف کن») — گیت سخت حتی با کلیدواژهٔ ایران؛ رویداد سنگین
+    //    (کشته/انفجار/…) در متن، خبر واقعی می‌سازد و می‌گذرد (در خودِ گیت). ──
+    if (isRallySloganText(text)) return { ok: false, reason: 'تجمع/شعاری (خبر رژه‌ای — خواستهٔ ۱۰ دسامبر)', score };
     const focusOk = isIranFocusText(text) || (opts.iranFocus === 'exempt-war-night' && isUrgentNightlyText(text));
     if (!focusOk) return { ok: false, reason: 'غیرمرتبط با ایران و محور مقاومت', score };
   }
@@ -508,6 +512,8 @@ export interface IntakeFilterResult<T> {
   droppedSports: T[];
   /** گیت ۶ (۱۰ دسامبر) — غیرمرتبط با ایران و محور مقاومت */
   droppedOffTopic: T[];
+  /** گیت ۸ (۱۰ دسامبر) — تجمع/شعاری */
+  droppedRally: T[];
   droppedLowImportance: T[];
 }
 
@@ -517,7 +523,7 @@ export function filterNewsIntake<T extends { text: string }>(
   items: T[],
   opts: IntakeOpts & { minKeep?: number } = {},
 ): IntakeFilterResult<T> {
-  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedSports: [], droppedOffTopic: [], droppedLowImportance: [] };
+  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedSports: [], droppedOffTopic: [], droppedRally: [], droppedLowImportance: [] };
   const survivors: T[] = [];
   for (const it of items || []) {
     const v = intakeVerdict(it.text, { importance: false, learned: opts.learned, iranFocus: opts.iranFocus });
@@ -525,6 +531,7 @@ export function filterNewsIntake<T extends { text: string }>(
       if (v.reason?.startsWith('تبلیغ')) out.droppedAds.push(it);
       else if (v.reason?.startsWith('بازنشر توییت')) out.droppedTweetRelay.push(it);
       else if (v.reason?.startsWith('ورزشی')) out.droppedSports.push(it);
+      else if (v.reason?.startsWith('تجمع/شعاری')) out.droppedRally.push(it);
       else if (v.reason?.startsWith('غیرمرتبط با ایران')) out.droppedOffTopic.push(it);
       else out.droppedHistory.push(it);
       continue;

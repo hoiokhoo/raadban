@@ -1592,7 +1592,7 @@ function domesticSourceNames(): Set<string> {
   if (domesticSourceCache) return domesticSourceCache;
   const set = new Set<string>();
   const addName = (n: unknown): void => {
-    const s = String(n || '').trim().toLowerCase();
+    const s = normalizeFaSource(n);
     if (s) set.add(s);
   };
   try {
@@ -1601,28 +1601,65 @@ function domesticSourceNames(): Set<string> {
       const region = String(s.region || '').trim();
       const lang = String(s.language || '').trim().toLowerCase();
       // داخلی = منطقهٔ «ایران» (زبان فارسیِ منبعِ خارجی — TRT Persian و… — داخلی نیست)
-      if (region === 'ایران') addName(s.name);
-      else if (!region && lang === 'fa' && (s.platform === 'telegram' || s.platform === 'eitaa')) addName(s.name); // کانال فارسی بی‌منطقه — داخلی
+      if (region === 'ایران') addName(normalizeFaSource(s.name));
+      else if (!region && lang === 'fa' && (s.platform === 'telegram' || s.platform === 'eitaa')) addName(normalizeFaSource(s.name)); // کانال فارسی بی‌منطقه — داخلی
     }
   } catch { /* فایل خوانده نشد — فقط نام‌های ثابت پایین */ }
   try {
     const geo = JSON.parse(readFileSync(CFG.geoChannelsFile, 'utf8')) as { channels?: Array<{ name?: string }> } | Array<{ name?: string }>;
     const list = Array.isArray(geo) ? geo : (geo.channels || []);
-    for (const c of list || []) addName(c.name);
+    for (const c of list || []) addName(normalizeFaSource(c.name));
   } catch { /* بی‌اهمیت */ }
   // نام‌های ثابتِ رایجِ خبرگزاری‌های داخلی — پشتیبان نکزهٔ فایل‌ها
-  for (const n of ['خبرگزاری تسنیم', 'تسنیم', 'ایرنا', 'خبرگزاری جمهوری اسلامی', 'ایسنا', 'خبرگزاری مهر', 'مهر', 'فارس', 'خبرگزاری فارس', 'فارس‌نیوز', 'میزان', 'خبرگزاری میزان', 'پارس‌تودی', 'خبرآنلاین', 'تابناک', 'عصر ایران', 'باشگاه خبرنگاران جوان', 'خبرگزاری برنا', 'بولتن نیوز', 'کیهان', 'اطلاعات', 'جمهور', 'پرس تی‌وی', 'پرس‌تی‌وی', 'Press TV', 'العالم', 'خبرگزاری المسیره', 'المسیره']) set.add(n.toLowerCase());
+  for (const n of ['خبرگزاری تسنیم', 'تسنیم', 'ایرنا', 'خبرگزاری جمهوری اسلامی', 'ایسنا', 'خبرگزاری مهر', 'مهر', 'فارس', 'خبرگزاری فارس', 'فارس‌نیوز', 'میزان', 'خبرگزاری میزان', 'پارس‌تودی', 'خبرآنلاین', 'تابناک', 'عصر ایران', 'باشگاه خبرنگاران جوان', 'خبرگزاری برنا', 'بولتن نیوز', 'کیهان', 'اطلاعات', 'جمهور', 'پرس تی‌وی', 'پرس‌تی‌وی', 'Press TV', 'العالم', 'خبرگزاری المسیره', 'المسیره', 'خبرگزاری ایلنا', 'ایلنا', 'خبرگزاری دانشجو', 'خبرگزاری باشگاه', 'خبرگزاری خانه ملت', 'خبرگزاری صداوسیما', 'صداوسیما', 'خبرگزاری مهر', 'خبرگزاری پانا', 'پانا', 'خبرگزاری تسنیم', 'خبرگزاری ایمنا', 'خبرگزاری فارس', 'خبرگزاری نادا', 'خبرگزاری مِرس', 'خبرگزاری جمهوری اسلامی ایرنا']) set.add(normalizeFaSource(n));
   domesticSourceCache = set;
   return set;
 }
 
+/** نرمال‌سازی نویسهٔ فارسی برای مقایسهٔ منبع — ۱۱ دسامبر:
+ *  مدل منبع را گاهی کمی متفاوت می‌نویسد (ی عربی، ک عربی، پرانتز بدون فاصله، نیم‌فاصله)؛
+ *  نرمال‌سازی = حذف نویسه‌های نامرئی + یکسان‌سازی ی/ک عربی + حذف پرانتز/براکت + فشرده‌سازی فاصله. */
+function normalizeFaSource(x: unknown): string {
+  return String(x || '')
+    .replace(/[\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '') // نیم‌فاصله و نویسه‌های جهت‌یابی
+    .replace(/[يېۍ]/g, 'ی') // ی عربی/ازبکی → فارسی
+    .replace(/[ك]/g, 'ک') // ک عربی → فارسی
+    .replace(/[ۀﻩ]/g, 'ه') // هٔ → ه
+    .replace(/[أإٱ]/g, 'ا') // همزهٔ الف → الف
+    .replace(/[ؤ]/g, 'و')
+    .replace(/[(\[\{\)\]\}«»"'\uFD3E\uFD3F\u27e8\u27e9]/g, ' ') // پرانتز/براکت/گیومه → فاصله
+    .replace(/[\u0640]/g, '') // کشیده
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/** آیا «برچسب» به‌صورت واژه در «متن» هست؟ — مرز واژه‌ای یونیکد (نه فقط لاتین) */
+function faContainsWord(hay: string, needle: string): boolean {
+  if (!needle) return false;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  try {
+    return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}([^\\p{L}\\p{N}_]|$)`, 'u').test(hay);
+  } catch { return hay.includes(needle); }
+}
+
 /** این منبع، داخلی (ایرانی) است؟ — پایهٔ حذف نقل منبع. نام‌های برچسب‌دارِ توییتی (𝕏 / تروث)
- *  هرگز داخلی نیستند (خط لولهٔ توییت قالب خودش را دارد — خواستهٔ کاربر دربارهٔ «اخبار» بود). */
+ *  هرگز داخلی نیستند (خط لولهٔ توییت قالب خودش را دارد — خواستهٔ کاربر دربارهٔ «اخبار» بود).
+ *  ۱۱ دسامبر: تطبیق نرم — نرمال‌سازی نویسه + جست‌وجوی واژه‌ایِ نام داخلی در برچسب (مدل
+ *  منبع را کمی متفاوت می‌نویسد: «خبرگزاري جمهوري اسلامي (ايرنا)» هم باید داخلی شمرده شود). */
 export function isDomesticSourceName(name: string): boolean {
-  const n = String(name || '').trim().toLowerCase();
+  const raw = String(name || '');
+  const n = normalizeFaSource(raw);
   if (!n) return false;
-  if (/^[𝕏🅣]|\b𝕏\b|تروث/.test(String(name || ''))) return false;
-  return domesticSourceNames().has(n);
+  if (/^[𝕏🅣]|\b𝕏\b|تروث/.test(raw)) return false;
+  const set = domesticSourceNames();
+  if (set.has(n)) return true;
+  // تطبیق نرم: نام داخلی به‌صورت واژه در برچسب (برچسب طولانی‌تر) یا برچسب به‌صورت واژه در نام داخلی (برچسب کوتاه‌تر)
+  for (const d of set) {
+    if (d.length < 3 || d === '@') continue; // نام‌های بی‌معنی/کوتاه از تطبیق نرم بیرون
+    if (faContainsWord(n, d) || (n.length >= 3 && faContainsWord(d, n))) return true;
+  }
+  return false;
 }
 
 /** برچسب منبعِ آگاه از داخلی/خارجی — خواستهٔ ۱۰ دسامبر اولا:
@@ -6955,6 +6992,16 @@ async function main(): Promise<void> {
         // واقعی» بسنجد نه با آیتم‌های صف (اشکال خودحذفی ۱۲ نوامبر)
         if (aiText && deliveredIdx.size > 0) markMsg(aiText);
         for (const m of deliveredMerged) markMsg(m.text);
+        // ── ۱۱ دسامبر (چهارمای — نمونهٔ سرمای آذربایجان‌غربی): خلاصهٔ سه‌خطیِ «واقعاً
+        //    دیده‌شده» هم ثبت شود. تا پیش از این فقط متن خام صف علامت می‌خورد؛ اگر همان
+        //    رویداد با بازنویسیِ منبع دوباره وارد صف شود (متن خامِ کمی‌تغییر)، مقایسهٔ
+        //    خام-با-خام می‌گذراند و مدل دوباره همان رویداد را خلاصه می‌کرد → تکراریِ
+        //    دیده‌شده در کانال. خلاصهٔ مدل هم سیگنال دیدور است (خام + خلاصه = دو شانس). ──
+        if (grounded) {
+          for (const g of grounded.items) {
+            if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text);
+          }
+        }
         // صفِ صادقانه: فقط ردیف‌های تحویل‌شده حذف؛ نرسیده‌ها (کارت ناموفق/بی‌خاستگاه/عکس‌ناموفق)
         // می‌مانند و اسلات بعد دوباره — ضدتکرار معناییِ زمان جمع‌بندی تکراری‌ها را می‌گیرد
         const keptQueue = queue.filter((q) => {

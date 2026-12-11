@@ -1,0 +1,492 @@
+[
+ {
+  "name": "رادیو فردا (سایت)",
+  "platform": "rss",
+  "identifier": "https://www.radiofarda.com/api/",
+  "url": "https://www.radiofarda.com",
+  "language": "fa",
+  "region": "چک/آمریکا",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "CBS News",
+  "platform": "rss",
+  "identifier": "https://www.cbsnews.com/latest/rss/main",
+  "url": "https://www.cbsnews.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "CNBC",
+  "platform": "rss",
+  "identifier": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+  "url": "https://www.cnbc.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "economy"
+ },
+ {
+  "name": "Axios",
+  "platform": "rss",
+  "identifier": "https://api.axios.com/feed/",
+  "url": "https://www.axios.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "NBC News",
+  "platform": "rss",
+  "identifier": "https://feeds.nbcnews.com/nbcnews/public/news",
+  "url": "https://www.nbcnews.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "خبرگزاری اهل‌بیت (ABNA)",
+  "platform": "rss",
+  "identifier": "https://fa.abna24.com/rss",
+  "url": "https://fa.abna24.com",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "Time",
+  "platform": "rss",
+  "identifier": "https://time.com/feed/",
+  "url": "https://time.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "ABC News (استرالیا)",
+  "platform": "rss",
+  "identifier": "https://www.abc.net.au/news/feed/51120/rss.xml",
+  "url": "https://www.abc.net.au",
+  "language": "en",
+  "region": "استرالیا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "ایران‌وایر",
+  "platform": "rss",
+  "identifier": "https://iranwire.com/fa/feed",
+  "url": "https://iranwire.com",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "Newsweek",
+  "platform": "rss",
+  "identifier": "https://www.newsweek.com/rss",
+  "url": "https://www.newsweek.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "ABC News",
+  "platform": "rss",
+  "identifier": "https://abcnews.go.com/abcnews/topstories",
+  "url": "https://abcnews.go.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Jerusalem Post",
+  "platform": "rss",
+  "identifier": "https://www.jpost.com/rss/rssfeedsfrontpage.aspx",
+  "url": "https://www.jpost.com",
+  "language": "en",
+  "region": "اسرائیل",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "USGS Earthquakes (زمین‌لرزه‌ها)",
+  "platform": "rss",
+  "identifier": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.atom",
+  "url": "https://earthquake.usgs.gov",
+  "language": "en",
+  "region": "آمریکا/جهانی",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "رادیو فردا (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "radiofarda",
+  "url": "https://t.me/radiofarda",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "Al-Monitor",
+  "platform": "rss",
+  "identifier": "https://www.al-monitor.com/rss",
+  "url": "https://www.al-monitor.com",
+  "language": "en",
+  "region": "آمریکا/خاورمیانه",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "من‌وتو (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "manototv",
+  "url": "https://t.me/manototv",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "خبرگزاری فارس (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "Farsna",
+  "url": "https://t.me/FarsNews_Agency",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "The Moscow Times",
+  "platform": "rss",
+  "identifier": "https://www.themoscowtimes.com/rss/news",
+  "url": "https://www.themoscowtimes.com",
+  "language": "en",
+  "region": "روسیه",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "خبرگزاری ایکنا",
+  "platform": "rss",
+  "identifier": "https://www.icana.ir/fa/rss",
+  "url": "https://www.icana.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "NHK World-Japan",
+  "platform": "rss",
+  "identifier": "https://www3.nhk.or.jp/rss/news/cat0.xml",
+  "url": "https://www3.nhk.or.jp/nhkworld/",
+  "language": "en",
+  "region": "ژاپن",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "بی‌بی‌سی فارسی (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "bbcpersian",
+  "url": "https://t.me/bbcpersian",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "Daily Sabah",
+  "platform": "rss",
+  "identifier": "https://www.dailysabah.com/rssFeed/home/1",
+  "url": "https://www.dailysabah.com",
+  "language": "en",
+  "region": "ترکیه",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "CNA (کانال‌نیوزآسیا)",
+  "platform": "rss",
+  "identifier": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
+  "url": "https://www.channelnewsasia.com",
+  "language": "en",
+  "region": "سنگاپور",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Yonhap News (English)",
+  "platform": "rss",
+  "identifier": "https://en.yna.co.kr/RSS/news.xml",
+  "url": "https://en.yna.co.kr",
+  "language": "en",
+  "region": "کره جنوبی",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Le Monde",
+  "platform": "rss",
+  "identifier": "https://www.lemonde.fr/rss/une.xml",
+  "url": "https://www.lemonde.fr",
+  "language": "fr",
+  "region": "فرانسه",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "The Japan Times",
+  "platform": "rss",
+  "identifier": "https://www.japantimes.co.jp/feed/",
+  "url": "https://www.japantimes.co.jp",
+  "language": "en",
+  "region": "ژاپن",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "The Korea Herald",
+  "platform": "rss",
+  "identifier": "https://www.koreaherald.com/rss/newsAll",
+  "url": "https://www.koreaherald.com",
+  "language": "en",
+  "region": "کره جنوبی",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Euronews (English)",
+  "platform": "rss",
+  "identifier": "https://www.euronews.com/rss?level=theme&name=news",
+  "url": "https://www.euronews.com",
+  "language": "en",
+  "region": "فرانسه/اروپا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Politico Europe",
+  "platform": "rss",
+  "identifier": "https://www.politico.eu/feed/",
+  "url": "https://www.politico.eu",
+  "language": "en",
+  "region": "بلژیک/اروپا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "MarketWatch",
+  "platform": "rss",
+  "identifier": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+  "url": "https://www.marketwatch.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Cointelegraph",
+  "platform": "rss",
+  "identifier": "https://cointelegraph.com/rss",
+  "url": "https://cointelegraph.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "economy"
+ },
+ {
+  "name": "The Verge",
+  "platform": "rss",
+  "identifier": "https://www.theverge.com/rss/index.xml",
+  "url": "https://www.theverge.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "tech"
+ },
+ {
+  "name": "Ars Technica",
+  "platform": "rss",
+  "identifier": "http://feeds.arstechnica.com/arstechnica/index",
+  "url": "https://arstechnica.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "tech"
+ },
+ {
+  "name": "TechCrunch",
+  "platform": "rss",
+  "identifier": "https://techcrunch.com/feed/",
+  "url": "https://techcrunch.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "tech"
+ },
+ {
+  "name": "Wired",
+  "platform": "rss",
+  "identifier": "https://www.wired.com/feed/rss",
+  "url": "https://www.wired.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": "tech"
+ },
+ {
+  "name": "Der Spiegel",
+  "platform": "rss",
+  "identifier": "https://www.spiegel.de/index.rss",
+  "url": "https://www.spiegel.de",
+  "language": "de",
+  "region": "آلمان",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Nature",
+  "platform": "rss",
+  "identifier": "https://www.nature.com/nature.rss",
+  "url": "https://www.nature.com",
+  "language": "en",
+  "region": "بریتانیا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Foreign Policy",
+  "platform": "rss",
+  "identifier": "https://foreignpolicy.com/feed/",
+  "url": "https://foreignpolicy.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Foreign Affairs",
+  "platform": "rss",
+  "identifier": "https://www.foreignaffairs.com/rss.xml",
+  "url": "https://www.foreignaffairs.com",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Sky Sports",
+  "platform": "rss",
+  "identifier": "https://www.skysports.com/rss/12040",
+  "url": "https://www.skysports.com",
+  "language": "en",
+  "region": "بریتانیا",
+  "priority": "عادی",
+  "category": "sports"
+ },
+ {
+  "name": "РИА Новости",
+  "platform": "rss",
+  "identifier": "https://ria.ru/export/rss2/archive/index.xml",
+  "url": "https://ria.ru",
+  "language": "ru",
+  "region": "روسیه",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "شبکه خبر (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "iribnews",
+  "url": "https://t.me/shabakenews",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "NOS (هلند)",
+  "platform": "rss",
+  "identifier": "https://feeds.nos.nl/nosnieuwsalgemeen",
+  "url": "https://nos.nl",
+  "language": "nl",
+  "region": "هلند",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "Financial Times",
+  "platform": "rss",
+  "identifier": "https://www.ft.com/rss/home",
+  "url": "https://www.ft.com",
+  "language": "en",
+  "region": "بریتانیا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "ScienceDaily",
+  "platform": "rss",
+  "identifier": "https://www.sciencedaily.com/rss/all.xml",
+  "url": "https://www.sciencedaily.com",
+  "language": "en",
+  "region": "کانادا/جهانی",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "El País (English)",
+  "platform": "rss",
+  "identifier": "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada",
+  "url": "https://english.elpais.com",
+  "language": "en",
+  "region": "اسپانیا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "ANSA (ایتالیا)",
+  "platform": "rss",
+  "identifier": "https://www.ansa.it/sito/ansait_rss.xml",
+  "url": "https://www.ansa.it",
+  "language": "it",
+  "region": "ایتالیا",
+  "priority": "عادی",
+  "category": null
+ },
+ {
+  "name": "فرارو",
+  "platform": "rss",
+  "identifier": "https://fararu.ir/fa/rss",
+  "url": "https://fararu.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "تابناک",
+  "platform": "rss",
+  "identifier": "https://www.tabnak.ir/rss",
+  "url": "https://www.tabnak.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ }
+]

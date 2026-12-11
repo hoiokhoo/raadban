@@ -132,16 +132,18 @@ jobs:
         run: |
           git config user.name "raadban-research"
           git config user.email "research@users.noreply.github.com"
-          if git diff --quiet -- bot/sources.json bot/research/last-report.md 2>/dev/null \
-            && [ ! -f bot/research/last-report.md ]; then
+          # ریشه‌یابی ۱۱ دسامبر — گزارش روزانه هرگز به main نمی‌رسید: گزارشِ تازه untracked است
+          # و «git diff --quiet» فایل untracked را نمی‌بیند → دروازه هر روز «بدون تغییر» می‌گفت
+          # و exit 0 می‌زد (بازتولید محلی: diff exit=0، status --porcelain «?? bot/research/»).
+          # گیتِ درست: status --porcelain هم تغییرِ فایل‌های tracked را می‌بیند هم untracked را.
+          if [ -z "$(git status --porcelain -- bot/sources.json bot/research/)" ]; then
             echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
             exit 0
           fi
-          if git diff --quiet -- bot/sources.json bot/research/last-report.md; then
-            echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
-            exit 0
-          fi
-          git add bot/sources.json bot/research/last-report.md
+          git add bot/sources.json
+          # اگر نوشتن گزارش روی رانر خطا خورده باشد (اما ارتقای منبع رخ داده)، addِ فایلِ غای
+          # مرحله را نمی‌ترکاند — منبع ارتقایافته همچنان به main می‌رسد.
+          if [ -f bot/research/last-report.md ]; then git add bot/research/last-report.md; fi
           MSG="research: کشف/ارتقای منبع + گزارش «چه کسی اول گفت؟» — $(date -u +'%Y-%m-%d')"
           for ATTEMPT in 1 2 3; do
             if git pull --rebase origin main; then

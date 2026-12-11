@@ -140,11 +140,20 @@ jobs:
             echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
             exit 0
           fi
+          MSG="research: کشف/ارتقای منبع + گزارش «چه کسی اول گفت؟» — $(date -u +'%Y-%m-%d')"
           git add bot/sources.json
           # اگر نوشتن گزارش روی رانر خطا خورده باشد (اما ارتقای منبع رخ داده)، addِ فایلِ غای
           # مرحله را نمی‌ترکاند — منبع ارتقایافته همچنان به main می‌رسد.
           if [ -f bot/research/last-report.md ]; then git add bot/research/last-report.md; fi
-          MSG="research: کشف/ارتقای منبع + گزارش «چه کسی اول گفت؟» — $(date -u +'%Y-%m-%d')"
+          # کامیت پیش از pull --rebase — ریشه‌یابی دوم ۱۱ دسامبر: با تغییراتِ stage‌شده
+          # rebase ممکن نیست («cannot pull with rebase: Your index contains uncommitted
+          # changes» — لاگ رانر). اول کامیت لوکال، بعد ربیس روی main تازه، بعد پوش.
+          if ! git diff --cached --quiet; then
+            git commit -m "$MSG"
+          else
+            echo "::warning::چیزی برای کامیت نیست — تغییرات در همین ران خوانده شد"
+            exit 0
+          fi
           for ATTEMPT in 1 2 3; do
             if git pull --rebase origin main; then
               if git push origin HEAD:main; then
@@ -153,6 +162,7 @@ jobs:
               fi
             fi
             echo "::warning::push به main در تلاش $ATTEMPT ناموفق بود — ۱۵ ثانیه بعد دوباره"
+            git rebase --abort 2>/dev/null || true
             sleep 15
           done
           echo "::error::کامیت main پس از سه تلاش ناموفق — ساعت بعد دوباره می‌کوشد (تغییرات کار محفوظ‌اند)"

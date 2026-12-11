@@ -62,9 +62,11 @@ export const RESEARCH_CFG = {
   wideQueries: envInt('RESEARCH_WIDE_QUERIES', 6, 0, 20),
   /** پرس‌وجوی متای روزانه (کشف منبع) — چرخشی با metaCursor */
   metaQueries: envInt('RESEARCH_META_QUERIES', 3, 1, 10),
-  /** کاوش فید در روز (نامزدهای بدون فید) — هر کاوش ≤۴ درخواست×۱۰ثانیه */
-  feedProbes: envInt('RESEARCH_FEED_PROBES', 6, 0, 20),
+  /** کاوش فید در روز (نامزدهای بدون فید + آزمایش فیدهای شناختهٔ بذر) — هر کاوش ≤۷ درخواست×۱۰ثانیه */
+  feedProbes: envInt('RESEARCH_FEED_PROBES', 12, 0, 30),
   promoteMinScore: envInt('RESEARCH_PROMOTE_MIN_SCORE', 8, 3, 60),
+  /** آستانهٔ ارتقای بذرهای فهرست‌شده (رسانه‌های شناخته‌شدهٔ جهانی/ایرانی) — سخت‌گیرانه‌تر از صفر، نرم‌تر از نامزدهای خودجوش */
+  promoteMinScoreSeeded: envInt('RESEARCH_PROMOTE_MIN_SCORE_SEEDED', 6, 3, 60),
   promoteMinDays: envInt('RESEARCH_PROMOTE_MIN_DAYS', 3, 1, 30),
   promotePerDay: envInt('RESEARCH_PROMOTE_PER_DAY', 5, 1, 15),
   /** سقف کل منابع ربات — سپر ضد سیلِ ارتقاها (الان ۸۰) */
@@ -148,6 +150,10 @@ export interface Candidate {
   status: 'observing' | 'promoted' | 'rejected';
   promotedAt?: string;
   note?: string;
+  /** بذر فهرست‌شده (SEED_SOURCES) — آستانهٔ ارتقای نرم‌تر، اما همان شواهدِ واقعی */
+  seeded?: boolean;
+  /** شمار شکست آزمایش فید — پس از ۴ شکست، فید شناخته حذف و به کاوش دامنه برمی‌گردد */
+  feedFails?: number;
 }
 
 export interface StatsDay {
@@ -584,6 +590,108 @@ export const META_QUERIES: Array<{ q: string; lang: string; region: string }> = 
   { q: 'Iran Israel war news', lang: 'en', region: 'بین‌الملل' },
   { q: 'أخبار إيران', lang: 'ar', region: 'بین‌الملل' },
   { q: 'أخبار الخليج اليوم', lang: 'ar', region: 'بین‌الملل' },
+  // پوشش جهانیِ پهن‌تر — منابع سراسر جهان برای «چه کسی اول گفت؟»
+  { q: 'Middle East breaking news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'world news today', lang: 'en', region: 'بین‌الملل' },
+  { q: 'Iran nuclear program news', lang: 'en', region: 'بین‌الملل' },
+  { q: 'Russia Ukraine war news', lang: 'en', region: 'بین‌الملل' },
+];
+
+/**
+ * بذر منابع شناخته‌شده — خبرگزاری‌ها/شبکه‌های خبری/سایت‌های خبری سراسر جهان و داخل ایران
+ * (خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶: پوشش جهانی + ایران برای «چه کسی اول گفت؟»).
+ *
+ * منطق: هر رسانهٔ شناخته‌شده‌ای که هنوز منبعِ ربات نیست، به‌عنوان «نامزد بذر» وارد صف پژوهش
+ * می‌شود و با همان شواهدِ واقعی (ارجاع/جست‌وجو/نخست‌گویی بیرونی) زیر نظر می‌رود. ارتقا به
+ * منابع ربات فقط با پنج شرطِ ارتقا (فیدِ سالمِ آزموده‌شده + آستانهٔ امتیاز بذر + ۳ روز
+ * مشاهده + سقف‌ها) — هیچ بذری مستقیم به موتور اصلی نمی‌رود.
+ *
+ * feedUrl فقط برای فیدهای آزموده‌شدهٔ محلی (۱۲ دسامبر) هاردکد شده؛ بقیه با کاوشِ خودکار
+ * (probeDomainFeed) روی رانر پیدا می‌شوند. بذری که هرگز فید سالم پیدا نکند هرگز ارتقا
+ * نمی‌گیرد و پس از ۳۰ روز از صف بیرون می‌آید.
+ */
+export interface SeedSource {
+  name: string;
+  domain: string;
+  language: 'fa' | 'en' | 'ar' | 'he';
+  region: string;
+  kind: 'خبرگزاری' | 'شبکهٔ خبری' | 'سایت خبری';
+  /** فید آزموده‌شده — اگر نبود، رانر خودش کاوش می‌کند */
+  feedUrl?: string;
+}
+
+export const SEED_SOURCES: SeedSource[] = [
+  // ───────── ایران — خبرگزاری‌ها و سایت‌های خبری (غیرِ تکراری با ۸۰ منبع فعلی) ─────────
+  { name: 'تسنیم', domain: 'tasnimnews.com', language: 'fa', region: 'ایران', kind: 'خبرگزاری' },
+  { name: 'تابناک', domain: 'tabnak.ir', language: 'fa', region: 'ایران', kind: 'سایت خبری', feedUrl: 'https://www.tabnak.ir/fa/rss' },
+  { name: 'میزان', domain: 'mizanonline.ir', language: 'fa', region: 'ایران', kind: 'خبرگزاری', feedUrl: 'https://www.mizanonline.ir/fa/rss/allnews' },
+  { name: 'خبرگزاری صدا و سیما', domain: 'iribnews.ir', language: 'fa', region: 'ایران', kind: 'خبرگزاری', feedUrl: 'https://www.iribnews.ir/fa/rss/allnews' },
+  { name: 'جماران', domain: 'jamaran.ir', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'فرارو', domain: 'fararu.com', language: 'fa', region: 'ایران', kind: 'سایت خبری', feedUrl: 'https://www.fararu.com/fa/rss' },
+  { name: 'نسیما', domain: 'nasimonline.ir', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'اقتصادنیوز', domain: 'eghtesadnews.com', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'بولتن‌نیوز', domain: 'bultannews.com', language: 'fa', region: 'ایران', kind: 'سایت خبری', feedUrl: 'https://www.bultannews.com/fa/rss/allnews' },
+  { name: 'حوزه‌نیوز', domain: 'hawzahnews.com', language: 'fa', region: 'ایران', kind: 'سایت خبری', feedUrl: 'https://www.hawzahnews.com/fa/rss' },
+  { name: 'خراسان', domain: 'khorasannews.com', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'سیاست‌روز', domain: 'siasatrooz.com', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'پارسینه', domain: 'parsine.com', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'مردم‌سالاری', domain: 'mardomsalari.com', language: 'fa', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'تهران‌تایمز', domain: 'tehrantimes.com', language: 'en', region: 'ایران', kind: 'سایت خبری', feedUrl: 'https://www.tehrantimes.com/rss' },
+  { name: 'ایران‌دیلی', domain: 'irandaily.ir', language: 'en', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'ایفپی‌نیوز', domain: 'ifpnews.com', language: 'en', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'ایران‌فرانت‌پیج', domain: 'iranfrontpage.com', language: 'en', region: 'ایران', kind: 'سایت خبری' },
+  { name: 'العالم', domain: 'alalam.ir', language: 'ar', region: 'ایران', kind: 'شبکهٔ خبری' },
+  { name: 'ایران‌پرس', domain: 'iranpress.com', language: 'en', region: 'ایران', kind: 'خبرگزاری' },
+  // ───────── اسرائیل ─────────
+  { name: 'جروزالم‌پست', domain: 'jpost.com', language: 'en', region: 'اسرائیل', kind: 'سایت خبری', feedUrl: 'https://www.jpost.com/RSS/RSSFeedsHeadlines.aspx' },
+  { name: 'وای‌نت', domain: 'ynetnews.com', language: 'en', region: 'اسرائیل', kind: 'سایت خبری' },
+  { name: 'آی‌۲۴نیوز', domain: 'i24news.tv', language: 'en', region: 'اسرائیل', kind: 'شبکهٔ خبری' },
+  // ───────── ترکیه ─────────
+  { name: 'آناذولو', domain: 'aa.com.tr', language: 'en', region: 'ترکیه', kind: 'خبرگزاری' },
+  { name: 'هریت‌دیلی‌نیوز', domain: 'hurriyetdailynews.com', language: 'en', region: 'ترکیه', kind: 'سایت خبری' },
+  { name: 'دیلی‌صباح', domain: 'dailysabah.com', language: 'en', region: 'ترکیه', kind: 'سایت خبری' },
+  // ───────── بریتانیا ─────────
+  { name: 'میدل‌ایست‌آی', domain: 'middleeasteye.net', language: 'en', region: 'بریتانیا', kind: 'سایت خبری' },
+  { name: 'نیوآرب', domain: 'newarab.com', language: 'en', region: 'بریتانیا', kind: 'سایت خبری' },
+  { name: 'دیلی‌میل', domain: 'dailymail.co.uk', language: 'en', region: 'بریتانیا', kind: 'سایت خبری' },
+  { name: 'میرور', domain: 'mirror.co.uk', language: 'en', region: 'بریتانیا', kind: 'سایت خبری' },
+  { name: 'اکسپرس', domain: 'express.co.uk', language: 'en', region: 'بریتانیا', kind: 'سایت خبری' },
+  // ───────── آمریکا ─────────
+  { name: 'اکسایوس', domain: 'axios.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  { name: 'ان‌بی‌سی‌نیوز', domain: 'nbcnews.com', language: 'en', region: 'آمریکا', kind: 'شبکهٔ خبری' },
+  { name: 'سی‌بی‌اس‌نیوز', domain: 'cbsnews.com', language: 'en', region: 'آمریکا', kind: 'شبکهٔ خبری', feedUrl: 'https://www.cbsnews.com/latest/rss/main' },
+  { name: 'ای‌بی‌سی‌نیوز', domain: 'abcnews.go.com', language: 'en', region: 'آمریکا', kind: 'شبکهٔ خبری', feedUrl: 'https://abcnews.go.com/abcnews/topstories' },
+  { name: 'سی‌ان‌بی‌سی', domain: 'cnbc.com', language: 'en', region: 'آمریکا', kind: 'شبکهٔ خبری', feedUrl: 'https://www.cnbc.com/id/100003114/device/rss/rss.html' },
+  { name: 'پی‌بی‌اس', domain: 'pbs.org', language: 'en', region: 'آمریکا', kind: 'شبکهٔ خبری' },
+  { name: 'نیوزویک', domain: 'newsweek.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  { name: 'تایم', domain: 'time.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  { name: 'فوربس', domain: 'forbes.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  { name: 'لس‌آنجلس‌تایمز', domain: 'latimes.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  { name: 'بریتیبارت', domain: 'breitbart.com', language: 'en', region: 'آمریکا', kind: 'سایت خبری' },
+  // ───────── فرانسه / اروپا ─────────
+  { name: 'لوموند', domain: 'lemonde.fr', language: 'en', region: 'فرانسه', kind: 'سایت خبری', feedUrl: 'https://www.lemonde.fr/rss/une.xml' },
+  { name: 'فیگارو', domain: 'lefigaro.fr', language: 'en', region: 'فرانسه', kind: 'سایت خبری' },
+  { name: 'یورونیوز', domain: 'euronews.com', language: 'en', region: 'فرانسه', kind: 'شبکهٔ خبری' },
+  { name: 'ولت', domain: 'welt.de', language: 'en', region: 'آلمان', kind: 'سایت خبری' },
+  { name: 'اشپیگل بین‌الملل', domain: 'spiegel.de', language: 'en', region: 'آلمان', kind: 'سایت خبری', feedUrl: 'https://www.spiegel.de/international/index.rss' },
+  { name: 'فاز', domain: 'faz.net', language: 'en', region: 'آلمان', kind: 'سایت خبری' },
+  // ───────── روسیه ─────────
+  { name: 'اینترفکس', domain: 'interfax.com', language: 'en', region: 'روسیه', kind: 'خبرگزاری' },
+  { name: 'آر‌بی‌سی', domain: 'rbc.ru', language: 'en', region: 'روسیه', kind: 'سایت خبری' },
+  { name: 'کومرسانت', domain: 'kommersant.ru', language: 'en', region: 'روسیه', kind: 'سایت خبری' },
+  { name: 'گزتا.رو', domain: 'gazeta.ru', language: 'en', region: 'روسیه', kind: 'سایت خبری' },
+  // ───────── شرق آسیا ─────────
+  { name: 'ان‌اچ‌کی ورلد', domain: 'nhk.or.jp', language: 'en', region: 'ژاپن', kind: 'شبکهٔ خبری' },
+  { name: 'آساهی شیمبون', domain: 'asahi.com', language: 'en', region: 'ژاپن', kind: 'سایت خبری' },
+  { name: 'یونهاب', domain: 'en.yna.co.kr', language: 'en', region: 'کره جنوبی', kind: 'خبرگزاری' },
+  { name: 'کوریا هرالد', domain: 'koreaherald.com', language: 'en', region: 'کره جنوبی', kind: 'سایت خبری' },
+  { name: 'استریتس‌تایمز', domain: 'straitstimes.com', language: 'en', region: 'سنگاپور', kind: 'سایت خبری' },
+  // ───────── جنوب آسیا / اقیانوسیه / آمریکا شمالی ─────────
+  { name: 'ان‌دی‌تی‌وی', domain: 'ndtv.com', language: 'en', region: 'هند', kind: 'سایت خبری', feedUrl: 'https://feeds.feedburner.com/ndtvnews-world-news' },
+  { name: 'هندوستان‌تایمز', domain: 'hindustantimes.com', language: 'en', region: 'هند', kind: 'سایت خبری' },
+  { name: 'سی‌بی‌سی', domain: 'cbc.ca', language: 'en', region: 'کانادا', kind: 'شبکهٔ خبری' },
+  { name: 'ای‌بی‌سی استرالیا', domain: 'abc.net.au', language: 'en', region: 'استرالیا', kind: 'شبکهٔ خبری', feedUrl: 'https://www.abc.net.au/news/feed/51120/rss.xml' },
+  { name: 'سیدنی مورنینگ هرالد', domain: 'smh.com.au', language: 'en', region: 'استرالیا', kind: 'سایت خبری' },
 ];
 
 /** پارس خوراک جست‌وجوی گوگل‌نیوز — <source url="https://domain">Name</source> در هر آیتم؛
@@ -675,7 +783,8 @@ export function feedLooksValid(xml: string): boolean {
   return parseFeed(xml, 5).some((f) => (f.title || f.desc || '').trim().length >= 10);
 }
 
-/** کاوش فید یک دامنه — اول لینکِ alternate صفحهٔ اصلی، بعد مسیرهای رایج (شبکه) */
+/** کاوش فید یک دامنه — اول لینکِ alternate صفحهٔ اصلی، بعد همهٔ مسیرهای رایج (شبکه)؛
+ *  مسیرهای ایرانی مثل /fa/rss هم آزموده می‌شوند (یافتهٔ محلی ۱۲ دسامبر) */
 export async function probeDomainFeed(domain: string): Promise<{ feedUrl: string | null }> {
   const siteUrl = `https://${domain}`;
   const home = await httpGet(siteUrl, 10_000, 'text/html,application/xhtml+xml');
@@ -686,7 +795,7 @@ export async function probeDomainFeed(domain: string): Promise<{ feedUrl: string
       if (r.ok && feedLooksValid(r.text)) return { feedUrl: alt };
     }
   }
-  for (const p of COMMON_FEED_PATHS.slice(0, 3)) {
+  for (const p of COMMON_FEED_PATHS) {
     const cand = siteUrl + p;
     const r = await httpGet(cand, 8_000, 'application/rss+xml,application/xml,*/*');
     if (r.ok && feedLooksValid(r.text)) return { feedUrl: cand };
@@ -708,13 +817,18 @@ export function daysObservedOf(c: Candidate, now: number): number {
   return Math.max(0, Math.floor((now - first) / 86_400_000));
 }
 
-/** پنج شرط ارتقا — «هوشمند»: شواهد کافی + فید سالم + بی‌تکراری + سقف‌ها */
-export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number }): boolean {
+/** پنج شرط ارتقا — «هوشمند»: شواهد کافی + فید سالم + بی‌تکراری + سقف‌ها.
+ *  بذرِ فهرست‌شده (رسانهٔ شناخته‌شدهٔ جهانی/ایرانی) آستانهٔ نرم‌تری دارد (پیش‌داوریِ
+ *  فهرستِ دستی) اما هنوز باید شواهدِ واقعی + فیدِ سالم + روزهای مشاهده داشته باشد؛
+ *  تجمیع‌گرها هرگز ارتقا نمی‌گیرند حتی اگر نامزدِ قدیمی باشند (پادبندِ ارتقا) */
+export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number; minScoreSeeded?: number }): boolean {
   if (c.status !== 'observing') return false;
   if (!c.feedUrl || !c.feedOk) return false;
+  if (isAggregatorDomain(c.domain)) return false;
   if (opts.totalSources + opts.promotedToday >= opts.maxSources) return false;
   if (opts.promotedToday >= opts.perDay) return false;
-  return candidateScore(c) >= opts.minScore && daysObservedOf(c, now) >= opts.minDays;
+  const minScore = c.seeded ? (opts.minScoreSeeded ?? opts.minScore) : opts.minScore;
+  return candidateScore(c) >= minScore && daysObservedOf(c, now) >= opts.minDays;
 }
 
 /** نامزد مرده — ۱۴ روز بدون شاهدِ کافی یا ۳۰ روز زیر نظر → رد (صف پژوهش تمیز می‌ماند) */
@@ -806,6 +920,24 @@ export function isNonNewsDomain(domain: string | null): boolean {
   return [...NON_NEWS_DOMAINS].some((b) => d.endsWith(`.${b}`));
 }
 
+/** دامنه‌های تجمیع‌گر/پروکسی خبر — بازنشرِ سریع دارند اما «دست اول» نیستند؛
+ *  خواستهٔ کاربر ۱۲ دسامبر: ارتقا فقط به «منابع معتبر و دست اول»، پس تجمیع‌گرها
+ *  نامزد نمی‌شوند (داستان‌شان همواره از رسانهٔ اصلی‌شان می‌آید) */
+const AGGREGATOR_DOMAINS = new Set([
+  'news.google.com', 'yahoo.com', 'aol.com', 'msn.com', 'apple.news',
+  'flipboard.com', 'newsnow.co.uk', 'ground.news', 'smartnews.com',
+  'drudgereport.com', 'khabarfarsi.com', 'digarban.com', 'khabarban.com',
+  'akhbarak.net', 'magiran.com',
+]);
+
+/** آیا دامنهٔ تجمیع‌گر خبر است؟ (خالص) */
+export function isAggregatorDomain(domain: string | null): boolean {
+  if (!domain) return false;
+  const d = normalizeDomain(domain);
+  if (AGGREGATOR_DOMAINS.has(d)) return true;
+  return [...AGGREGATOR_DOMAINS].some((b) => d.endsWith(`.${b}`));
+}
+
 /** کلید یکتای نامزد — دامنه در اولویت، وگرنه نامِ نرمال (خالص) */
 export function candidateKeyOf(domain: string | null, name: string): string {
   if (domain) return 'd:' + normalizeDomain(domain);
@@ -841,6 +973,38 @@ export function addCandidateEvidence(
   else c.externalFirsts += 1;
   c.lastEvidenceAt = input.nowIso;
   return c;
+}
+
+/** بذرِ منابع شناخته‌شده در صف نامزدها — خالص و ایدمپوتنت (خواستهٔ ۱۲ دسامبر).
+ *  هر بذر که: دامنه‌اش منبعِ ربات نباشد و نامزدِ موجود نباشد → نامزدِ «زیر نظر» می‌شود
+ *  با فیدِ شناخته (اگر فهرست شده) اما feedOk=false — آزمایش فید همان مسیرِ پادبندِ
+ *  کامل است (۳-ب). بذرِ در صف یا منبعِ موجود دست‌نخورده می‌ماند. برمی‌گرداند: تعداد تازه */
+export function seedCandidates(state: ResearchState, seeds: SeedSource[], existingDomains: Set<string>, nowIso: string): number {
+  let added = 0;
+  for (const s of seeds) {
+    const dom = normalizeDomain(s.domain);
+    if (!dom || existingDomains.has(dom)) continue; // از پیش منبعِ ربات است → نامزد لازم نیست
+    const key = candidateKeyOf(dom, s.name);
+    if (state.candidates[key]) continue; // از پیش نامزد است (شاید خودجوش با شواهد) → دست‌نخورده
+    state.candidates[key] = {
+      name: s.name.slice(0, 60),
+      domain: dom,
+      language: s.language,
+      region: s.region,
+      feedUrl: s.feedUrl ?? null,
+      feedOk: false, // همیشه با آزمایشِ واقعی مُهر می‌شود — «بررسی کامل» پیش از ارتقا
+      attribCredited: 0,
+      searchHits: 0,
+      externalFirsts: 0,
+      firstSpottedAt: nowIso,
+      lastEvidenceAt: nowIso,
+      status: 'observing',
+      seeded: true,
+      note: `بذر فهرست‌شده (${s.kind})`,
+    };
+    added += 1;
+  }
+  return added;
 }
 
 // ---------- آمار و گزارش (خالص) ----------
@@ -889,14 +1053,14 @@ export function buildReportMarkdown(input: {
   scores: Record<string, SourceScore>;
   promotedToday: Array<{ name: string; domain: string | null; evidence: string }>;
   observingTop: Array<{ name: string; domain: string | null; score: number; days: number; feedOk: boolean }>;
-  totals: { stories: number; sources: number; candidates: number };
+  totals: { stories: number; sources: number; candidates: number; seeded?: number };
 }): string {
   const L: string[] = [];
   L.push(`# 🔬 گزارش پژوهش — ${input.dateFa}`);
   L.push('');
   L.push(`> تاریخ: ${faNum(input.dateKey)} — بازهٔ آمار: ${faNum(input.stats.window)} روز اخیر`);
   L.push('');
-  L.push(`**داستان‌های مهمِ ردیابی‌شده:** ${faNum(input.stats.tracked)}  |  **منابع فعال ربات:** ${faNum(input.totals.sources)}  |  **نامزدهای زیر نظر:** ${faNum(input.totals.candidates)}`);
+  L.push(`**داستان‌های مهمِ ردیابی‌شده:** ${faNum(input.stats.tracked)}  |  **منابع فعال ربات:** ${faNum(input.totals.sources)}  |  **نامزدهای زیر نظر:** ${faNum(input.totals.candidates)}${input.totals.seeded !== undefined ? ` (بذر فهرست‌شده: ${faNum(input.totals.seeded)})` : ''}`);
   L.push('');
   L.push('## ۱) چه کسی اول گفت؟ — سهم منابع از نخست‌گویی اخبار مهم');
   L.push('');
@@ -921,7 +1085,7 @@ export function buildReportMarkdown(input: {
   L.push('## ۲) منابع جدیدِ امروزی — ارتقای خودکار به منابع ربات');
   L.push('');
   if (input.promotedToday.length === 0) {
-    L.push('_امروز نامزدی شرایط ارتقا (≥۳ روز مشاهده + امتیاز شواهد ≥۸ + فید سالم) را پیدا نکرد._');
+    L.push('_امروز نامزدی شرایط ارتقا (≥۳ روز مشاهده + امتیاز شواهد ≥۸، برای بذرهای فهرست‌شده ≥۶ + فید سالم) را پیدا نکرد._');
   } else {
     for (const p of input.promotedToday) {
       L.push(`- **${p.name}**${p.domain ? ` (${p.domain})` : ''} — شواهد: ${p.evidence}`);
@@ -946,6 +1110,7 @@ export function buildReportMarkdown(input: {
   L.push('- داستان‌ها با خوشه‌بندی بین‌منبعی (پنجرهٔ ۴۸ ساعته، بازتر از چرخهٔ ۳ساعتهٔ ربات) شناسایی و در پنجرهٔ ۷روزهٔ آمار شمرده می‌شوند؛ آمار فقط داستان‌های چندمنبعی/ارجاع‌دار و مهم (امتیاز ≥۵۵) را می‌شمارد.');
   L.push('- جست‌وجوی گستردهٔ گوگل‌نیوز مهم‌ترین داستان‌ها را در منابع بیرونی می‌یابد: اصلاح نخستین منبع و شاهد برای کشف منابع جدید.');
   L.push('- ارتقای منبع فقط با: ≥۳ روز مشاهده، امتیاز شواهد ≥۸ (ارجاع×۳ + جست‌وجو×۲ + نخست‌گویی بیرونی×۴)، فیدِ سالمِ آزموده‌شده، نبودِ تکرار و سقف روزانه؛ افزودن فقط انتها-به-انتهاست و هیچ منبع موجود حذف/ویرایش نمی‌شود.');
+  L.push('- بذر منابع شناخته‌شده (خبرگزاری‌ها/شبکه‌های خبری سراسر جهان و داخل ایران) هر روز وارد صف پژوهش می‌شوند اما هیچ‌کدام مستقیم به موتور اصلی نمی‌رود: همان شواهدِ واقعی + فیدِ سالمِ آزموده‌شده + آستانهٔ امتیاز بذر (≥۶) لازم است؛ تجمیع‌گرهای خبر (خبرفارسی/دیگران…) هرگز نامزد/ارتقا نمی‌شوند تا فقط منابع «دست اول» وارد شوند.');
   return L.join('\n');
 }
 
@@ -1026,6 +1191,8 @@ interface RunSummary {
   wideQueries: number;
   wideHits: number;
   candidatesNew: number;
+  /** بذرهای تازهٔ فهرست‌شده که این اجرا وارد صف شدند */
+  seedsNew: number;
   promoted: string[];
   reportFile: string;
   notified: boolean;
@@ -1035,7 +1202,7 @@ interface RunSummary {
 export async function runResearch(): Promise<RunSummary> {
   const summary: RunSummary = {
     mode: 'provenance', fetched: 0, clusters: 0, storiesNew: 0, storiesSeen: 0,
-    wideQueries: 0, wideHits: 0, candidatesNew: 0, promoted: [], reportFile: '', notified: false,
+    wideQueries: 0, wideHits: 0, candidatesNew: 0, seedsNew: 0, promoted: [], reportFile: '', notified: false,
   };
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
@@ -1146,6 +1313,7 @@ export async function runResearch(): Promise<RunSummary> {
           if (!hit.outlet || hit.outlet === b.sourceName) continue;
           if (isKnownSource(srcs0, { name: hit.outletEn || hit.outlet, domain: hit.domain ?? null, feedUrl: null })) continue;
           if (isNonNewsDomain(hit.domain ?? null)) continue; // پادبند: دامنهٔ غیرخبری نامزد نمی‌شود
+          if (isAggregatorDomain(hit.domain ?? null)) continue; // تجمیع‌گر — نامزدِ «دست اول» نمی‌شود
           const before = Object.keys(state.candidates).length;
           addCandidateEvidence(state, {
             name: hit.outlet, domain: hit.domain ?? null, language: hit.known ? 'en' : 'fa',
@@ -1200,6 +1368,7 @@ export async function runResearch(): Promise<RunSummary> {
         }
         if (existingDomains.has(hit.domain)) continue;
         if (isNonNewsDomain(hit.domain)) continue; // سوشال‌مدیا/دانشنامه — داستان می‌سازد، منبعِ ربات نمی‌شود
+        if (isAggregatorDomain(hit.domain)) continue; // تجمیع‌گر — نامزدِ «دست اول» نمی‌شود
         const before = Object.keys(state.candidates).length;
         addCandidateEvidence(state, { name: hit.outletName, domain: hit.domain, language: lang, kind: 'search', nowIso });
         if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
@@ -1216,7 +1385,11 @@ export async function runResearch(): Promise<RunSummary> {
   if (daily) {
     try {
       const existingDomains = sourceDomains(srcs0);
-      // ۳-الف) جست‌وجوی متای چرخشی — کشف منابع جدید
+      // ۳-الف) بذر منابع شناخته‌شده (خبرگزاری‌ها/شبکه‌های جهانی و ایران) — ایدمپوتنت؛
+      // فقط نامزدهای تازه ثبت می‌شوند، ارتقا همان پنج شرط با آستانهٔ بذر است
+      summary.seedsNew = seedCandidates(state, SEED_SOURCES, existingDomains, nowIso);
+      if (summary.seedsNew > 0) console.log(`🌱 بذرهای تازه در صف پژوهش: ${summary.seedsNew}`);
+      // ۳-ب) جست‌وجوی متای چرخشی — کشف منابع جدید
       const picked: Array<typeof META_QUERIES[number]> = [];
       for (let i = 0; i < RESEARCH_CFG.metaQueries; i++) {
         picked.push(META_QUERIES[(state.metaCursor + i) % META_QUERIES.length]);
@@ -1228,24 +1401,35 @@ export async function runResearch(): Promise<RunSummary> {
         for (const hit of parseGoogleNewsXml(res.text, 30)) {
           if (existingDomains.has(hit.domain)) continue;
           if (isNonNewsDomain(hit.domain)) continue; // سوشال‌مدیا/دانشنامه — نامزد منبع نمی‌شود
+          if (isAggregatorDomain(hit.domain)) continue; // تجمیع‌گر — نامزدِ «دست اول» نمی‌شود
           if (isKnownSource(srcs0, { name: hit.outletName, domain: hit.domain, feedUrl: null })) continue;
           const before = Object.keys(state.candidates).length;
           addCandidateEvidence(state, { name: hit.outletName, domain: hit.domain, language: mq.lang, region: mq.region, kind: 'search', nowIso });
           if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
         }
       }
-      // ۳-ب) کاوش فید نامزدهای بی‌فید (سقف روزانه) — فقط نامزدِ شاهددار
+      // ۳-ج) کاوش فید (سقف روزانه) — فیدِ شناختهٔ بذر مستقیم آزموده می‌شود؛
+      // شکستِ پیاپیِ فید شناخته → حذف و کاوش دامنه (۴ شکست؛ ضد فیدهای مرده)
       let probed = 0;
       const observing = Object.values(state.candidates)
-        .filter((c) => c.status === 'observing' && !c.feedOk && c.domain && candidateScore(c) >= 2)
+        .filter((c) => c.status === 'observing' && !c.feedOk && (c.feedUrl || c.domain) && candidateScore(c) >= 2)
         .sort((a, b) => candidateScore(b) - candidateScore(a));
       for (const c of observing) {
         if (probed >= RESEARCH_CFG.feedProbes) break;
-        const { feedUrl } = await probeDomainFeed(c.domain as string);
         probed += 1;
-        if (feedUrl) { c.feedUrl = feedUrl; c.feedOk = true; }
+        if (c.feedUrl) {
+          const r = await httpGet(c.feedUrl, 10_000, 'application/rss+xml,application/xml,*/*');
+          if (r.ok && feedLooksValid(r.text)) { c.feedOk = true; c.feedFails = 0; }
+          else {
+            c.feedFails = (c.feedFails ?? 0) + 1;
+            if (c.feedFails >= 4) c.feedUrl = null; // فید شناخته از کار افتاده → کاوش دامنه
+          }
+        } else if (c.domain) {
+          const { feedUrl } = await probeDomainFeed(c.domain);
+          if (feedUrl) { c.feedUrl = feedUrl; c.feedOk = true; }
+        }
       }
-      // ۳-پ) ارتقا — پنج شرط + سقف روزانه/کل؛ فقط append به sources.json
+      // ۳-د) ارتقا — پنج شرط + سقف روزانه/کل؛ فقط append به sources.json
       let currentSources = loadSources(RESEARCH_CFG.sourcesFile);
       for (const c of Object.values(state.candidates)) {
         if (shouldRejectCandidate(c, now)) {
@@ -1255,7 +1439,7 @@ export async function runResearch(): Promise<RunSummary> {
         }
         if (promotedToday.length >= RESEARCH_CFG.promotePerDay) break;
         if (!shouldPromoteCandidate(c, now, {
-          minScore: RESEARCH_CFG.promoteMinScore, minDays: RESEARCH_CFG.promoteMinDays,
+          minScore: RESEARCH_CFG.promoteMinScore, minScoreSeeded: RESEARCH_CFG.promoteMinScoreSeeded, minDays: RESEARCH_CFG.promoteMinDays,
           promotedToday: promotedToday.length, perDay: RESEARCH_CFG.promotePerDay,
           totalSources: currentSources.length, maxSources: RESEARCH_CFG.maxSources,
         })) continue;
@@ -1266,7 +1450,7 @@ export async function runResearch(): Promise<RunSummary> {
         c.promotedAt = nowIso;
         const logEntry = {
           at: nowIso, name: entry.name, domain: c.domain,
-          evidence: `رجوع منابع دیگر: ${c.attribCredited} · دیده‌شدن در جست‌وجو: ${c.searchHits} · نخست‌گویی بیرونی: ${c.externalFirsts} · ${daysObservedOf(c, now)} روز زیر نظر`,
+          evidence: `رجوع منابع دیگر: ${c.attribCredited} · دیده‌شدن در جست‌وجو: ${c.searchHits} · نخست‌گویی بیرونی: ${c.externalFirsts} · ${daysObservedOf(c, now)} روز زیر نظر${c.seeded ? ' · بذر فهرست‌شده' : ''}`,
         };
         promotedToday.push(logEntry);
         state.promotedLog.push(logEntry);
@@ -1294,6 +1478,7 @@ export async function runResearch(): Promise<RunSummary> {
           stories: Object.keys(state.stories).length,
           sources: srcs0.length,
           candidates: Object.values(state.candidates).filter((c) => c.status === 'observing').length,
+          seeded: Object.values(state.candidates).filter((c) => c.status === 'observing' && c.seeded).length,
         },
       });
       if (RESEARCH_CFG.reportFile && !RESEARCH_CFG.dry) {

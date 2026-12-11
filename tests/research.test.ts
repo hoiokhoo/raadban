@@ -39,6 +39,9 @@ import {
   buildPromotedSource,
   candidateKeyOf,
   addCandidateEvidence,
+  seedCandidates,
+  isAggregatorDomain,
+  SEED_SOURCES,
   computeFirstSourceStats,
   avgLagOf,
   buildReportMarkdown,
@@ -355,8 +358,102 @@ describe('candidate scoring + promotion', () => {
     expect(shouldRejectCandidate(candidateOver({ firstSpottedAt: iso(T0 - 15 * 86_400_000), attribCredited: 5, searchHits: 5, externalFirsts: 2 }), T0)).toBe(false);
     expect(shouldRejectCandidate(candidateOver({ firstSpottedAt: iso(T0 - 31 * 86_400_000), attribCredited: 5, searchHits: 5, externalFirsts: 2 }), T0)).toBe(true); // بیش از ۳۰ روز
   });
+  test('بذر فهرست‌شده: آستانهٔ نرم‌تر (۶) — اما بدون شواهد/فید ارتقا نمی‌شود', () => {
+    const seedBase = { seeded: true, attribCredited: 0, searchHits: 3, externalFirsts: 0 }; // امتیاز ۶
+    expect(shouldPromoteCandidate(candidateOver({ ...seedBase }), T0, { minScore: 8, minScoreSeeded: 6, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(true);
+    expect(shouldPromoteCandidate(candidateOver({ ...seedBase, searchHits: 2 }), T0, { minScore: 8, minScoreSeeded: 6, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(false); // امتیاز ۴ < ۶
+    // بدون پرچم minScoreSeeded — همان minScore اعمال می‌شود (سازگاریِ گذشته)
+    expect(shouldPromoteCandidate(candidateOver({ ...seedBase }), T0, { minScore: 8, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(false);
+    // بذرِ بی‌شاهد هرگز — حتی با آستانهٔ بذر
+    expect(shouldPromoteCandidate(candidateOver({ seeded: true, attribCredited: 0, searchHits: 0, externalFirsts: 0 }), T0, { minScore: 8, minScoreSeeded: 6, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(false);
+  });
+  test('تجمیع‌گرِ خبر هرگز ارتقا نمی‌گیرد حتی با شواهد کامل', () => {
+    expect(shouldPromoteCandidate(candidateOver({ domain: 'khabarfarsi.com' }), T0, { minScore: 8, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(false);
+    expect(shouldPromoteCandidate(candidateOver({ domain: 'news.yahoo.com' }), T0, { minScore: 8, minDays: 3, promotedToday: 0, perDay: 5, totalSources: 80, maxSources: 220 })).toBe(false);
+  });
   test('کاوش روزها', () => {
     expect(daysObservedOf(candidateOver({ firstSpottedAt: iso(T0 - 3 * 86_400_000) }), T0)).toBe(3);
+  });
+});
+
+describe('بذر منابع شناخته‌شده — SEED_SOURCES + seedCandidates', () => {
+  test('فهرست بذر پوشش جهانی + ایران دارد و فیلدها کامل‌اند', () => {
+    expect(SEED_SOURCES.length).toBeGreaterThanOrEqual(55);
+    const iran = SEED_SOURCES.filter((s) => s.region === 'ایران');
+    expect(iran.length).toBeGreaterThanOrEqual(18); // تسنیم، میزان، صدا و سیما، تابناک و…
+    expect(SEED_SOURCES.some((s) => s.domain === 'aa.com.tr')).toBe(true); // آناذولو — ترکیه
+    expect(SEED_SOURCES.some((s) => s.domain === 'interfax.com')).toBe(true); // روسیه
+    expect(SEED_SOURCES.some((s) => s.domain === 'en.yna.co.kr')).toBe(true); // کره
+    expect(SEED_SOURCES.some((s) => s.domain === 'jpost.com')).toBe(true); // اسرائیل
+    for (const s of SEED_SOURCES) {
+      expect(s.name.length).toBeGreaterThan(0);
+      expect(s.domain).not.toMatch(/^www\./);
+      expect(['fa', 'en', 'ar', 'he']).toContain(s.language);
+      expect(['خبرگزاری', 'شبکهٔ خبری', 'سایت خبری']).toContain(s.kind);
+    }
+    // هیچ دامنهٔ تکراری در خود فهرست
+    const doms = SEED_SOURCES.map((s) => s.domain);
+    expect(new Set(doms).size).toBe(doms.length);
+    // تجمیع‌گر در فهرست بذر نیست — «دست اول» فقط
+    for (const s of SEED_SOURCES) expect(isAggregatorDomain(s.domain)).toBe(false);
+  });
+
+  test('بذرها به‌عنوان نامزدِ زیر نظر ثبت می‌شوند؛ فید شناخته بدون مُهر سالم', () => {
+    const st = emptyResearchState();
+    const n = seedCandidates(st, SEED_SOURCES, new Set(), iso(T0));
+    expect(n).toBe(SEED_SOURCES.length);
+    const tasnim = st.candidates['d:tasnimnews.com'];
+    expect(tasnim.seeded).toBe(true);
+    expect(tasnim.status).toBe('observing');
+    expect(tasnim.feedOk).toBe(false); // همیشه با آزمایشِ واقعی مُهر می‌شود
+    expect(tasnim.feedUrl).toBeNull(); // تسنیم فیدِ فهرست‌شده ندارد
+    expect(st.candidates['d:tabnak.ir'].feedUrl).toBe('https://www.tabnak.ir/fa/rss'); // فید آزموده‌شده
+    expect(st.candidates['d:tabnak.ir'].region).toBe('ایران');
+    expect(st.candidates['d:jpost.com'].language).toBe('en');
+  });
+
+  test('ایدمپوتنت + پرش دامنه‌های منبعِ موجود + پرش نامزدِ موجود با شواهد', () => {
+    const st = emptyResearchState();
+    seedCandidates(st, SEED_SOURCES, new Set(), iso(T0));
+    // شاهد واقعی روی یک بذر انباشته می‌شود
+    addCandidateEvidence(st, { name: 'تسنیم', domain: 'tasnimnews.com', language: 'fa', kind: 'attrib', nowIso: iso(T0 + 60_000) });
+    expect(st.candidates['d:tasnimnews.com'].attribCredited).toBe(1);
+    // اجرای دوم — هیچ تازه‌ای، شواهد دست‌نخورده (ایدمپوتنت)
+    const n3 = seedCandidates(st, SEED_SOURCES, new Set(), iso(T0 + 180_000));
+    expect(n3).toBe(0);
+    expect(st.candidates['d:tasnimnews.com'].attribCredited).toBe(1);
+    expect(st.candidates['d:tasnimnews.com'].firstSpottedAt).toBe(iso(T0)); // بازنویسی نمی‌شود
+    // دامنهٔ منبعِ ربات → بذر نمی‌شود (state تازه)
+    const st2 = emptyResearchState();
+    const n2 = seedCandidates(st2, SEED_SOURCES, new Set(['lemonde.fr']), iso(T0));
+    expect(n2).toBe(SEED_SOURCES.length - 1);
+    expect(st2.candidates['d:lemonde.fr']).toBeUndefined();
+  });
+
+  test('دامنهٔ بذرِ هم‌نامِ منبع ربات (دامنهٔ url یا شناسه) پرش می‌شود', () => {
+    const st = emptyResearchState();
+    const n = seedCandidates(st, SEED_SOURCES, new Set(['tehrantimes.com']), iso(T0));
+    expect(n).toBe(SEED_SOURCES.length - 1);
+    expect(st.candidates['d:tehrantimes.com']).toBeUndefined();
+  });
+});
+
+describe('isAggregatorDomain — تجمیع‌گرها نامزدِ «دست اول» نمی‌شوند', () => {
+  test('پروکسی/تجمیع‌گرهای شناخته', () => {
+    expect(isAggregatorDomain('news.google.com')).toBe(true);
+    expect(isAggregatorDomain('yahoo.com')).toBe(true);
+    expect(isAggregatorDomain('news.yahoo.com')).toBe(true);
+    expect(isAggregatorDomain('msn.com')).toBe(true);
+    expect(isAggregatorDomain('khabarfarsi.com')).toBe(true);
+    expect(isAggregatorDomain('digarban.com')).toBe(true);
+    expect(isAggregatorDomain('flipboard.com')).toBe(true);
+  });
+  test('رسانهٔ واقعی عبور می‌کند', () => {
+    expect(isAggregatorDomain('reuters.com')).toBe(false);
+    expect(isAggregatorDomain('tasnimnews.com')).toBe(false);
+    expect(isAggregatorDomain(null)).toBe(false);
+    // دامنهٔ غیرخبری هم از مسیر تجمیع‌گر نیست (پادبند جدا دارد)
+    expect(isAggregatorDomain('youtube.com')).toBe(false);
   });
 });
 

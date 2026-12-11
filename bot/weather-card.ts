@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { type TripleDate } from './calendar';
 import { renderDensityFor } from './render-scale';
 
@@ -61,7 +62,9 @@ const GRID_TOP = HEADER_H + CHIPS_H;
 const GRID_COLS = 2;
 const PAD = 36;
 const FOOTER_H = 88;
-const CARD_H = (input: { hours: unknown[] }) => GRID_TOP + Math.ceil(input.hours.length / GRID_COLS) * ROW_H + 26 + FOOTER_H;
+// مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر: بدون باز کردن هم محتوا معلوم) — قد طبیعی کوتاه‌تر
+// با کشش فاصلهٔ ردیف‌ها مربع می‌شود؛ ساعاتِ زیاد قد طبیعی را نگه می‌دارند («تا حد ممکن»)
+const CARD_H = (input: { hours: unknown[] }) => squarePageHeight(GRID_TOP + Math.ceil(input.hours.length / GRID_COLS) * ROW_H + 26 + FOOTER_H, SQUARE);
 
 /** رنگ متن دما بر اساس مقدار — از یخی تا گرم */
 export function tempColor(t: number): string {
@@ -148,6 +151,9 @@ export function makeWeatherCardSvg(input: WeatherCardInput, opts: WeatherCardSvg
   const { city, tomorrow, hours } = input;
   if (!hours || hours.length === 0) return '';
   const H = CARD_H(input);
+  // کشش مربع — فاصلهٔ اضافی میان ردیف‌های ساعتی پخش می‌شود (پوستر نفس می‌کشد)
+  const rowsCount = Math.ceil(hours.length / GRID_COLS);
+  const gapExtra = Math.max(0, (H - (GRID_TOP + rowsCount * ROW_H + 26 + FOOTER_H)) / Math.max(1, rowsCount));
   const photo = opts.photoBg === true;
   // شفافیت پنل‌ها روی عکس — متن سفید روی پنل تیرهٔ نیمه‌شفاف + عکس تیره‌شده = خوانا
   const hdrA = photo ? 0.88 : 1;
@@ -199,7 +205,7 @@ export function makeWeatherCardSvg(input: WeatherCardInput, opts: WeatherCardSvg
     const col = Math.floor(i / rows); // پر کردن ستونی: اول ستون راست کامل، بعد چپ
     const row = i % rows;
     const xRight = W - PAD - col * (colW + 20); // لبهٔ راست سلول
-    const yTop = GRID_TOP + 14 + row * ROW_H;
+    const yTop = GRID_TOP + 14 + row * (ROW_H + gapExtra);
     const night = isNightHour(h.hhmm);
     const bg = night ? '#0f2c47' : '#123a5e';
     const bgA = night ? cellNightA : cellA;

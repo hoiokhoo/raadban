@@ -251,16 +251,12 @@ function analysisPageRoom(input: AnalysisCardInput, idx: number): number {
 
 // ---------- صفحه‌بندی ردیف‌محور — هر صفحه دقیقاً مربع (خواستهٔ ۱۱ دسامبر) ----------
 
-/** صفحهٔ در حال ساخت */
-interface WorkPage {
-  /** بخش‌های این صفحه (آیتم‌ها از پیش گروه‌بندی‌شده) */
-  sections: AnalysisCardSection[];
-  /** سرنخ: آیا روبان بخش جدید برای این بخش در همین صفحه چیده شده است */
-  used: number;
-}
-
-/** صفحه‌بندی بخش‌ها به صفحات مربعی — ردیف‌محور (ظرفیت هر صفحه پر می‌شود، نه بخش‌محور).
- *  روبان بخش در صفحهٔ ادامه با «(ادامه)» تکرار می‌شود؛ چیپ عنوان/بنر/کاشی‌ها فقط صفحهٔ اول.
+/** صفحه‌بندی بخش‌ها به صفحات مربعی — ردیف‌محور و «موزون» (خواستهٔ ۱۱ دسامبر: پوسترِ
+ *  بدون‌بازکردن هم قابل‌فهم — هیچ صفحهٔ نیمه‌خالی یا لبه‌له‌شده):
+ *  گذر ۱ همان پرکردنِ حداکثری است و «کمینهٔ شمار صفحات» (P) را می‌یابد؛
+ *  گذر ۲ بار دیگر همان ردیف‌ها را با سقفِ «میانگین پرشدگی» می‌چیند تا همهٔ صفحات
+ *  هم‌قد و پُر دیده شوند (صفحهٔ آخرِ خلوت ممنوع). سرریز صفحات → [] → نردبان فشردگی.
+ *  روبان بخش در صفحهٔ ادامه با «(ادامه)» تکرار می‌شود؛ چیپ/بنر/کاشی‌ها فقط صفحهٔ اول.
  *  خروجی خالی یعنی بدون بخشِ بدنه — فراخواننده به متن کامل می‌رود. خالص و تست‌پذیر. */
 export function paginateAnalysisSections(
   input: AnalysisCardInput,
@@ -271,51 +267,100 @@ export function paginateAnalysisSections(
   const body = bodySectionsOf(input.sections);
   if (body.length === 0) return [];
   const sourcesLine = sourcesLineOf(input.sections) || input.sourcesLine || '';
+  const RIBBON = SEC_PAD_T + RIBBON_H + RIBBON_GAP;
+  const roomOf = (idx: number) => analysisPageRoom({ ...input, sourcesLine }, Math.max(0, idx));
 
-  const pages: Array<{ sections: AnalysisCardSection[]; used: number }> = [];
-  let cur: { sections: AnalysisCardSection[]; used: number } | null = null;
-  /** سرنخ بخش‌هایی که روبانشان در جایی چیده شده است (برای برچسب «(ادامه)») */
-  const startedHeaders = new Set<string>();
+  // ردیف‌های تختِ کل بدنه — ترتیب حفظ می‌شود؛ «si» بخشِ مالک
+  interface FlatRow { si: number; item: AnalysisCardItem; rowH: number }
+  const flat: FlatRow[] = [];
+  body.forEach((sec, si) => sec.items.forEach((item) => {
+    flat.push({ si, item, rowH: analysisRowHeight(item.text || '', maxLinesPerItem) + ITEM_GAP });
+  }));
+  if (flat.length === 0) return [];
 
-  const startPage = () => {
-    cur = { sections: [], used: 0 };
-    pages.push(cur);
+  /** استفادهٔ واقعی یک صفحه (ردیف‌ها + روبان‌های لازم در همین صفحه) — سنجهٔ توازن گذر ۲. خالص. */
+  const usedOf = (rows: number[]): number => {
+    let u = 0;
+    let lastSi = -1;
+    for (const r of rows) {
+      const fr = flat[r]!;
+      u += fr.rowH + (fr.si !== lastSi ? RIBBON : 0);
+      lastSi = fr.si;
+    }
+    return u;
   };
 
-  for (const sec of body) {
-    let secCur: AnalysisCardSection | null = null;
-    for (const it of sec.items) {
-      const rowH = analysisRowHeight(it.text || '', maxLinesPerItem) + ITEM_GAP;
-      const needRibbon = secCur === null ? SEC_PAD_T + RIBBON_H + RIBBON_GAP : 0;
-      const idx = pages.length - 1;
-      const room = analysisPageRoom({ ...input, sourcesLine }, Math.max(0, idx));
-      if (!cur || cur.used + needRibbon + rowH > room) {
-        if (pages.length >= maxPages) return []; // سرریز صفحات → نردبان فشردگی در فراخواننده
-        startPage();
-        secCur = null;
+  /** چیدن ردیف‌ها تا سقفِ استفادهٔ مجاز هر صفحه → صفحاتِ فهرستِ اندیس‌ها؛
+   *  سرریز از maxPages → null. نخستین ردیف هر صفحه بی‌چون‌وچرا جا می‌شود. */
+  const pack = (capOf: (pageIdx: number) => number): number[][] | null => {
+    const pages: number[][] = [];
+    let used = 0;
+    let lastSi = -1;
+    for (let r = 0; r < flat.length; r++) {
+      const fr = flat[r]!;
+      const cost = fr.rowH + (fr.si !== lastSi ? RIBBON : 0);
+      const pageIdx = pages.length - 1;
+      if (pages.length === 0 || used + cost > capOf(Math.max(0, pageIdx))) {
+        if (pages.length >= maxPages) return null;
+        pages.push([r]);
+        used = fr.rowH + RIBBON; // ردیف نخستِ صفحهٔ تازه همیشه روبان دارد («(ادامه)» یا تازه)
+        lastSi = fr.si;
+        continue;
       }
-      if (secCur === null) {
-        const cont = startedHeaders.has(sec.header);
-        secCur = { header: cont ? `${sec.header} (ادامه)` : sec.header, icon: cont ? undefined : sec.icon, items: [] };
-        cur.sections.push(secCur);
-        cur.used += SEC_PAD_T + RIBBON_H + RIBBON_GAP;
-        if (!cont) startedHeaders.add(sec.header);
-      }
-      secCur.items.push(it);
-      cur.used += rowH;
+      pages[pages.length - 1]!.push(r);
+      used += cost;
+      lastSi = fr.si;
     }
-  }
-  if (pages.length === 0) return [];
+    return pages;
+  };
 
-  const of = pages.length;
-  return pages.map((p, i) => ({
-    ...input,
-    sections: p.sections,
-    part: of > 1 ? { no: i + 1, of } : undefined,
-    analysisTitle: i === 0 ? input.analysisTitle : undefined,
-    banner: i === 0 ? input.banner : undefined,
-    sourcesLine: sourcesLine || undefined,
-  }));
+  const finalize = (pages: number[][]): AnalysisCardInput[] => {
+    const startedHeaders = new Set<string>();
+    const of = pages.length;
+    return pages.map((rows, i) => {
+      const sections: AnalysisCardSection[] = [];
+      let lastSi = -1;
+      for (const r of rows) {
+        const fr = flat[r]!;
+        if (fr.si !== lastSi) {
+          const sec = body[fr.si]!;
+          const cont = startedHeaders.has(sec.header);
+          sections.push({ header: cont ? `${sec.header} (ادامه)` : sec.header, icon: cont ? undefined : sec.icon, items: [fr.item] });
+          if (!cont) startedHeaders.add(sec.header);
+          lastSi = fr.si;
+        } else {
+          sections[sections.length - 1]!.items.push(fr.item);
+        }
+      }
+      return {
+        ...input,
+        sections,
+        part: of > 1 ? { no: i + 1, of } : undefined,
+        analysisTitle: i === 0 ? input.analysisTitle : undefined,
+        banner: i === 0 ? input.banner : undefined,
+        sourcesLine: sourcesLine || undefined,
+      };
+    });
+  };
+
+  // گذر ۱ — سقف = ظرفیت واقعی هر صفحه → کمینهٔ شمار صفحات
+  const full = pack((i) => roomOf(i));
+  if (!full || full.length === 0) return [];
+  if (full.length < 2) return finalize(full);
+
+  // گذر ۲ — جست‌وجوی دودویی: «کوچک‌ترین سقفی» که همچنان ≤ P صفحه می‌ماند = موزون‌ترین
+  // چیدمان (سقفِ ثابتِ میانگین می‌توانست با روبان‌های تکراریِ «(ادامه)» صفحات را زیاد کند).
+  const roomMax = Math.max(roomOf(0), roomOf(1));
+  let lo = roomMax * 0.4;
+  let hi = roomMax;
+  let bestPages = full;
+  for (let k = 0; k < 8; k++) {
+    const mid = (lo + hi) / 2;
+    const pages = pack((i) => Math.min(roomOf(i), mid));
+    if (pages && pages.length <= full.length) { bestPages = pages; hi = mid; }
+    else lo = mid;
+  }
+  return finalize(bestPages);
 }
 
 // ---------- نشان‌های برداری بخش‌ها — بدون وابستگی به گلیف ایموجی سرور ----------
@@ -437,9 +482,14 @@ export function makeAnalysisCardSvg(input: AnalysisCardInput, maxLinesPerItem = 
     + (srcH ? srcH + RIBBON_GAP : 0)
     + FOOTER_H;
   const H = squarePageHeight(naturalH, PAGE_H);
-  // فاصلهٔ اضافه — در شکاف‌های ردیف/بخش پخش می‌شود (پوستر نفس می‌کشد، نه نوار خالی)
+  // فاصلهٔ اضافه — در شکاف‌های ردیف/بخش پخش می‌شود (پوستر نفس می‌کشد، نه نوار خالی).
+  // شمار شکاف‌ها باید دقیقاً همان جاهایی باشد که در حلقهٔ رسم gapExtra می‌افزایند —
+  // کم‌شمردن، ردیف آخر را از سرریزِ قدِ مربع به زیر روبان منابع می‌راند (نقد بصری ۱۱ دسامبر).
   const slack = H - naturalH;
-  const gapSlots = rowsTotal + body.length + 1;
+  const gapSlots = (titleLines.length > 0 ? 1 : 0)
+    + (isCover && input.banner ? 1 : 0)
+    + (isCover ? 1 : 0)
+    + body.reduce((a, s) => a + 1 + s.items.length + 1, 0);
   const gapExtra = slack > 0 ? slack / gapSlots : 0;
 
   // ---- سربرگ ----
@@ -456,7 +506,7 @@ export function makeAnalysisCardSvg(input: AnalysisCardInput, maxLinesPerItem = 
   <path d="M ${W - PAD - 36} 88 L ${W - PAD - 24} 70 L ${W - PAD - 36} 66 L ${W - PAD - 48} 70 Z" fill="#ffffff" opacity="0.8"/>
   <text x="${W - PAD - 92}" y="74" font-size="41" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(input.headline.slice(0, 42)))}</text>
   <text x="${W - PAD - 92}" y="118" font-size="24" fill="#d8dcf5" text-anchor="end">${rtl(esc(dateLine || 'تحلیل — بدون رویدادسازی'))}</text>
-  ${partLabel ? `<rect x="${PAD}" y="${mastH - 46}" width="180" height="36" rx="18" fill="#f7d788" opacity="0.16"/><text x="${PAD + 90}" y="${mastH - 21}" font-size="22" font-weight="700" fill="#f7d788" text-anchor="middle">${rtl(esc(partLabel))}</text>` : ''}`;
+  ${partLabel ? `<rect x="${W - PAD - 180}" y="${mastH - 46}" width="180" height="36" rx="18" fill="#f7d788" opacity="0.16"/><text x="${W - PAD - 90}" y="${mastH - 21}" font-size="22" font-weight="700" fill="#f7d788" text-anchor="middle">${rtl(esc(partLabel))}</text>` : ''}`;
   } else {
     mast += `
   <text x="${W - PAD}" y="52" font-size="30" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(input.headline.slice(0, 44)))}</text>

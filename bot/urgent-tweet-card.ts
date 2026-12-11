@@ -1,21 +1,21 @@
 /**
- * 🚨 کارت فوری با «عکسِ توییت‌زننده + علامت هشدار روی عکس» — خواستهٔ کاربر ۱۰ دسامبر ۲۰۲۶ (دوم):
- * «توییتهای فوری رو با عکسی از توییت زننده و با یک علامت هشدار روی عکس و متن کامل
- *  به شکل نوشتاری در زیرش منتشر کن».
+ * 🚨 پوستر فوری مربعی با «عکسِ توییت‌زننده + علامت هشدار روی عکس» — خواسته‌های کاربر:
+ *  • ۱۰ دسامبر ۲۰۲۶ (دوم): «توییتهای فوری رو با عکسی از توییت زننده و با یک علامت هشدار
+ *    روی عکس و متن کامل به شکل نوشتاری در زیرش منتشر کن».
+ *  • ۱ دسامبر: «همرو تو یه پیام بفرست» — همهٔ فوری‌های چرخه در «یک» کارت.
+ *  • ۱۱ دسامبر: «ابعاد عکسها … تا حد ممکن مربعی باشه که بدون باز کردن هم محتواش معلوم
+ *    باشد» — کارتِ پهن ۱۰۸۰×۳۹۰ در کادر پیش‌نمایش بله/تلگرام به نوار کوچک له می‌شد و
+ *    «عکس توییت‌زننده» عملاً دیده نمی‌شد؛ حالا هر کارت دقیقاً ۱۰۸۰×۱۰۸۰ است:
+ *    • تک‌موردی: پوستر — سربرگ خطر (نوار هاشور + نشان !) + آواتار بزرگ مرکزی با
+ *      حلقه‌های هشدار + نام + روبان «متن کامل در ادامهٔ پیام».
+ *    • چندموردی: سربرگ جمعی + ردیف هر مورد (آواتار + نشان هشدار + نام) — فاصلهٔ
+ *      ردیف‌ها کش می‌آید تا دقیقاً مربع پر شود؛ ردیف‌های زیاد → فشردهٔ عادلانه.
  *
- * یعنی پست فوری = عکسِ نوَر با:
- *  • تصویر پروفایل (آواتار) توییت‌زننده — دایره‌ای، از pbs.twimg.com (واکشی حین ارسال)؛
- *  • «علامت هشدار» — نشانِ قرمزِ «!» پین‌شده روی گوشهٔ آواتار + درفش قرمز «فوری»؛
- *  • و «متن کامل» به شکل نوشتاری «زیر عکس» — یعنی کپشنِ پیام عکس (فراخواننده: splitPhotoCaption).
- *
- * چندموردی (خواستهٔ ۱ دسامبر: «همرو تو یه پیام بفرست»): همهٔ فوری‌های چرخه در «یک» کارت —
- * سربرگ «فوری — N پیام مهم» + ردیفِ هر مورد (آواتار + نشان هشدار + نام)؛ متن کامل همهٔ موارد
- * در کپشن همان یک پیام می‌آید.
- *
- * پله‌های بازگشت فراخواننده (bot.ts): این کارت → کارت متن‌دار پیشین (renderBreakingCardPng)
- * → آلارم قرمز ثابت → پیام متنی. شکست هر پله صادقانه لاگ می‌شود — هیچ فوری‌ای گم نمی‌شود.
- * معماری عین بقیهٔ کارت‌ها: SVG خالص و تست‌پذیر → PNG با sharp در تراکم ۳×.
+ * «متن کامل به شکل نوشتاری زیر عکس» = کپشن پیام عکس (فراخواننده: splitPhotoCaption).
+ * پله‌های بازگشت (bot.ts): این کارت → کارت متن‌دار (renderBreakingCardPng) → آلارم
+ * ثابت → پیام متنی — هیچ فوری‌ای گم نمی‌شود. SVG راست‌به‌چپ خالص و تست‌پذیر → PNG با sharp.
  */
+import { SQUARE, squarePageHeight } from './square-fit';
 import { renderDensityFor, BALE_DIM_SUM_MAX } from './render-scale';
 import { FONT_FA } from './card-font';
 import { type TripleDate } from './calendar';
@@ -41,20 +41,37 @@ export interface UrgentTweetBannerInput {
   date?: TripleDate;
 }
 
-// ---------- هندسه ----------
+// ---------- هندسهٔ پوستر مربع (۱۰۸۰×۱۰۸۰) ----------
 
-const W = 1080;
-const HERO_H = 320; // سربرگ تک‌موردی — آواتار بزرگ
-const ROW_H = 132; // ردیف هر مورد در کارت چندموردی
-const HEADER_H = 150; // سربرگ چندموردی
+const W = SQUARE;
+/** قد همهٔ کارت‌های فوری — مربعِ دقیق (خواستهٔ ۱۱ دسامبر) */
+export const URGENT_TWEET_SQUARE_H = SQUARE;
+/** سربرگ پوستر تک‌موردی (عنوان بزرگ + تاریخ + نوار هاشور خطر) */
+const MAST_H = 216;
+/** سربرگ کارت چندموردی */
+const MAST_LITE_H = 148;
 const FOOTER_H = 70;
 const PAD = 36;
+/** قد محتوایی هر ردیف چندموردی (آواتار + دو خط نام) */
+const ROW_H = 122;
+/** کف قد ردیف هنگام فشردن (موردهای زیاد) */
+const ROW_H_MIN = 86;
 
-/** ارتفاع کارت — تک‌موردی = سربرگ بزرگ؛ چندموردی = سربرگ + ردیف‌ها. خالص و تست‌پذیر. */
+/** قد کارت فوری — همیشه مربع ۱۰۸۰ (تک و چندموردی)؛ سازگاری با فراخواننده‌ها/تست‌ها.
+ *  موردِ خیلی زیاد (>۱۱) قد طبیعی می‌گیرد — مربع «تا حد ممکن». خالص. */
 export function urgentTweetBannerHeight(count: number): number {
   const n = Math.max(1, count);
-  if (n === 1) return HERO_H + FOOTER_H;
-  return HEADER_H + n * ROW_H + 12 + FOOTER_H;
+  if (n <= 1) return URGENT_TWEET_SQUARE_H;
+  const avail = URGENT_TWEET_SQUARE_H - MAST_LITE_H - 24 - FOOTER_H;
+  if (n * ROW_H_MIN <= avail) return URGENT_TWEET_SQUARE_H;
+  return squarePageHeight(MAST_LITE_H + 24 + n * ROW_H_MIN + FOOTER_H, URGENT_TWEET_SQUARE_H);
+}
+
+/** قد ردیف چندموردی پس از فشردن عادلانه — با n ردیف داخل مربع جا شود اگر شد. خالص. */
+function multiRowH(n: number): number {
+  const avail = URGENT_TWEET_SQUARE_H - MAST_LITE_H - 24 - FOOTER_H;
+  if (n * ROW_H <= avail) return ROW_H;
+  return Math.max(ROW_H_MIN, Math.floor(avail / n));
 }
 
 /** نشان هشدار قرمز — دایرهٔ سرخ با «!» سفید (علامت هشدار خواستهٔ کاربر، همیشه روی عکس). */
@@ -83,7 +100,26 @@ function avatarWithBadgeSvg(cx: number, cy: number, r: number, dataUri?: string,
     + warningBadgeSvg(bx, by, badgeR);
 }
 
-/** ساخت SVG کارت فوری با آواتار — خالص و تست‌پذیر (بدون sharp). */
+/** حلقه‌های هشدار پشت آواتار بزرگ — حس پوستر (خواستهٔ ۱۱ دسامبر). خالص. */
+function alertRingsSvg(cx: number, cy: number, rMax: number): string {
+  const out: string[] = [];
+  for (let k = 1; k <= 3; k++) {
+    out.push(`<circle cx="${cx}" cy="${cy}" r="${(rMax * k) / 3}" fill="none" stroke="#e5484d" stroke-width="2" opacity="${(0.20 - k * 0.05).toFixed(2)}"/>`);
+  }
+  return out.join('\n  ');
+}
+
+/** نوار هاشور خطر — پایین سربرگ؛ زبان بصری «هشدار» حتی در پیش‌نمایش کوچک. خالص. */
+function hazardStripeSvg(y: number, h = 12): string {
+  const step = 34;
+  const out: string[] = [];
+  for (let x = -h; x < W + step; x += step) {
+    out.push(`<rect x="${x}" y="${y}" width="18" height="${h}" fill="#ffd9d5" opacity="0.85" transform="rotate(-30 ${x} ${y})"/>`);
+  }
+  return `<rect x="0" y="${y}" width="${W}" height="${h}" fill="#8f1420"/>${out.join('')}`;
+}
+
+/** ساخت SVG کارت فوری پوستری مربعی — خالص و تست‌پذیر (بدون sharp). */
 export function makeUrgentTweetBannerSvg(input: UrgentTweetBannerInput): string {
   const items = (input.items || []).filter((i) => i.source || i.faName);
   if (items.length === 0) return '';
@@ -96,44 +132,49 @@ export function makeUrgentTweetBannerSvg(input: UrgentTweetBannerInput): string 
 
   if (count === 1) {
     const it = items[0]!;
-    const cx = W - PAD - 120;
-    const cy = HERO_H / 2 + 4;
-    const r = 118;
-    clipDefs.push(`<clipPath id="av1"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`);
     const nameLine = (it.faName || '').trim() || (it.source || '').trim();
     const subLine = it.faName ? (it.source || '').trim() : '';
+    const cx = W / 2;
+    const cy = MAST_H + 268;
+    const r = 172;
+    clipDefs.push(`<clipPath id="av1"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`);
     body += `
+  ${alertRingsSvg(cx, cy, r + 118)}
   ${avatarWithBadgeSvg(cx, cy, r, it.avatarDataUri, 'av1')}
-  <rect x="${PAD}" y="34" width="150" height="52" rx="26" fill="#e5484d"/>
-  <text x="${PAD + 75}" y="70" font-size="30" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('فوری')}</text>
-  <text x="${cx - r - 34}" y="120" font-size="34" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(nameLine.slice(0, 46)))}</text>
-  ${subLine ? `<text x="${cx - r - 34}" y="166" font-size="25" fill="#ffd9d5" text-anchor="end">${rtl(esc(subLine.slice(0, 52)))}</text>` : ''}
-  ${dateLine ? `<text x="${cx - r - 34}" y="212" font-size="23" fill="#f3c1bc" text-anchor="end">${rtl(esc(dateLine))}</text>` : ''}
-  <text x="${cx - r - 34}" y="${HERO_H - 36}" font-size="24" fill="#ffe3e0" text-anchor="end">${rtl('متن کامل در ادامهٔ پیام')}</text>`;
+  <text x="${cx}" y="${cy + r + 78}" font-size="42" font-weight="700" fill="#8f1420" text-anchor="middle">${rtl(esc(nameLine.slice(0, 44)))}</text>
+  ${subLine ? `<text x="${cx}" y="${cy + r + 128}" font-size="27" fill="#a75d55" text-anchor="middle">${rtl(esc(subLine.slice(0, 56)))}</text>` : ''}
+  <rect x="${(W - 620) / 2}" y="${H - FOOTER_H - 96}" width="620" height="68" rx="34" fill="#fdeceb" stroke="#e5484d" stroke-width="2.5"/>
+  <text x="${cx}" y="${H - FOOTER_H - 52}" font-size="29" font-weight="700" fill="#8f1420" text-anchor="middle">${rtl('متن کامل در ادامهٔ پیام')}</text>`;
   } else {
+    const rowH = multiRowH(count);
+    const rowsH = count * rowH;
+    const avail = H - MAST_LITE_H - 24 - FOOTER_H;
+    const gapExtra = Math.max(0, (avail - rowsH) / (count + 1));
     body += `
   <rect x="${PAD}" y="34" width="64" height="52" rx="26" fill="#e5484d"/>
   <text x="${PAD + 32}" y="70" font-size="30" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('!')}</text>
-  <text x="${PAD + 100}" y="72" font-size="32" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('فوری — متن کامل در ادامهٔ پیام')}</text>
-  ${dateLine ? `<text x="${W - PAD}" y="118" font-size="23" fill="#f3c1bc" text-anchor="end">${rtl(esc(dateLine))}</text>` : ''}`;
-    let y = HEADER_H + 8;
+  <text x="${W - PAD}" y="72" font-size="34" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(`فوری — ${count} پیام مهم`)}</text>
+  ${dateLine ? `<text x="${W - PAD}" y="116" font-size="23" fill="#ffd9d5" text-anchor="end">${rtl(esc(dateLine))}</text>` : ''}
+  <text x="${PAD + 90}" y="116" font-size="23" fill="#ffd9d5" text-anchor="start">${rtl('متن کامل همه در ادامهٔ پیام')}</text>`;
+    let y = MAST_LITE_H + 24 + gapExtra;
     items.forEach((it, i) => {
-      const cy = y + ROW_H / 2 - 6;
-      const r = 50;
-      const cx = W - PAD - r - 6;
+      const cy = y + rowH / 2 - 4;
+      const r = Math.min(52, Math.max(34, rowH / 2 - 8));
+      const cx = W - PAD - r - 8;
       const cid = `avm${i}`;
       clipDefs.push(`<clipPath id="${cid}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`);
       const nameLine = (it.faName || '').trim() || (it.source || '').trim();
       const subLine = it.faName ? (it.source || '').trim() : '';
       body += `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${ROW_H - 12}" rx="14" fill="#fff5f4" stroke="#f0d5d2" stroke-width="1"/>
+  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${rowH - 12}" rx="14" fill="#fff5f4" stroke="#f0d5d2" stroke-width="1"/>
   ${avatarWithBadgeSvg(cx, cy, r, it.avatarDataUri, cid)}
-  <text x="${cx - r - 26}" y="${cy - 2}" font-size="27" font-weight="700" fill="#571416" text-anchor="end">${rtl(esc(nameLine.slice(0, 44)))}</text>
-  ${subLine ? `<text x="${cx - r - 26}" y="${cy + 34}" font-size="22" fill="#a75d55" text-anchor="end">${rtl(esc(subLine.slice(0, 50)))}</text>` : ''}`;
-      y += ROW_H;
+  <text x="${cx - r - 26}" y="${cy - 2}" font-size="28" font-weight="700" fill="#571416" text-anchor="end">${rtl(esc(nameLine.slice(0, 42)))}</text>
+  ${subLine ? `<text x="${cx - r - 26}" y="${cy + 34}" font-size="22" fill="#a75d55" text-anchor="end">${rtl(esc(subLine.slice(0, 48)))}</text>` : ''}`;
+      y += rowH - 12 + 12 + gapExtra;
     });
   }
 
+  const mastH = count === 1 ? MAST_H : MAST_LITE_H;
   const footerY = H - 24;
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
   <defs>
@@ -143,7 +184,13 @@ export function makeUrgentTweetBannerSvg(input: UrgentTweetBannerInput): string 
     ${clipDefs.join('')}
   </defs>
   <rect width="${W}" height="${H}" fill="#fdf1f0"/>
-  <rect width="${W}" height="${count === 1 ? HERO_H : HEADER_H}" fill="url(#hdr)"/>
+  <rect width="${W}" height="${mastH}" fill="url(#hdr)"/>
+  ${count === 1 ? `
+  ${hazardStripeSvg(mastH - 12)}
+  <text x="${W / 2}" y="92" font-size="58" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('فوری')}</text>
+  ${dateLine ? `<text x="${W / 2}" y="152" font-size="25" fill="#ffd9d5" text-anchor="middle">${rtl(esc(dateLine))}</text>` : ''}
+  ${warningBadgeSvg(PAD + 34, 64, 30)}`
+  : ''}
   ${body}
   <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#8a5148" text-anchor="end">${rtl('رصدبان • علامت هشدار روی عکس توییت‌زننده')}</text>
 </svg>`;

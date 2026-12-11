@@ -97,7 +97,10 @@ describe('کارت فوری آواتار‌دار — خواستهٔ ۱۰ دسا
     expect(svg).toContain('دونالد ترامپ');
     expect(svg).toContain('نتانیاهو');
     expect(svg).toContain('رهبر انقلاب');
-    expect(urgentTweetBannerHeight(3)).toBeGreaterThan(urgentTweetBannerHeight(1));
+    // ۱۱ دسامبر — کارت فوری «مربع» شد (پیش‌تر ۳۹۰px پهن): تک و چندموردی هر دو ۱۰۸۰×۱۰۸۰
+    expect(urgentTweetBannerHeight(1)).toBe(1080);
+    expect(urgentTweetBannerHeight(3)).toBe(1080);
+    expect(svg).toMatch(/width="1080" height="1080"/);
   });
 
   test('آیتم بی‌هویت فیلتر می‌شود — خروجی خالی صادقانه', () => {
@@ -307,12 +310,14 @@ describe('اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دس�
     expect(r2.text).toBe('کوتاه.');
   });
 
-  test('صفحه‌بندی — تحلیلِ معمولی یک صفحه؛ تحلیلِ عظیم چند صفحه با سربرگ «(ادامه)»', () => {
+  test('صفحه‌بندی — تحلیل معمولی چند صفحهٔ مربعی موزون؛ بخش عظیم با سربرگ «(ادامه)»', () => {
     const pages1 = paginateAnalysisSections({ headline: 'تحلیل جامع صبحگاهی رصدبان', analysisTitle: 'محور مذاکرات', sections: parseAnalysisSections(SAMPLE_GEO).sections.map((s) => ({ header: s.header, icon: s.icon, items: s.items.map((t) => ({ text: t })) })) }, 8);
-    expect(pages1.length).toBe(1);
-    // بخشِ عظیم — شکستن با سربرگ «(ادامه)»؛ صفحات می‌توانند از سقف بگذرند —
-    // آن‌وقت رندرکننده (renderAnalysisCardPages) [] می‌دهد و فراخواننده به متن کامل می‌رود.
-    const big = { headline: 'کارت بزرگ', sections: [{ header: 'تحلیل', icon: '🔍', items: Array.from({ length: 60 }, (_, i) => ({ text: `بند شمارهٔ ${i + 1} — متن نسبتاً بلند برای پرکردن صفحه و آزمون شکستن بخش عظیم در چند صفحه؛ جملهٔ دوم همین بند.` })) }] };
+    // ۱۱ دسامبر — پوستر مربع ۱۰۸۰: بندهای ~۳خطی نمیشود در یک صفحه؛ موزون میان صفحات می‌شوند
+    expect(pages1.length).toBe(2);
+    expect(pages1[0]!.sections[0]!.items.length).toBe(2); // موزون — نه ۳+۱
+    // بخشِ عظیم — شکستن با سربرگ «(ادامه)»؛ صفحات از سقف بگذرند →
+    // رندرکننده (renderAnalysisCardPages) [] صادقانه می‌دهد و فراخواننده به متن کامل می‌رود.
+    const big = { headline: 'کارت بزرگ', sections: [{ header: 'تحلیل', icon: '🔍', items: Array.from({ length: 10 }, (_, i) => ({ text: `بند شمارهٔ ${i + 1} — متن نسبتاً بلند برای پرکردن صفحه و آزمون شکستن بخش عظیم در چند صفحه؛ جملهٔ دوم همین بند.` })) }] };
     const pagesN = paginateAnalysisSections(big, 8);
     expect(pagesN.length).toBeGreaterThan(1);
     expect(pagesN[1]!.sections.some((s) => s.header.includes('ادامه'))).toBe(true);

@@ -66,13 +66,14 @@ import {
   type PoolItem,
 } from './digest';
 import { fetchMarketData, formatMarketMessage, formatAssetsMessage, formatMoney, snapshotOf, snapshotBaseOf, repairSnapshotAt, applyDeltas, parseBamaPrices, fetchMacroStats, num, type CarStore, type Quote } from './market';
-import { renderMarketCardPng } from './market-card';
-import { renderAssetsCardPng } from './assets-card';
+import { renderMarketCardPng, renderMarketCardPages } from './market-card';
+import { renderAssetsCardPng, renderAssetsCardPages } from './assets-card';
 import { CHART_ASSETS, buildChartPanel, chartWindow, fetchAssetHistory, mergeLivePoint, renderAssetsChartPng, type ChartPanel } from './assets-chart';
 import {
   renderNewsCardPages,
   renderNewsCardPng,
   paginateItems,
+  paginateNewsItemsForSquare,
   renderTweetCardPng,
   renderBreakingCardPng,
   renderBreakingBatchCardPng,
@@ -4107,14 +4108,22 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
       const withDelta = applyDeltas(md.quotes, snapPrev, snapPrevDay);
       let ok = false;
       let viaCard = false;
-      const card = await renderMarketCardPng({ date: mktDate, slotLabel: mktSlot, quotes: withDelta }).catch(() => null);
-      if (card) {
+      // کارت‌های مربعی چندصفحه‌ای (خواستهٔ ۱۱ دسامبر: عکس داخل کادر پیش‌نمایش بی‌برص) —
+      // خودروها موزون بین صفحات تقسیم می‌شوند؛ شکست هر صفحه → همان صفحه پیام متنی کل
+      const marketCards = await renderMarketCardPages({ date: mktDate, slotLabel: mktSlot, quotes: withDelta }).catch(() => [] as import('./market-card').CardPng[]);
+      if (marketCards.length > 0) {
         // فقط عکس — کپشن زیر عکس حذف شد (خواستهٔ کاربر ۲۰ نوامبر: «زیر عکس به شکل متنی میاد حذف کن»)؛
         // جدول کامل (نام/بازار/کارخانه-دولتی/تغییر ۲۴ساعته) خودِ کارت را دارد
-        for (const t of CFG.targets) {
-          const s = await sendBalePhotoBytes(CFG.token, t, card.png, 'raadban-market.png');
-          if (s.ok) { ok = true; viaCard = true; }
-          else console.error(`❌ ارسال کارت بازار به ${t}: ${s.error}`);
+        for (let mci = 0; mci < marketCards.length; mci++) {
+          const card = marketCards[mci]!;
+          let pageOk = false;
+          for (const t of CFG.targets) {
+            const s = await sendBalePhotoBytes(CFG.token, t, card.png, `raadban-market-${mci + 1}.png`);
+            if (s.ok) { pageOk = true; viaCard = true; }
+            else console.error(`❌ ارسال کارت بازار ${mci + 1} به ${t}: ${s.error}`);
+          }
+          if (pageOk) ok = true;
+          await sleep(700);
         }
         if (!ok) console.warn('⚠️ ارسال کارت بازار به هیچ مقصدی موفق نشد — پیام متنی جایگزین می‌شود');
       } else {
@@ -4134,7 +4143,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
         state.priceSnap = snapshotOf(md.quotes);
         state.priceSnapAt = new Date().toISOString(); // گارد تازگی پایهٔ «دیروز ساعت ۱۵»
         state.carStore = md.carStore || state.carStore;
-        console.log(`گزارش بازار ارسال شد — ${md.quotes.length} قلم، پایهٔ درصد: ${snapFresh ? 'دیروز ساعت ۱۵' : 'تغییر روزانهٔ منبع'}، ${viaCard ? `کارت تصویری ${card!.width}×${card!.height}` : 'پیام متنی'}، ${md.failures.length} منبع دریافت‌نشده (صادقانه)`);
+        console.log(`گزارش بازار ارسال شد — ${md.quotes.length} قلم، پایهٔ درصد: ${snapFresh ? 'دیروز ساعت ۱۵' : 'تغییر روزانهٔ منبع'}، ${viaCard ? `کارت تصویری ${marketCards.length} صفحهٔ مربعی` : 'پیام متنی'}، ${md.failures.length} منبع دریافت‌نشده (صادقانه)`);
       }
       // ── کارت مجزای «دارایی‌ها و تورم» — خواستهٔ کاربر ۲۴ نوامبر:
       //    «برای بخش طلا و دلار و بیتکوین و غیر ماشین، آمار تورم نقطه به نقطه سالانه
@@ -4145,15 +4154,21 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
         const macro = await fetchMacroStats(15_000).catch(() => ({}) as import('./market').MacroStats);
         const macroOk = [macro.inflationYoy, macro.inflationMom, macro.housingTehran].filter(Boolean).length;
         if (macroOk === 0) console.warn('⚠️ آمار کلان (تورم/مسکن) از هیچ منبعی دریافت نشد — کارت دارایی‌ها بدون بخش تورم/مسکن (صادقانه)');
-        const aCard = await renderAssetsCardPng({ date: mktDate, slotLabel: mktSlot, quotes: withDelta, macro }).catch(() => null);
+        const aCards = await renderAssetsCardPages({ date: mktDate, slotLabel: mktSlot, quotes: withDelta, macro }).catch(() => [] as import('./assets-card').CardPng[]);
         let aOk = false;
-        if (aCard) {
-          for (const t of CFG.targets) {
-            const s = await sendBalePhotoBytes(CFG.token, t, aCard.png, 'raadban-assets.png');
-            if (s.ok) aOk = true;
-            else console.error(`❌ ارسال کارت دارایی‌ها به ${t}: ${s.error}`);
+        if (aCards.length > 0) {
+          for (let aci = 0; aci < aCards.length; aci++) {
+            const aCard = aCards[aci]!;
+            let aPageOk = false;
+            for (const t of CFG.targets) {
+              const s = await sendBalePhotoBytes(CFG.token, t, aCard.png, `raadban-assets-${aci + 1}.png`);
+              if (s.ok) aPageOk = true;
+              else console.error(`❌ ارسال کارت دارایی‌ها ${aci + 1} به ${t}: ${s.error}`);
+            }
+            if (aPageOk) aOk = true;
+            await sleep(700);
           }
-          if (aOk) console.log(`کارت دارایی‌ها و تورم ارسال شد — ${aCard.width}×${aCard.height} (تورم/مسکن: ${macroOk}/۳ ردیف)`);
+          if (aOk) console.log(`کارت دارایی‌ها و تورم ارسال شد — ${aCards.length} صفحهٔ مربعی (تورم/مسکن: ${macroOk}/۳ ردیف)`);
         } else {
           console.warn('⚠️ رندر کارت دارایی‌ها ناموفق بود — پیام متنی جایگزین می‌شود (صادقانه)');
         }
@@ -6925,16 +6940,18 @@ async function main(): Promise<void> {
           const cardItems = groupByCategory(fittedItems, (it) => categorizeFa(it.text)).flatMap((sec) => sec.items.map((it) => ({ ...it, section: sec.label })));
           const pCard = tehranParts(Date.now());
           const cardDate = tripleDateOf(pCard.dateKey, 'Asia/Tehran', 'umalqura');
-          // صفحه‌بندیِ همان paginateItems (که renderNewsCardPages هم استفاده می‌کند) اینجا هم
-          // می‌آید تا «هر صفحه چه ردیف‌هایی دارد» معلوم باشد — ردیف‌های فقطِ کارتِ موفق علامت می‌خورند.
-          const pageRows = paginateItems(cardItems, NEWS_CARD_ROWS_PER_PAGE, NEWS_CARD_MAX_PAGES);
+          // صفحه‌بندی مربعی ارتفاع‌آگاه (خواستهٔ ۱۱ دسامبر: عکس داخل کادر پیش‌نمایش بی‌برص)
+          // — هر صفحه در ۱۰۸۰×۱۰۸۰ جا می‌شود؛ «هر صفحه چه ردیف‌هایی دارد» برای علامت‌گذاری معلوم می‌ماند.
+          const pageRows = paginateNewsItemsForSquare(cardItems, NEWS_CARD_MAX_PAGES);
           const totalAll = mergedItems.length;
           if (pageRows.length === 0) {
             console.error(`❌ رندر کارت‌های بستهٔ خبری ناموفق — ${enToFaDigits(String(cardItems.length))} ردیف؛ ردیف‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خام‌ارسالی)`);
           }
+          let shownRows = 0;
           for (let pi = 0; pi < pageRows.length; pi++) {
             const isLastPage = pi === pageRows.length - 1;
-            const shownThrough = Math.min(totalAll, (pi + 1) * NEWS_CARD_ROWS_PER_PAGE);
+            shownRows += pageRows[pi]!.length;
+            const shownThrough = Math.min(totalAll, shownRows);
             const cardPage = await renderNewsCardPng({
               date: cardDate,
               items: pageRows[pi]!,

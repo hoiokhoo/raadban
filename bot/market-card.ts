@@ -24,6 +24,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { type TripleDate } from './calendar';
 import { renderDensityFor } from './render-scale';
 import { compactNum, faGroup, officialDeltaOf, type Quote } from './market';
@@ -42,6 +43,10 @@ export interface MarketCardInput {
   slotLabel: string;
   /** اقلام با درصد تغییر اعمال‌شده (applyDeltas) — کارت فقط خودروها را می‌کشد */
   quotes: Quote[];
+  /** شمارهٔ صفحه در حالت چندصفحه‌ای مربعی (خواستهٔ ۱۱ دسامبر) — رندر سرصفحه */
+  part?: { no: number; of: number };
+  /** «+N مدل دیگر» واقعی کل فهرست — در حالت چندصفحه‌ای carTableBlocks فقط صفحه را می‌بیند */
+  moreHint?: number;
 }
 
 export interface CardPng {
@@ -206,11 +211,11 @@ export function blockAnchors(blockRight: number): {
   return { nameR, mktR, offR, blockL: blockRight - BLOCK_W, nameBudget: NAME_BUDGET_PX, mktBudget: MKT_BUDGET_PX, offBudget: OFF_BUDGET_PX };
 }
 
-function blockRowsSvg(rows: MarketRow[], blockRight: number, yStart: number): string {
+function blockRowsSvg(rows: MarketRow[], blockRight: number, yStart: number, rowGap = 0): string {
   const a = blockAnchors(blockRight);
   const out: string[] = [];
   rows.forEach((r, i) => {
-    const ry = yStart + i * ROW_H;
+    const ry = yStart + i * (ROW_H + rowGap);
     const bg = i % 2 === 0 ? '#102941' : '#0d2135';
     // ── نام: دوخطیِ واژه‌شکسته در بودجهٔ نام — نام کامل تا جای ممکن (ممیزی ۵ دسامبر)
     const [nameL1, nameL2] = fitCellTwoLines(r.title, a.nameBudget - 6, 22);
@@ -238,6 +243,32 @@ function blockRowsSvg(rows: MarketRow[], blockRight: number, yStart: number): st
   return out.join('\n');
 }
 
+// ---------- صفحه‌بندی مربعی (خواستهٔ ۱۱ دسامبر: عکس داخل کادر پیش‌نمایش بی‌برص) ----------
+
+/** سقف ردیف هر بلوک در کارت مربعی ۱۰۸۰ — ثابت‌ها همان است؛ فقط سقف جدید برای مربع */
+export const MARKET_SQUARE_ROWS_PER_BLOCK = Math.max(2, Math.floor((SQUARE - (HEADER_H + COLHDR_H + SECTION_H + 18 + 48 + FOOTER_H)) / ROW_H));
+/** سقف صفحات کارت خودرو — ۷×۲×۴ = ۵۶ ≥ سقف MAX_CARS */
+export const MARKET_SQUARE_MAX_PAGES = 4;
+
+/** خودروهای مرتب‌شدهٔ صعودی (کل) — مرتب‌سازی هم‌الگوی carTableBlocks. خالص. */
+function sortedCarsOf(quotes: Quote[]): Quote[] {
+  return (quotes || []).filter((q) => q.key.startsWith('car:')).slice().sort((a, b) => a.value - b.value);
+}
+
+/** صفحه‌بندی خودروها به صفحات مربعی «موزون» — ۳۰ خودرو → ۳ صفحهٔ ۱۰تایی (۵ ردیف در هر
+ *  بلوک، هر صفحه ۱۰۸۰×۱۰۸۰) به‌جای یک کارت ۱۸۰۰پیکسلی که در کادر پیش‌نمایش بریده
+ *  می‌شد؛ سهم هر صفحه یکسان تا هیچ صفحه‌ای خلوت نماند. خالص و تست‌پذیر. */
+export function paginateCarsForSquare(quotes: Quote[], maxPages: number = MARKET_SQUARE_MAX_PAGES): Quote[][] {
+  const shown = sortedCarsOf(quotes).slice(0, MAX_CARS);
+  if (shown.length === 0) return [];
+  const per = MARKET_SQUARE_ROWS_PER_BLOCK * 2;
+  const pagesCount = Math.max(1, Math.min(maxPages, Math.ceil(shown.length / per)));
+  const perBalanced = Math.ceil(shown.length / pagesCount);
+  const pages: Quote[][] = [];
+  for (let i = 0; i < shown.length; i += perBalanced) pages.push(shown.slice(i, i + perBalanced));
+  return pages;
+}
+
 /** SVG کامل کارت خودرو — خالص و تست‌پذیر */
 export function makeMarketCardSvg(input: MarketCardInput): string {
   const { date, slotLabel, quotes } = input;
@@ -246,14 +277,20 @@ export function makeMarketCardSvg(input: MarketCardInput): string {
   if (right.length === 0) return '';
 
   const rowsMax = Math.max(right.length, left.length);
-  const moreH = more > 0 ? 48 : 0;
-  const H = HEADER_H + COLHDR_H + SECTION_H + rowsMax * ROW_H + 18 + moreH + FOOTER_H;
+  // «+N مدل دیگر» فقط روی صفحهٔ آخر — صفحه‌های میانی دنبالهٔ همان فهرست‌اند
+  const moreShown = input.part && input.part.of > 1 && input.part.no < input.part.of ? 0 : (input.moreHint ?? more);
+  const moreH = moreShown > 0 ? 48 : 0;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — ردیف‌های کمتر با فاصلهٔ کشیده مربع را پر می‌کنند
+  const H0 = HEADER_H + COLHDR_H + SECTION_H + rowsMax * ROW_H + 18 + moreH + FOOTER_H;
+  const H = squarePageHeight(H0, SQUARE);
+  const rowGap = H > H0 ? (H - H0) / (rowsMax + 1) : 0;
+  const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
 
   // سربرگ — عنوان + تاریخ + اسلات
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
   <text x="${W - PAD}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('گزارش بازار خودرو — رصدبان')}</text>
-  <text x="${W - PAD}" y="126" font-size="28" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}`)}</text>`;
+  <text x="${W - PAD}" y="126" font-size="28" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}${partLabel}`)}</text>`;
 
   // سطر عنوان ستون‌های هر دو بلوک — «خودرو | بازار (۲۴ ساعت) | کارخانه»
   const rightA = blockAnchors(W - PAD);
@@ -272,12 +309,12 @@ export function makeMarketCardSvg(input: MarketCardInput): string {
   <text x="${PAD + 20}" y="${secY + 34}" font-size="22" fill="#9fc3e8" text-anchor="start">${rtl('راست: ارزان‌تر • چپ: گران‌تر')}</text>`;
 
   const rowsStart = secY + SECTION_H;
-  const bodySvg = blockRowsSvg(right, W - PAD, rowsStart) + '\n' + blockRowsSvg(left, PAD + BLOCK_W, rowsStart);
+  const bodySvg = blockRowsSvg(right, W - PAD, rowsStart, rowGap) + '\n' + blockRowsSvg(left, PAD + BLOCK_W, rowsStart, rowGap);
 
-  const rowsEnd = rowsStart + rowsMax * ROW_H;
+  const rowsEnd = rowsStart + rowsMax * (ROW_H + rowGap);
   const moreSvg =
-    more > 0
-      ? `<text x="${W / 2}" y="${rowsEnd + 34}" font-size="24" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(more))} مدل دیگر در گزارش متنی`)}</text>`
+    moreShown > 0
+      ? `<text x="${W / 2}" y="${rowsEnd + 34}" font-size="24" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(moreShown))} مدل دیگر در گزارش متنی`)}</text>`
       : '';
 
   const footerY = H - 30;
@@ -324,3 +361,23 @@ export async function renderMarketCardPng(input: MarketCardInput): Promise<CardP
 
 // کپشن زیر عکس بازار حذف شد — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ («زیر عکس به شکل
 // متنی میاد حذف کن») — کارت جدول کامل قیمت‌ها را دارد؛ عکس بدون کپشن ارسال می‌شود.
+
+/** همهٔ خودروها در چند کارت مربعی پیاپی (خواستهٔ ۱۱ دسامبر) — موزون؛ «+N مدل دیگر»
+ *  واقعی روی صفحهٔ آخر. خروجی خالی → فراخواننده به گزارش متنی برمی‌گردد. */
+export async function renderMarketCardPages(input: MarketCardInput, opts: { maxPages?: number } = {}): Promise<CardPng[]> {
+  const maxPages = opts.maxPages ?? MARKET_SQUARE_MAX_PAGES;
+  const pages = paginateCarsForSquare(input.quotes || [], maxPages);
+  const totalCars = sortedCarsOf(input.quotes || []).length;
+  const of = pages.length;
+  const out: CardPng[] = [];
+  for (let i = 0; i < of; i++) {
+    const card = await renderMarketCardPng({
+      ...input,
+      quotes: pages[i]!,
+      part: of > 1 ? { no: i + 1, of } : undefined,
+      moreHint: Math.max(0, totalCars - Math.min(MAX_CARS, totalCars)),
+    });
+    if (card) out.push(card);
+  }
+  return out;
+}

@@ -9,7 +9,7 @@
  *  → درصد ۲۴ساعته داخل پرانتز کنار قیمت بازار.
  */
 import { describe, expect, test } from 'bun:test';
-import { makeMarketCardSvg, renderMarketCardPng, carTableBlocks, carRowOf, officialCompactOf, blockAnchors } from '../bot/market-card';
+import { makeMarketCardSvg, renderMarketCardPng, carTableBlocks, carRowOf, officialCompactOf, blockAnchors, paginateCarsForSquare } from '../bot/market-card';
 import { tripleDateOf } from '../bot/calendar';
 import { applyDeltas, type Quote } from '../bot/market';
 import * as marketCardModule from '../bot/market-card';
@@ -161,16 +161,18 @@ describe('makeMarketCardSvg — کارت خودروی شش‌ستونی (۲۴ ن
     expect(svg).not.toContain('undefined');
   });
 
-  test('ارتفاع با نصف‌کردن خودروها تقریباً نصف می‌شود (هدف: عکس کوتاه‌تر)', () => {
+  test('کارت مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — نصف‌کردن ردیف‌ها از مربع نمی‌گذرد؛ صفحات موزون جایش را می‌گیرند', () => {
     const hOf = (n: number) => {
       const m = makeMarketCardSvg({ ...input(), quotes: Array.from({ length: n }, (_, i) => car(i)) }).match(/height="(\d+)"/);
       return Number(m![1]);
     };
-    const h24 = hOf(24);
-    const h12 = hOf(12);
-    // ۲۴ خودرو = ۱۲ ردیف بلوکی؛ ۱۲ خودرو = ۶ ردیف — اختلاف ~۶×ROW_H (کارت با نصف خودروها کوتاه‌تر است)
-    expect(h12).toBeLessThan(h24);
-    expect(h24 - h12).toBeGreaterThanOrEqual(6 * 70);
+    // ۱۲ خودرو (۶ ردیف بلوکی) زیر مربع → کشش فاصله‌ها → دقیقاً ۱۰۸۰
+    expect(hOf(12)).toBe(1080);
+    // ۲۴ خودرو (۱۲ ردیف) از مربع بلندتر → قد طبیعی — صفحه‌بندی مربعی (paginateCarsForSquare) جایش چند مربع است
+    expect(hOf(24)).toBeGreaterThan(1080);
+    const pages = paginateCarsForSquare(Array.from({ length: 30 }, (_, i) => car(i)));
+    expect(pages.length).toBe(3);
+    expect(pages.every((p) => p.length === 10)).toBe(true); // موزون — نه ۱۴+۱۴+۲
   });
 });
 

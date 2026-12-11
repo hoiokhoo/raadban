@@ -18,6 +18,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { type TripleDate } from './calendar';
 import { renderDensityFor } from './render-scale';
 import { compactNum, faGroup, formatMoney, officialDeltaOf, type MacroStats, type Quote } from './market';
@@ -38,6 +39,10 @@ export interface AssetsCardInput {
   quotes: Quote[];
   /** آمار کلان — تورم و مسکن (fetchMacroStats) */
   macro: MacroStats;
+  /** بخش‌های این صفحه در حالت چندصفحه‌ای مربعی (خواستهٔ ۱۱ دسامبر) — نبود → از quotes/macro */
+  pageSections?: AssetsSection[];
+  /** شمارهٔ صفحهٔ مربعی چندصفحه‌ای — رندر سرصفحه */
+  part?: { no: number; of: number };
 }
 
 export interface CardPng {
@@ -190,20 +195,106 @@ export function assetsSectionsOf(quotes: Quote[], macro: MacroStats): AssetsSect
   return sections;
 }
 
+// ---------- صفحه‌بندی مربعی (خواستهٔ ۱۱ دسامبر: عکس داخل کادر پیش‌نمایش بی‌برص) ----------
+
+/** سقف صفحات کارت دارایی — سرریز → کارت واحد با قد طبیعی (صادقانه) */
+export const ASSETS_SQUARE_MAX_PAGES = 3;
+
+/** صفحه‌بندی بخش‌های دارایی به صفحات مربعی «موزون» — ردیف‌محور با روبانِ بخشِ
+ *  ادامه‌دار («(ادامه)»)، هم‌الگوی analysis-card: گذر ۱ کمینهٔ صفحات را می‌یابد،
+ *  گذر ۲ با سقفِ میانگین پرشدگی صفحات را هم‌قد می‌کند (صفحهٔ خلوت ممنوع). خالص. */
+export function paginateAssetsSectionsForSquare(sections: AssetsSection[], maxPages: number = ASSETS_SQUARE_MAX_PAGES): AssetsSection[][] {
+  const room = SQUARE - (HEADER_H + COLHDR_H + 24 + FOOTER_H);
+  interface FlatRow { si: number; row: AssetsRow }
+  const flat: FlatRow[] = [];
+  (sections || []).forEach((s, si) => s.rows.forEach((row) => flat.push({ si, row })));
+  if (flat.length === 0) return [];
+
+  const usedOf = (rows: number[]): number => {
+    let u = 0;
+    let lastSi = -1;
+    for (const r of rows) {
+      const fr = flat[r]!;
+      u += ROW_H + (fr.si !== lastSi ? SECTION_H : 0);
+      lastSi = fr.si;
+    }
+    return u;
+  };
+  const pack = (cap: number): number[][] | null => {
+    const pages: number[][] = [];
+    let used = 0;
+    let lastSi = -1;
+    for (let r = 0; r < flat.length; r++) {
+      const fr = flat[r]!;
+      const cost = ROW_H + (fr.si !== lastSi ? SECTION_H : 0);
+      if (pages.length === 0 || used + cost > cap) {
+        if (pages.length >= maxPages) return null;
+        pages.push([r]);
+        used = ROW_H + SECTION_H; // نخستین ردیف صفحه همیشه روبان دارد
+        lastSi = fr.si;
+        continue;
+      }
+      pages[pages.length - 1]!.push(r);
+      used += cost;
+      lastSi = fr.si;
+    }
+    return pages;
+  };
+  const finalize = (pages: number[][]): AssetsSection[][] => {
+    const started = new Set<number>();
+    return pages.map((rows) => {
+      const secs: AssetsSection[] = [];
+      let lastSi = -1;
+      for (const r of rows) {
+        const fr = flat[r]!;
+        if (fr.si !== lastSi) {
+          const src = sections![fr.si]!;
+          const cont = started.has(fr.si);
+          secs.push({ title: cont ? `${src.title} (ادامه)` : src.title, rows: [fr.row] });
+          if (!cont) started.add(fr.si);
+          lastSi = fr.si;
+        } else secs[secs.length - 1]!.rows.push(fr.row);
+      }
+      return secs;
+    });
+  };
+
+  const full = pack(room);
+  if (!full || full.length === 0) return [];
+  if (full.length < 2) return finalize(full);
+  // جست‌وجوی دودویی — «کوچک‌ترین سقفی» که همچنان ≤ P صفحه می‌ماند = موزون‌ترین چیدمان
+  // (سقفِ ثابتِ میانگین می‌توانست با روبان‌های تکراریِ «(ادامه)» صفحات را زیاد کند)
+  let lo = room * 0.4;
+  let hi = room;
+  let bestPages = full;
+  for (let k = 0; k < 8; k++) {
+    const mid = (lo + hi) / 2;
+    const pages = pack(mid);
+    if (pages && pages.length <= full.length) { bestPages = pages; hi = mid; }
+    else lo = mid;
+  }
+  return finalize(bestPages);
+}
+
 // ---------- ساخت SVG — خالص و تست‌پذیر ----------
 
 export function makeAssetsCardSvg(input: AssetsCardInput): string {
-  const { date, slotLabel, quotes, macro } = input;
-  const sections = assetsSectionsOf(quotes || [], macro || {});
+  const { date, slotLabel } = input;
+  const sections = input.pageSections ?? assetsSectionsOf(input.quotes || [], input.macro || {});
   if (sections.length === 0) return '';
 
   const rowsTotal = sections.reduce((a, s) => a + s.rows.length, 0);
-  const H = HEADER_H + COLHDR_H + sections.length * SECTION_H + rowsTotal * ROW_H + 24 + FOOTER_H;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — فاصله‌ها کش می‌آیند تا مربع پر شود؛
+  // بستهٔ بلندتر از مربع قد طبیعی را می‌گیرد («تا حد ممکن»)
+  const H0 = HEADER_H + COLHDR_H + sections.length * SECTION_H + rowsTotal * ROW_H + 24 + FOOTER_H;
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (sections.length + rowsTotal + 1) : 0;
+  const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
 
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
   <text x="${W - PAD}" y="74" font-size="42" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('دارایی‌ها و تورم — رصدبان')}</text>
-  <text x="${W - PAD}" y="124" font-size="25" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}`)}</text>`;
+  <text x="${W - PAD}" y="124" font-size="25" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi} • ${esc(slotLabel)}${partLabel}`)}</text>`;
 
   const colHdr = `
   <rect x="${PAD}" y="${HEADER_H + 8}" width="${W - PAD * 2}" height="${COLHDR_H - 16}" rx="12" fill="#123a5e"/>
@@ -212,16 +303,16 @@ export function makeAssetsCardSvg(input: AssetsCardInput): string {
   <text x="${X_OFF_R}" y="${HEADER_H + 42}" font-size="24" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl('رسمی / دوره')}</text>
   <text x="${PAD}" y="${HEADER_H + 42}" font-size="19" font-weight="700" fill="#ffd75e" text-anchor="start">${rtl('تغییر نسبت به دیروز ساعت ۱۵')}</text>`;
 
-  let y = HEADER_H + COLHDR_H;
+  let y = HEADER_H + COLHDR_H + gapExtra / 2;
   const bodySvg = sections
     .map((sec) => {
       const head = `
   <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${SECTION_H - 14}" rx="12" fill="#164a75"/>
   <text x="${W - PAD - 20}" y="${y + 34}" font-size="26" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(sec.title))}</text>`;
-      y += SECTION_H;
+      y += SECTION_H + gapExtra;
       const rows = sec.rows
         .map((r, i) => {
-          const ry = y + i * ROW_H;
+          const ry = y + i * (ROW_H + gapExtra);
           const bg = i % 2 === 0 ? '#102941' : '#0d2135';
           const cyText = ry + 50;
           const pctColor = r.pct === null || Math.abs(r.pct) < 0.05 ? '#94a3b8' : r.pct > 0 ? '#4ade80' : '#f87171';
@@ -245,7 +336,7 @@ export function makeAssetsCardSvg(input: AssetsCardInput): string {
   ${hasPct && r.chgAbs ? `<text x="${X_PCT_L}" y="${chgY}" font-size="16" fill="${pctColor}" text-anchor="start">${rtl(esc(r.chgAbs))}</text>` : ''}`;
         })
         .join('');
-      y += sec.rows.length * ROW_H;
+      y += sec.rows.length * (ROW_H + gapExtra);
       return head + rows;
     })
     .join('');
@@ -286,4 +377,27 @@ export async function renderAssetsCardPng(input: AssetsCardInput): Promise<CardP
   } catch {
     return null;
   }
+}
+
+/** همهٔ بخش‌های دارایی در چند کارت مربعی پیاپی (خواستهٔ ۱۱ دسامبر) — موزون؛
+ *  صفحه‌بندی نشد (سرریز/شکست) → همان کارت واحد با قد طبیعی (صادقانه). */
+export async function renderAssetsCardPages(input: AssetsCardInput, opts: { maxPages?: number } = {}): Promise<CardPng[]> {
+  const sections = assetsSectionsOf(input.quotes || [], input.macro || {});
+  if (sections.length === 0) return [];
+  const pages = paginateAssetsSectionsForSquare(sections, opts.maxPages ?? ASSETS_SQUARE_MAX_PAGES);
+  if (pages.length === 0) {
+    const one = await renderAssetsCardPng(input);
+    return one ? [one] : [];
+  }
+  const of = pages.length;
+  const out: CardPng[] = [];
+  for (let i = 0; i < of; i++) {
+    const card = await renderAssetsCardPng({
+      ...input,
+      pageSections: pages[i]!,
+      part: of > 1 ? { no: i + 1, of } : undefined,
+    });
+    if (card) out.push(card);
+  }
+  return out;
 }

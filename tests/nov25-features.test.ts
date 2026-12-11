@@ -98,7 +98,7 @@ describe('هایلایت کارت خبر — جنگ/ایران کهربایی و
     const boldRows = (svg.match(/font-weight="700" fill="#ffd75e"/g) || []).length;
     expect(boldRows).toBe(1);
   });
-  test('کارت خبر ۸ ردیف هر صفحه (کمتر اقلام، بیشتر عکس — خواستهٔ ۲۵ نوامبر)', () => {
+  test('کارت خبر سقف ۸ ردیف هر صفحه (۲۵ نوامبر) — صفحه‌بندی مربعی ۱۱ دسامبر معمولاً کمتر می‌گذارد', () => {
     expect(NEWS_CARD_ROWS_PER_PAGE).toBe(8);
   });
 });
@@ -113,8 +113,8 @@ describe('هایلایت کارت توییت — جنگ/ایران روی پال
     expect(svg).toContain('#d9a441'); // نوار کهربایی ردیف جنگ/ایران
     expect(svg).toContain('#e7f3e9'); // ردیف عادی سبز کم‌رنگ
   });
-  test('سقف ارتفاع صفحهٔ توییت ۲۱۰۰ (۳× رندر؛ ۶۴۰→ عملاً ۱× تار)', () => {
-    expect(TW_PAGE_MAX_HEIGHT).toBe(2100);
+  test('سقف ارتفاع صفحهٔ توییت = مربع ۱۰۸۰ (۱۱ دسامبر: بدون باز کردن هم محتوا معلوم)', () => {
+    expect(TW_PAGE_MAX_HEIGHT).toBe(1080);
   });
 });
 
@@ -164,8 +164,8 @@ describe('fulltext-card — ساختار و پالت بنفش متمایز', () 
 });
 
 describe('fulltext-card — صفحه‌بندی ارتفاعی', () => {
-  test('سقف ارتفاع ۲۱۰۰ و سقف صفحات', () => {
-    expect(FT_PAGE_MAX_HEIGHT).toBe(2100);
+  test('سقف ارتفاع = مربع ۱۰۸۰ و سقف صفحات', () => {
+    expect(FT_PAGE_MAX_HEIGHT).toBe(1080);
     expect(FT_MAX_PAGES).toBeGreaterThanOrEqual(8);
   });
   test('ارتفاع ردیف با طول متن رشد می‌کند (کامل، بدون سقف خط)', () => {

@@ -41,6 +41,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
 import { isPriorityRelated } from './iran';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { type TripleDate } from './calendar';
 import { renderDensityFor, renderGifDensityFor } from './render-scale';
 import { FONT_FA } from './card-font';
@@ -110,9 +111,9 @@ export function newsRowHeight(text: string): number {
   return 198;
 }
 
-/** سقف ردیف هر کارت خبری — خواستهٔ کاربر ۲۵ نوامبر: «تعداد اخبار … هر عکس رو کمتر کن،
- *  تعداد عکسها رو بیشتر» — ۸ ردیف هر کارت؛ کارت کوتاه‌تر = تراکم ۳× (۳۲۴۰px عرض،
- *  شارپ‌تر با زوم) و خوانایی بالاتر در بله. */
+/** سقف ردیف هر کارت خبری — سقفِ سختِ نهایی (خواستهٔ ۲۵ نوامبر: «تعداد اخبار … هر عکس
+ *  رو کمتر کن»)؛ صفحه‌بندیِ مربعی ۱۱ دسامبر معمولاً کمتر از این می‌گذارد (قدِ واقعی ردیف‌ها
+ *  ملاک پرشدن مربع است — paginateNewsItemsForSquare) */
 export const NEWS_CARD_ROWS_PER_PAGE = 8;
 /** سقف کارت‌های هر بسته — ۸×۱۱ = ۸۸ رویداد در هر بازه (≥ ظرفیت پیشین ۸۴) */
 export const NEWS_CARD_MAX_PAGES = 11;
@@ -280,7 +281,10 @@ export function makeNewsCardSvg(input: NewsCardInput): string {
   // ارتفاع متغیر ردیف‌ها — خبر سه‌خطی بلندتر از دخطی رندر می‌شود (خواستهٔ ۲۰ نوامبر)
   const heights = items.map((it) => newsRowHeight(it.text || ''));
   const rowsH = heights.reduce((a, b) => a + b, 0);
-  const H = HEADER_H + rowsH + bannersH + 26 + moreH + FOOTER_H;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — قد طبیعی کوتاه‌تر کش می‌آید (فاصله‌ها)، بلندتر قد خودش را می‌گیرد
+  const H0 = HEADER_H + rowsH + bannersH + 26 + moreH + FOOTER_H;
+  const H = squarePageHeight(H0, NEWS_SQUARE_TARGET);
+  const gapExtra = H > H0 ? (H - H0) / (banners.size + items.length + 1) : 0;
 
   // سربرگ — عنوان + تاریخ؛ سربرگ‌های آماریِ دیباگ حذف شدند (خواستهٔ کاربر ۲۰ نوامبر:
   // «عناوین خبرها که برای دیباگ برنامست … و مثه اینها رو حذف کن»)
@@ -290,8 +294,9 @@ export function makeNewsCardSvg(input: NewsCardInput): string {
   <text x="${W - PAD}" y="86" font-size="42" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('بستهٔ خبری رصدبان')}</text>
   <text x="${W - PAD}" y="140" font-size="26" fill="#9fc3e8" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}${partLabel}`)}</text>`;
 
-  // چیدمان انباشته — هر بنر دقیقاً پیش از ردیف خودش می‌نشیند (بدون حفرهٔ بالای کارت)
-  let rowY = HEADER_H + 14;
+  // چیدمان انباشته — هر بنر دقیقاً پیش از ردیف خودش می‌نشیند؛ شکاف‌ها با gapExtra کش می‌آیند
+  // تا کارت دقیقاً مربع تمام شود (خواستهٔ ۱۱ دسامبر — پوستر نفس می‌کشد، نه نوار خالی)
+  let rowY = HEADER_H + 14 + gapExtra;
   const pieces: string[] = [];
   items.forEach((it, i) => {
     const banner = banners.get(i)
@@ -300,10 +305,10 @@ export function makeNewsCardSvg(input: NewsCardInput): string {
   <rect x="${W - PAD - 8}" y="${rowY + 6}" width="4" height="${BANNER_H - 22}" rx="2" fill="#ffd75e"/>
   <text x="${W - PAD - 26}" y="${rowY + 38}" font-size="26" font-weight="700" fill="#ffd75e" text-anchor="end">${rtl(esc(stripCardEmoji(banners.get(i)!)))}</text>`
       : '';
-    if (banners.get(i)) rowY += BANNER_H;
+    if (banners.get(i)) rowY += BANNER_H + gapExtra;
     const yTop = rowY;
     const rh = heights[i]!;
-    rowY += rh;
+    rowY += rh + gapExtra;
     // مورد ایران/جنگ‌مرتبط — خواستهٔ کاربر ۲۰ نوامبر (دوم): «اخبار مرتبط با ایران به رنگ متفاوت و
     // کمی بولدتر»؛ خواستهٔ ۲۵ نوامبر: «کلمه جنگ و ایران اگر بود اون خبر رو متمایزکن» —
     // متن کهربایی + وزن بولد + نوار لبهٔ کهربایی و زمینهٔ کمی گرم‌تر ردیف
@@ -334,7 +339,7 @@ export function makeNewsCardSvg(input: NewsCardInput): string {
 
   const moreSvg =
     more > 0
-      ? `<text x="${W / 2}" y="${HEADER_H + 14 + bannersH + rowsH + 40}" font-size="24" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(more))} رویداد ${input.moreLabel || 'دیگر در کارت‌های بعدی'}`)}</text>`
+      ? `<text x="${W / 2}" y="${rowY + 40}" font-size="24" fill="#9fc3e8" text-anchor="middle">${rtl(`+ ${faDigits(String(more))} رویداد ${input.moreLabel || 'دیگر در کارت‌های بعدی'}`)}</text>`
       : '';
 
   const footerY = H - 34;
@@ -386,26 +391,65 @@ export async function renderNewsCardPng(input: NewsCardInput): Promise<CardPng |
 
 // ---------- کارت چندصفحه‌ای — همهٔ اخبار در قالب تصویر (خواستهٔ کاربر ۱۶ نوامبر) ----------
 
+/** هدف قد مربع کارت‌های بستهٔ خبری — خواستهٔ ۱۱ دسامبر: بدون باز کردن هم محتوا معلوم */
+export const NEWS_SQUARE_TARGET = SQUARE;
+
+/** قد طبیعی صفحه‌ای از بستهٔ خبری — همان منطق چیدمان makeNewsCardSvg (بنر دسته پیش از
+ *  نخستین مورد هر دسته در همین صفحه؛ تراشهٔ «+N» همیشه حساب می‌شود — محافظه‌کارانه). خالص. */
+export function newsPageHeightOf(items: NewsCardItem[]): number {
+  let bannersH = 0;
+  let rowsH = 0;
+  let lastSection = '';
+  for (const it of items || []) {
+    const sec = (it.section || '').trim();
+    if (sec && sec !== lastSection) { bannersH += BANNER_H; lastSection = sec; }
+    rowsH += newsRowHeight(it.text || '');
+  }
+  return HEADER_H + rowsH + bannersH + 26 + 64 + FOOTER_H;
+}
+
+/** صفحه‌بندی ارتفاع‌آگاه بستهٔ خبری — هر صفحه در «مربع ۱۰۸۰» جا می‌شود (خواستهٔ ۱۱ دسامبر:
+ *  عکس داخل کادر پیش‌نمایش بی‌برش جا شود). همان قاعدهٔ بنرِ makeNewsCardSvg — نخستین مورد
+ *  هر دسته در صفحه بنر می‌گیرد؛ ردیفِ تنها که از مربع بلندتر شد (نمی‌شود — سقف ۳خط) صفحهٔ خودش را
+ *  می‌گیرد. خروجی ≤ maxPages — مازاد صادقانه بی‌کارت می‌ماند (همان قرارداد paginateItems). خالص. */
+export function paginateNewsItemsForSquare<T extends NewsCardItem>(items: T[], maxPages: number = NEWS_CARD_MAX_PAGES, target: number = NEWS_SQUARE_TARGET): T[][] {
+  if (!items || items.length === 0) return [];
+  const pages: T[][] = [];
+  let cur: T[] = [];
+  for (const it of items) {
+    if (cur.length > 0 && newsPageHeightOf([...cur, it]) > target) {
+      pages.push(cur);
+      cur = [it];
+      if (pages.length >= maxPages) return pages;
+    } else {
+      cur = [...cur, it];
+    }
+  }
+  if (cur.length > 0) pages.push(cur);
+  return pages;
+}
+
 /** صفحه‌بندی + رندر همهٔ موارد در چند کارت پیاپی — خروجی خالی یعنی شکست/بی‌مورد (فراخواننده به متن برمی‌گردد).
  *  ممیزی ۲۷ نوامبر — تراشهٔ «+N رویداد» درست به‌ازای هر صفحه: پیش‌تر «total منهای طولِ
  *  همان صفحه» بود و در صفحه‌های میانی بیش‌شماری می‌کرد؛ حالا «باقی‌ماندهٔ واقعی پس از این
  *  صفحه» و صفحهٔ آخر به‌جای وعدهٔ کارت بعدی (که نیست) به کارت‌های «متن کامل» ارجاع می‌دهد. */
-export async function renderNewsCardPages(input: NewsCardInput, opts: { rowsPerPage?: number; maxPages?: number } = {}): Promise<CardPng[]> {
-  const per = opts.rowsPerPage ?? NEWS_CARD_ROWS_PER_PAGE;
+export async function renderNewsCardPages(input: NewsCardInput, opts: { maxPages?: number } = {}): Promise<CardPng[]> {
   const maxPages = opts.maxPages ?? NEWS_CARD_MAX_PAGES;
-  const pages = paginateItems(input.items || [], per, maxPages);
+  // صفحه‌بندی مربعی ارتفاع‌آگاه — خواستهٔ ۱۱ دسامبر (به‌جای شمار ثابت ردیف)
+  const pages = paginateNewsItemsForSquare(input.items || [], maxPages);
   const totalAll = input.total ?? (input.items || []).length;
   const out: CardPng[] = [];
+  let shown = 0;
   for (let p = 0; p < pages.length; p++) {
     const part = { no: p + 1, of: pages.length };
     const isLast = p === pages.length - 1;
-    const shownThrough = Math.min(totalAll, (p + 1) * per);
+    shown += pages[p]!.length;
     const card = await renderNewsCardPng({
       ...input,
       items: pages[p]!,
       part,
       total: totalAll,
-      moreAfter: Math.max(0, totalAll - shownThrough),
+      moreAfter: Math.max(0, totalAll - shown),
       moreLabel: isLast ? 'بلندتر در کارت‌های «متن کامل»' : 'دیگر در کارت‌های بعدی',
     });
     if (card) out.push(card);
@@ -445,10 +489,11 @@ const TW_CHARS_PER_LINE = 62;
  *  هیچ ترجمهٔ کامل توییت دیگر با «…» بریده نمی‌شود؛ ردیف بلندتر، صفحه‌بندی ارتفاعی جای آن می‌دهد) */
 export const TW_MAX_LINES = 32;
 /** سقف ارتفاع هر کارت توییت (px) — صفحه‌بندی بر پایهٔ ارتفاع واقعی ردیف‌ها.
- *  خواستهٔ کاربر ۲۵ نوامبر: «تعداد اخبار یا توییتهای هر عکس رو کمتر کن، تعداد عکسها رو
- *  بیشتر» — ۶۴۰۰→۲۱۰۰: هر صفحهٔ توییت کوتاه‌تر = تراکم رندر ۳× (۳۲۴۰px عرض، شارپ‌تر
- *  با زوم؛ ۶۴۰۰px عملاً ۱× می‌شد و تار بود)؛ ~۳-۵ توییت هر عکس به‌جای ~۱۲. */
-export const TW_PAGE_MAX_HEIGHT = 2100;
+ *  خواستهٔ ۲۵ نوامبر: «تعداد اخبار یا توییتهای هر عکس رو کمتر کن، تعداد عکسها رو بیشتر»
+ *  (۶۴۰۰→۲۱۰۰)؛ خواستهٔ ۱۱ دسامبر: «تا حد ممکن مربعی باشه که بدون باز کردن هم محتواش
+ *  معلوم باشد» — حالا هدف قد هر صفحه خودِ مربع ۱۰۸۰ است (کارت کوتاه‌تر با کشش فاصله‌ها
+ *  دقیقاً مربع می‌شود)؛ ~۲-۳ توییت هر عکس. */
+export const TW_PAGE_MAX_HEIGHT = SQUARE;
 
 /** ارتفاع ردیف یک توییت — خالص و تست‌پذیر (صفحه‌بندی بر پایهٔ آن) — متن بدون ایموجی */
 export function tweetRowHeight(fa: string): number {
@@ -510,7 +555,11 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   if (!items || items.length === 0) return '';
   const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
   const heights = items.map((it) => tweetRowHeight(it.fa));
-  const H = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
+  const H0 = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — قد طبیعی کوتاه‌تر با کشش فاصله‌ها مربع می‌شود؛
+  // ردیفِ تنها که از مربع بلندتر است قد خودش را می‌گیرد («تا حد ممکن»)
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (items.length + 1) : 0;
 
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
@@ -518,11 +567,11 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   <text x="${W - PAD}" y="140" font-size="26" fill="#d3ead9" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}${partLabel}`)}</text>`;
 
   const textRight = W - PAD - 28;
-  let y = HEADER_H + 14;
+  let y = HEADER_H + 14 + gapExtra;
   const rowsSvg = items
     .map((it, i) => {
       const yTop = y;
-      y += heights[i]!;
+      y += heights[i]! + gapExtra;
       // پالت «سبز کم‌رنگ» — خواستهٔ کاربر ۲۰ نوامبر (سوم): پس‌زمینهٔ بستهٔ توییت‌های عادی؛
       // توییت ایران‌مرتبط همان تمایز کهربایی را روی زمینهٔ روشن حفظ می‌کند (ردیف کهرباییِ کم‌رنگ)
       // توییت ایران/جنگ‌مرتبط — همان تمایز کهربایی روی زمینهٔ روشن (گسترش ۲۵ نوامبر: جنگ هم)
@@ -668,7 +717,13 @@ export function makeBreakingCardSvg(input: BreakingCardInput, animFrame?: number
   const text = stripCardEmoji((input.text || '').replace(/\s+/g, ' ').trim());
   if (!text) return '';
   const hasName = Boolean((input.faName || '').trim());
-  const H = breakingCardHeight(text, hasName);
+  const H0 = breakingCardHeight(text, hasName);
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — متن کوتاه در جعبهٔ وسط‌چین‌شده نفس می‌کشد (پوستر،
+  // نه نوار خالی زیر متن)؛ متن بلندتر از مربع قد خودش را می‌گیرد («تا حد ممکن»)
+  const H = squarePageHeight(H0, SQUARE);
+  const bodyH = H - BR_HEADER_H - 14 - FOOTER_H;
+  const faLinesCount = wrapFaFull(text, BR_CHARS_PER_LINE).length;
+  const textBlockH = BR_SOURCE_H + (hasName ? BR_NAME_H : 0) + Math.max(1, faLinesCount) * BR_LINE_H + 44;
   const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : '';
   const sirenCx = W - PAD - 50; // حاشیهٔ راحت از لبهٔ کارت + بدون تصادم با عنوان «فوری»
   const sirenCy = 82;
@@ -676,13 +731,15 @@ export function makeBreakingCardSvg(input: BreakingCardInput, animFrame?: number
 
   const header = `
   <rect width="${W}" height="${BR_HEADER_H}" fill="url(#hdr)"/>
-  <text x="${W - PAD - 110}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('فوری')}</text>
-  <text x="${W - PAD - 110}" y="124" font-size="24" fill="#ffd9d5" text-anchor="end">${rtl(dateLine || 'رصدبان — خبر فوری')}</text>
+  <text x="${W - PAD - 132}" y="76" font-size="46" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('فوری')}</text>
+  <text x="${W - PAD - 132}" y="124" font-size="24" fill="#ffd9d5" text-anchor="end">${rtl(dateLine || 'رصدبان — خبر فوری')}</text>
   ${sirenSvg(sirenCx, sirenCy, phase)}`;
 
   const textRight = W - PAD - 28;
-  let y = BR_HEADER_H + 14;
-  const bodyH = H - BR_HEADER_H - 14 - FOOTER_H;
+  // جعبهٔ هنگار — متن کوتاه: جعبه متن را آغوش می‌کند و در میانهٔ بدنهٔ مربع شناور
+  // می‌شود (نقد بصری ۱۱ دسامبر: جعبهٔ کشیده با متن یک‌سومی)؛ متن بلند: جعبه = کل بدنه
+  const boxH = Math.min(bodyH - 12, textBlockH + 48);
+  const y = BR_HEADER_H + 14 + Math.max(0, (bodyH - 12 - boxH) / 2);
   const nameLine = (input.faName || '').replace(/\s+/g, ' ').trim();
   const nameLines = hasName ? wrapFa(nameLine, 60, 1) : [];
   // متن کامل بدون هیچ بریدگی — wrapFaFull همهٔ خطوط را می‌دهد؛ ارتفاع کارت از همین شمارش است
@@ -693,8 +750,8 @@ export function makeBreakingCardSvg(input: BreakingCardInput, animFrame?: number
     .map((ln, j) => `<text x="${textRight}" y="${nameY + (hasName ? 38 : 6) + (j + 1) * BR_LINE_H}" font-size="27" fill="#571416" text-anchor="end">${rtl(esc(ln))}</text>`)
     .join('\n');
   const rowsSvg = `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${bodyH - 12}" rx="14" fill="#fbdedb"/>
-  <rect x="${PAD + 8}" y="${y + 10}" width="5" height="${bodyH - 32}" rx="2.5" fill="#e5484d"/>
+  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${boxH}" rx="14" fill="#fbdedb"/>
+  <rect x="${PAD + 8}" y="${y + 10}" width="5" height="${boxH - 20}" rx="2.5" fill="#e5484d"/>
   <text x="${textRight}" y="${y + 40}" font-size="24" font-weight="700" fill="#a75d55" text-anchor="end">${rtl(esc(input.source || 'منبع ناشناس'))}</text>
   ${hasName ? `<text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#8f1420" text-anchor="end">${rtl(esc(nameLines[0] || nameLine))}</text>` : ''}
   ${faSvg}`;
@@ -798,7 +855,11 @@ export function makeBreakingBatchSvg(input: BreakingBatchInput, animFrame?: numb
     }))
     .filter((i) => i.text);
   if (clean.length === 0) return '';
-  const H = breakingBatchCardHeight(input.items || []);
+  const H0 = breakingBatchCardHeight(input.items || []);
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — جعبه‌های کمتر با فاصلهٔ کشیده مربع را پر می‌کنند؛
+  // بستهٔ بلندتر از مربع قد خودش را می‌گیرد («تا حد ممکن»)
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (clean.length + 1) : 0;
   const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : '';
   const sirenCx = W - PAD - 50;
   const sirenCy = 82;
@@ -811,7 +872,7 @@ export function makeBreakingBatchSvg(input: BreakingBatchInput, animFrame?: numb
   ${sirenSvg(sirenCx, sirenCy, phase)}`;
 
   const textRight = W - PAD - 28;
-  let y = BR_HEADER_H + 14;
+  let y = BR_HEADER_H + 14 + gapExtra / 2;
   const boxes = clean.map((it) => {
     const hasName = Boolean(it.faName);
     const boxH = breakingBatchItemHeight(it);
@@ -826,7 +887,7 @@ export function makeBreakingBatchSvg(input: BreakingBatchInput, animFrame?: numb
   <text x="${textRight}" y="${y + BR_ITEM_PAD_TOP + 40}" font-size="24" font-weight="700" fill="#a75d55" text-anchor="end">${rtl(esc(it.source))}</text>
   ${hasName ? `<text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#8f1420" text-anchor="end">${rtl(esc(it.faName!))}</text>` : ''}
   ${faSvg}`;
-    y += boxH + BR_ITEM_GAP;
+    y += boxH + BR_ITEM_GAP + gapExtra;
     return box;
   }).join('\n');
 
@@ -1005,7 +1066,10 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
     }))
     .filter((i) => i.text);
   if (clean.length === 0) return '';
-  const H = breakingBatchCardHeight(input.items || []);
+  const H0 = breakingBatchCardHeight(input.items || []);
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — هم‌هندسهٔ بستهٔ فوری: فاصلهٔ کشیده تا مربع؛ بلندتر قد خودش
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (clean.length + 1) : 0;
   const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : '';
   const sirenCx = W - PAD - 50;
   const sirenCy = 82;
@@ -1017,7 +1081,7 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
   ${sirenRedStaticSvg(sirenCx, sirenCy)}`;
 
   const textRight = W - PAD - 28;
-  let y = BR_HEADER_H + 14;
+  let y = BR_HEADER_H + 14 + gapExtra / 2;
   const boxes = clean.map((it) => {
     const hasName = Boolean(it.faName);
     const boxH = breakingBatchItemHeight(it);
@@ -1032,7 +1096,7 @@ export function makeWarBatchSvg(input: BreakingBatchInput): string {
   <text x="${textRight}" y="${y + BR_ITEM_PAD_TOP + 40}" font-size="24" font-weight="700" fill="#a75d55" text-anchor="end">${rtl(esc(it.source))}</text>
   ${hasName ? `<text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#8f1420" text-anchor="end">${rtl(esc(it.faName!))}</text>` : ''}
   ${faSvg}`;
-    y += boxH + BR_ITEM_GAP;
+    y += boxH + BR_ITEM_GAP + gapExtra;
     return box;
   }).join('\n');
 

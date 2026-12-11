@@ -204,7 +204,9 @@ describe('کارت اخبار فوری شبانگاهی — قرمز ثابت چ
       if (it.faName) expect(svg).toContain(it.faName!);
     }
     expect(svg).not.toContain('…'); // هیچ بریدگی
-    expect(svg).toContain(`height="${breakingBatchCardHeight(ITEMS)}"`); // هم‌هندسهٔ کارت فوری
+    // ۱۱ دسامبر — مربع: قد طبیعی (۳ جعبهٔ کوتاه) زیر ۱۰۸۰ است → کارت با فاصلهٔ کشیده دقیقاً ۱۰۸۰×۱۰۸۰
+    expect(svg).toContain('height="1080"');
+    expect(breakingBatchCardHeight(ITEMS)).toBeLessThanOrEqual(1080);
     expect(svg).toContain('۳ خبر فوری شبانگاهی در یک بسته'); // پانوشت
     expect(svg).not.toContain('فوری •'); // نشان «فوری •» فقط در پیکرهٔ سحرگاهی است، نه کارت
   });

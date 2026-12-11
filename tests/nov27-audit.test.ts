@@ -33,6 +33,7 @@ import {
   renderNewsCardPages,
   BREAKING_PNG_MAX_HEIGHT,
   NEWS_CARD_ROWS_PER_PAGE,
+  paginateNewsItemsForSquare,
   type NewsCardItem,
 } from '../bot/news-card';
 import { splitFullTextItemsForCards, renderFullTextCardPng, FT_PAGE_MAX_HEIGHT } from '../bot/fulltext-card';
@@ -228,10 +229,15 @@ describe('ممیزی ۲۷ — شمارش «+N رویداد دیگر» به‌ا�
     expect(svg2).toContain('+ ۴ رویداد دیگر در کارت‌های بعدی');
   });
 
-  test('صفحهٔ آخر سرریز ندارد → بدون تراشهٔ «کارت‌های بعدی»؛ رندر واقعی ۳ صفحه‌ای', async () => {
+  test('صفحهٔ آخر سرریز ندارد → بدون تراشهٔ «کارت‌های بعدی»؛ همهٔ صفحات مربع (۱۱ دسامبر)', async () => {
     const pages = await renderNewsCardPages({ date: DATE, items: CARD_ITEMS, total: 20 });
-    expect(pages.length).toBe(Math.ceil(20 / NEWS_CARD_ROWS_PER_PAGE));
-    expect(20 % NEWS_CARD_ROWS_PER_PAGE).toBe(4); // صفحهٔ آخر ۴ ردیف — تراشهٔ «+N بعد از» ندارد
+    const rows = paginateNewsItemsForSquare(CARD_ITEMS);
+    expect(pages.length).toBe(rows.length); // صفحه‌بندی ارتفاع‌آگاه (نه شمار ثابت ۸)
+    expect(rows.reduce((a, p) => a + p.length, 0)).toBe(CARD_ITEMS.length); // هیچ ردیفی گم نمی‌شود
+    for (const card of pages) {
+      expect(card.height).toBe(card.width); // مربع ۱۰۸۰ — پیش‌نمایش بدون برش
+    }
+    // صفحهٔ آخر moreAfter=0 — تراشهٔ «+N رویداد» فقط صفحه‌های میانی دارد (ساختار shown تجمعی)
   });
 });
 

@@ -28,6 +28,7 @@ import { faDigits } from './daily';
 import { isPriorityRelated } from './iran';
 import { type TripleDate } from './calendar';
 import { wrapFaFull, stripCardEmoji } from './news-card';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { renderDensityFor, BALE_DIM_SUM_MAX } from './render-scale';
 import { FONT_FA } from './card-font';
 import type { CardPng } from './news-card';
@@ -69,9 +70,9 @@ const FT_LINE_H = 40;
 const FT_PAD_BOTTOM = 50;
 const FT_CHARS_PER_LINE = 62;
 
-/** سقف ارتفاع هر صفحه — ۲۱۰۰px → تراکم رندر ۳× (۳×(۱۰۸۰+۲۱۰۰)=۹۵۴۰ ≤ سقف بله) —
- *  خواستهٔ ۲۵ نوامبر: کارت کوتاه‌تر = شارپ‌تر + «تعداد اخبار هر عکس کمتر، تعداد عکس بیشتر» */
-export const FT_PAGE_MAX_HEIGHT = 2100;
+/** سقف ارتفاع هر صفحه — هدف مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر: بدون باز کردن هم محتوا معلوم؛
+ *  کارت کوتاه‌تر با کشش فاصله‌ها دقیقاً مربع می‌شود)؛ آیتمِ بلندتر از مربع سرریزِ متنی می‌شود */
+export const FT_PAGE_MAX_HEIGHT = SQUARE;
 /** سقف صفحات هر بستهٔ سرریز — مازاد → پیام متنی (سپر پیشین، هرگز حذف بی‌صدا) */
 export const FT_MAX_PAGES = 12;
 
@@ -133,7 +134,10 @@ export function makeFullTextCardSvg(input: FullTextCardInput): string {
   if (!items || items.length === 0) return '';
   const title = (input.title || FULLTEXT_NEWS_TITLE).trim() || FULLTEXT_NEWS_TITLE;
   const heights = items.map((it) => fullTextRowHeight(it));
-  const H = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — فاصلهٔ میان موارد کش می‌آید تا مربع پر شود
+  const H0 = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (items.length + 1) : 0;
 
   const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
   const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : 'بدون بریدگی و خلاصه‌سازی';
@@ -144,11 +148,11 @@ export function makeFullTextCardSvg(input: FullTextCardInput): string {
   <text x="${W - PAD}" y="140" font-size="25" fill="#d9cdf2" text-anchor="end">${rtl(esc(`${dateLine}${partLabel}`))}</text>`;
 
   const textRight = W - PAD - 28;
-  let y = HEADER_H + 14;
+  let y = HEADER_H + 14 + gapExtra / 2;
   const rowsSvg = items
     .map((it, i) => {
       const yTop = y;
-      y += heights[i]!;
+      y += heights[i]! + gapExtra;
       // مورد جنگ/ایران‌مرتبط — همان تمایز کهربایی استاندارد (خواستهٔ ۲۵ نوامبر) روی پالت بنفش
       const hot = isPriorityRelated(`${it.name || ''} ${it.text || ''}`);
       const bg = hot

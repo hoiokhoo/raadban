@@ -78,13 +78,16 @@ describe('کارت خبر — خلاصهٔ کامل ۲ـ۳خطی (خواستهٔ
     expect(svg).not.toContain('…');
   });
 
-  test('کارت با خبر سه‌خطی بلندتر از کارت فقط-دخطی است (ارتفاع SVG واقعی)', () => {
+  test('کارت با خبر سه‌خطی هم مربع ۱۰۸۰ (۱۱ دسامبر) — اختلاف قد در قدِ طبیعی ردیف‌هاست', () => {
     const two = 'خبر دخطی نمونه که دقیقاً در دو خط جا می‌شود و طول آن حدود هفتاد نویسه است';
     const three = `${two} و ادامهٔ همان خبر در سطر سوم چون معنا ناتمام بود`;
     const h = (svg: string): number => Number(/height="(\d+)"/.exec(svg)?.[1] ?? 0);
     const svgTwo = makeNewsCardSvg({ ...base, items: [{ text: two, tick: false, source: 'الف' }] });
     const svgThree = makeNewsCardSvg({ ...base, items: [{ text: three, tick: false, source: 'الف' }] });
-    expect(h(svgThree)).toBe(h(svgTwo) + 40); // فقط یک خط بیشتر — ۱۹۸ در برابر ۱۵۸
+    // مربع: هر دو کارت ۱۰۸۰×۱۰۸۰ — فاصله‌ها کش می‌آیند؛ قد طبیعی ردیف ۳خطی فقط ۴۰px بلندتر است
+    expect(h(svgThree)).toBe(1080);
+    expect(h(svgTwo)).toBe(1080);
+    expect(newsRowHeight(three)).toBe(newsRowHeight(two) + 40); // ۱۹۸ در برابر ۱۵۸
   });
 
   test('متن فراتر از سه خط → «…» فقط سپر آخر (کارت هرگز سرریز نمی‌کند)', () => {

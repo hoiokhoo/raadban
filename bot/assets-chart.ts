@@ -43,6 +43,7 @@ import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
 import { type TripleDate, tripleDateOf } from './calendar';
 import { renderDensityFor } from './render-scale';
+import { SQUARE, squarePageHeight } from './square-fit';
 import { FONT_FA } from './card-font';
 import { formatMoney } from './market';
 
@@ -319,7 +320,10 @@ export function makeAssetsChartSvg(input: AssetsChartInput): string {
   if (!panels || panels.length < 3) return '';
   const rows = Math.min(PANEL_ROWS, Math.ceil(panels.length / 2));
   const bodyH = rows * PANEL_H + (rows - 1) * GAP;
-  const H = HEADER_H + 20 + bodyH + FOOTER_H;
+  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — شبکهٔ دو/سه‌ردیفه با فاصلهٔ کشیده مربع می‌شود
+  const H0 = HEADER_H + 20 + bodyH + FOOTER_H;
+  const H = squarePageHeight(H0, SQUARE);
+  const gapExtra = H > H0 ? (H - H0) / (rows + 1) : 0;
 
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
@@ -331,7 +335,7 @@ export function makeAssetsChartSvg(input: AssetsChartInput): string {
     const col = i % 2; // ۰ = ستون راست، ۱ = ستون چپ (RTL)
     const row = Math.floor(i / 2);
     const x = col === 0 ? W - PAD - PANEL_W : PAD;
-    const y = HEADER_H + 20 + row * (PANEL_H + GAP);
+    const y = HEADER_H + 20 + gapExtra / 2 + row * (PANEL_H + GAP + gapExtra);
     const bg = row % 2 === 0 ? '#102941' : '#0d2135';
     const up = p.pct > PCT_NEUTRAL_EPS;
     const down = p.pct < -PCT_NEUTRAL_EPS;

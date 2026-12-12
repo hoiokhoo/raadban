@@ -184,7 +184,6 @@ import {
   faDigits,
   type HadithUsage,
 } from './daily';
-import { fetchDayHistory, fetchWorldDayHistory, dayHistoryFromCache, pruneDayHistoryCache, filterDayHistoryEntries, EN_MONTHS_FA, type DayHistoryCacheEntry, type DayHistoryEntry } from './day-history';
 import type { PrayerMethod, PrayerTimesDay } from './prayer';
 // حافظهٔ «ادامهٔ داستان» + بازخورد دکمه‌ای — خواستهٔ کاربر ۶ دسامبر ۲۰۲۶
 import {
@@ -1106,8 +1105,6 @@ export interface DailyBotState {
   infallibleCursor: number;
   /** تصاویر استفاده‌شده — ضدتکرار تصویر روزها */
   usedImages: Record<string, { dateKey: string; kind: string }>;
-  /** وقایع روز از ویکی‌پدیا — یک واکشی موفق برای کل همان روز (سقف ۸ روز) */
-  dayHistoryCache?: Record<string, DayHistoryCacheEntry>;
   /** سوابق انتشار — آخرین ۱۵۰ نوبت */
   runs: DailyRunEntry[];
 }
@@ -1234,25 +1231,22 @@ export function ensureDaily(st: BotState): DailyBotState {
   if (!d.usedHadiths || typeof d.usedHadiths !== 'object') d.usedHadiths = {};
   if (typeof d.infallibleCursor !== 'number') d.infallibleCursor = 0;
   if (!d.usedImages || typeof d.usedImages !== 'object') d.usedImages = {};
-  if (!d.dayHistoryCache || typeof d.dayHistoryCache !== 'object') d.dayHistoryCache = {};
   if (!Array.isArray(d.runs)) d.runs = [];
   return d;
 }
 
 const DAILY_RUNS_CAP = 150;
 const DAILY_IMAGES_CAP = 400;
-const DAILY_HISTORY_CACHE_DAYS = 8;
 
-/** هرس state روزانه — سوابق به سقف؛ احادیث هرگز هرس نمی‌شوند (بانک محدود است) */
+/** هرس state روزانه — سوابق به سقف؛ احادیث هرگز هرس نمی‌شوند (بانک محدود است)
+ *  ۱۲ دسامبر ۲۰۲۶: حافظهٔ وقایع روز (dayHistoryCache) حذف شد — بخش وقایع ویکی‌پدیا به
+ *  خواستهٔ کاربر کلًا از پیام‌های روزانه رفت («دیگه وقایع غیرمهم رو حذف کن»). */
 export function trimDailyState(d: DailyBotState): void {
   if (d.runs.length > DAILY_RUNS_CAP) d.runs = d.runs.slice(-DAILY_RUNS_CAP);
   const keys = Object.keys(d.usedImages);
   if (keys.length > DAILY_IMAGES_CAP) {
     const sorted = keys.sort((a, b) => (d.usedImages[a]?.dateKey || '').localeCompare(d.usedImages[b]?.dateKey || ''));
     for (const k of sorted.slice(0, keys.length - DAILY_IMAGES_CAP)) delete d.usedImages[k];
-  }
-  if (d.dayHistoryCache && Object.keys(d.dayHistoryCache).length > DAILY_HISTORY_CACHE_DAYS) {
-    d.dayHistoryCache = pruneDayHistoryCache(d.dayHistoryCache, DAILY_HISTORY_CACHE_DAYS);
   }
 }
 
@@ -5234,62 +5228,15 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
     console.log(`پیام ${label}: اسلات ${dKey} — حدیث ${pick.hadith.id} از ${pick.hadith.narrator}`);
     const img = await fetchNatureImage(kind, pNow.dateKey, daily.usedImages).catch(() => null);
     if (!img) console.warn(`⚠️ تصویر طبیعت دریافت نشد — پیام ${label} بدون عکس ارسال می‌شود (صادقانه)`);
-    // وقایع روز در تاریخ (ویکی‌پدیای فارسی) — خواستهٔ کاربر ۱۲ نوامبر ۲۰۲۶: جامع‌سازی بخش وقایع؛
-    // صبح: امروز، شب: فردا. اول حافظهٔ همان روز (یک واکشی برای کل روز)، نبود → واکشی و ذخیره؛
-    // شکست واکشی و حافظه هم خالی → بخش وقایع کلًا از پیام حذف می‌شود (هیچ واقعهٔ ساختگی)
-    const histDayKey = kind === 'morning' ? pNow.dateKey : shiftDateKey(pNow.dateKey, 1);
-    let hist = dayHistoryFromCache(daily.dayHistoryCache, histDayKey);
-    if (!hist) {
-      hist = await fetchDayHistory(tripleDateOf(histDayKey, dSettings.timezone, dSettings.qamariBasis).keys.j).catch(() => null);
-      if (hist && hist.entries.length > 0) {
-        daily.dayHistoryCache = pruneDayHistoryCache({ ...(daily.dayHistoryCache || {}), [histDayKey]: { title: hist.title, entries: hist.entries, at: new Date().toISOString() } });
-      }
-    }
-    if (!hist || hist.entries.length === 0) {
-      console.warn(`⚠️ وقایع ${kind === 'morning' ? 'امروز' : 'فردا'} از ویکی‌پدیا دریافت نشد/خالی بود — بخش وقایع در پیام ${label} نمی‌آید (صادقانه)`);
-    } else {
-      // پالایش محتوایی — خواستهٔ کاربر ۱۵ و ۱۶ نوامبر ۲۰۲۶: حذف اغتشاش/مسایل ضد جمهوری اسلامی
-      // (واژه‌نامه + نام‌های چهره‌های ۱۴۰۱ مثل کیان پیرفلک) و بازیگران/فوتبالیست‌ها از وقایع روز
-      const keptEntries = filterDayHistoryEntries(hist.entries);
-      const blocked = hist.entries.length - keptEntries.length;
-      hist = keptEntries.length > 0 ? { ...hist, entries: keptEntries } : null;
-      console.log(`وقایع ${hist ? hist.title : ''}: ${hist ? hist.entries.length : 0} مدخل پس از پالایش${blocked > 0 ? ` (${blocked} مدخل موضوعی حذف شد)` : ''} از ویکی‌پدیای فارسی`);
-    }
-    // ── رویدادهای جهانی همان روز (میلادی) — خواستهٔ کاربر ۱۶ نوامبر (نمونهٔ او:
-    //  «۱۶ نوامبر ۱۹۴۵؛ ایجاد یونسکو.») — واکشی از ویکی‌پدیای انگلیسی + ترجمهٔ دسته‌ای؛
-    //  شکست هر مرحله → بخش حذف (صادقانه). حافظهٔ همان روز: کلید «world:<تاریخ>» ──
-    const worldTd = tripleDateOf(histDayKey, dSettings.timezone, dSettings.qamariBasis);
-    const worldKey = `world:${histDayKey}`;
-    let worldEntries: DayHistoryEntry[] | null = dayHistoryFromCache(daily.dayHistoryCache, worldKey)?.entries ?? null;
-    if (!worldEntries) {
-      const world = await fetchWorldDayHistory(worldTd.keys.g).catch(() => null);
-      if (world && world.entries.length > 0) {
-        // ترجمهٔ وفادار دسته‌ای (رویدادهای تاریخی یک‌خطی‌اند) — بچ‌بندی ضد بن‌بست
-        const res = await summarizeBatchFa(world.entries.map((e) => e.text), { faithful: true, maxPerItem: 500 });
-        const faEntries: DayHistoryEntry[] = [];
-        res.fa.forEach((fa, i) => {
-          if (fa) faEntries.push({ year: world.entries[i]!.year, text: fa, kind: 'event' });
-        });
-        if (faEntries.length > 0) {
-          worldEntries = faEntries;
-          daily.dayHistoryCache = pruneDayHistoryCache({ ...(daily.dayHistoryCache || {}), [worldKey]: { title: world.title, entries: faEntries, at: new Date().toISOString() } });
-          console.log(`رویدادهای جهانی ${world.title}: ${faEntries.length} مدخل ترجمه و ذخیره شد`);
-        } else {
-          console.warn('⚠️ ترجمهٔ رویدادهای جهانی ناموفق بود — بخش جهانی در پیام نمی‌آید (صادقانه)');
-        }
-      } else {
-        console.warn(`⚠️ رویدادهای جهانی ${worldTd.keys.g.m}/${worldTd.keys.g.d} دریافت نشد — بخش جهانی در پیام نمی‌آید (صادقانه)`);
-      }
-    }
-    const worldDayMonth = `${enToFaDigits(String(worldTd.keys.g.d))} ${EN_MONTHS_FA[worldTd.keys.g.m - 1] || ''}`.trim();
+    // وقایع تاریخی (ویکی‌پدیای فارسی/انگلیسی) — حذف کامل، خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶:
+    // «برای بخش وقایع فردا فقط وقایع تقویمی و مذهبی شهادت و ولادت و... داخل ایران و
+    //  روزهای بین‌المللی و جهانی اعلام بشن — دیگه وقایع غیرمهم رو حذف کن». بخش وقایع از
+    //  این پس همان بلوک مناسبت‌هاست (سفیدفهرست رسمی/مذهبی/جهانی در bot/daily.ts) و دیگر
+    //  هیچ واکشی/ترجمهٔ ویکی‌پدیایی در چرخهٔ پیام روزانه انجام نمی‌شود.
     const msg = await buildDailyMessage({
       kind, dateKey: pNow.dateKey, tz: dSettings.timezone, qamariBasis: dSettings.qamariBasis, city: dSettings.city,
       prayer: { lat: dSettings.lat, lon: dSettings.lon, method: dSettings.prayerMethod, fajrAngle: dSettings.fajrAngle, ishaAngle: dSettings.ishaAngle, maghribMinutes: dSettings.maghribMinutes, tz: dSettings.timezone },
       hadith: pick.hadith, image: img,
-      dayHistory: hist?.entries ?? null,
-      dayHistoryTitle: hist?.title,
-      worldHistory: worldEntries,
-      worldDayMonth,
       morningHour: dSettings.morningHour,
       eveningHour: dSettings.eveningHour,
     });

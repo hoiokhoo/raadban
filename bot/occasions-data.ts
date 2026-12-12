@@ -30,7 +30,7 @@ export const OCCASIONS: Occasion[] = [
   { cal: 'shamsi', m: 2, d: 25, title: 'بزرگداشت فردوسی و پاسداشت زبان فارسی', cat: 'official' },
   { cal: 'shamsi', m: 3, d: 14, title: 'رحلت امام خمینی (ره)', year: 1989, cat: 'official' },
   { cal: 'shamsi', m: 3, d: 15, title: 'قیام خونین ۱۵ خرداد', year: 1963, cat: 'official' },
-  { cal: 'shamsi', m: 4, d: 27, title: 'بزرگداشت حافظ شیرازی', cat: 'official' },
+  { cal: 'shamsi', m: 7, d: 20, title: 'بزرگداشت حافظ شیرازی', cat: 'official' }, // تصحیح ۱۲ دسامبر ۲۰۲۶: روز بزرگداشت حافظ ۲۰ مهر است نه ۲۷ تیر (ویکی‌پدیا «روز حافظ»)
   { cal: 'shamsi', m: 5, d: 30, title: 'بزرگداشت علامه محمدباقر مجلسی', cat: 'official' },
   { cal: 'shamsi', m: 6, d: 31, title: 'آغاز جنگ تحمیلی و هفتهٔ دفاع مقدس', year: 1980, cat: 'official' },
   { cal: 'shamsi', m: 6, d: 30, title: 'روز دولت و شهادت رجایی و باهنر', year: 1981, cat: 'official' },
@@ -59,10 +59,10 @@ export const OCCASIONS: Occasion[] = [
   { cal: 'qamari', m: 2, d: 30, title: 'شهادت امام رضا (ع) — آخر صفر', cat: 'religious' },
   { cal: 'qamari', m: 3, d: 8, title: 'شهادت امام حسن عسکری (ع) — آغاز امامت امام زمان (عج)', cat: 'religious' },
   { cal: 'qamari', m: 3, d: 17, title: 'میلاد پیامبر اکرم (ص) و امام جعفر صادق (ع) — هفتهٔ وحدت', cat: 'religious' },
-  { cal: 'qamari', m: 5, d: 10, title: 'شهادت حضرت فاطمه معصومه (س)', cat: 'religious' },
+  { cal: 'qamari', m: 4, d: 10, title: 'وفات حضرت فاطمه معصومه (س)', year: 201, cat: 'religious' }, // تصحیح ۱۲ دسامبر ۲۰۲۶: ۱۰ ربیع‌الثانی است نه ۱۰ جمادی‌الاول (تقویم رسمی — ویکی‌فقه/ویکی‌پدیا)
   { cal: 'qamari', m: 6, d: 20, title: 'میلاد حضرت فاطمه زهرا (س) — روز زن و مادر', cat: 'religious' },
   { cal: 'qamari', m: 7, d: 1, title: 'میلاد امام محمد باقر (ع)', cat: 'religious' },
-  { cal: 'qamari', m: 7, d: 3, title: 'شهادت امام موسی کاظم (ع)', cat: 'religious' },
+  { cal: 'qamari', m: 7, d: 3, title: 'شهادت امام علی النقی هادی (ع)', year: 254, cat: 'religious' }, // تصحیح ۱۲ دسامبر ۲۰۲۶: ۳ رجب شهادت امام هادی (ع) است؛ شهادت امام کاظم ۲۵ رجب (مدخل پایین)
   { cal: 'qamari', m: 7, d: 13, title: 'میلاد امام علی (ع) — روز پدر', cat: 'religious' },
   { cal: 'qamari', m: 7, d: 25, title: 'شهادت امام موسی کاظم (ع)', cat: 'religious' },
   { cal: 'qamari', m: 7, d: 27, title: 'مبعث حضرت رسول اکرم (ص)', cat: 'religious' },

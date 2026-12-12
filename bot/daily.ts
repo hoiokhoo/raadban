@@ -11,6 +11,13 @@
  *    ذکر روز رو بزار مثلا یا ارحم الراحمین یا لا اله الا الله یا ...» — ذکر روزِ هفته
  *    (چرخش هفت‌تایی ذکرهای مشهور) بلافاصله پس از حدیث، تنها و بی‌پیشوند می‌آید.
  *
+ * خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶ (بخش وقایع): «فقط وقایع تقویمی و مذهبی شهادت و ولادت و...
+ *  داخل ایران و روزهای بین‌المللی و جهانی اعلام بشن — دیگه وقایع غیرمهم رو حذف کن».
+ *  بنابراین: بلوک‌های «وقایع امروز/فردا در تاریخ» و «رویدادهای جهانی … در تاریخ» (ویکی‌پدیا)
+ *  کلًا از هر دو پیام حذف شدند و مناسبت‌ها هم فقط با سفیدفهرست ANNOUNCED_OCCASION_CATS
+ *  (رسمی/ملی و مذهبیِ ایران + روزهای جهانی) اعلام می‌شوند؛ وقایع تاریخی (مثل فرود بر ماه)
+ *  در بانک می‌مانند اما دیگر اعلام نمی‌شوند.
+ *
  * معماری: توابع خالص و تست‌پذیر + دو واکشی شبکه‌ای (تصویر ویکی‌مدیا). دفتر کل ربات =
  * فیلد daily از bot/state.json (هر چرخه در ریپو کامیت می‌شود — پس از ری‌استارت هم می‌ماند)؛
  * اپلیکیشن همین را به جدول‌های DailySettings/DailyRunLog/HadithUsage/DailyImageUsage آینه می‌کند.
@@ -19,20 +26,6 @@ import { HADITH_BANK, INFALLIBLES, type HadithEntry, type InfallibleKey } from '
 import { OCCASIONS, type Occasion, type OccasionCategory, type OccasionCalendar } from './occasions-data';
 import { tripleDateOf, shiftDateKey, type QamariBasis, type TripleDate } from './calendar';
 import { formatPrayerBlock, computePrayerTimes, type PrayerSettings, type PrayerTimesDay } from './prayer';
-import { formatDayHistoryBlock, type DayHistoryEntry } from './day-history';
-
-/** بلوک «رویدادهای جهانی در تاریخ» — نمونهٔ کاربر (۱۶ نوامبر ۲۰۲۶):
- *  «۱۶ نوامبر ۱۹۴۵؛ ایجاد یونسکو.» — مدخل‌ها باید از قبل فارسی‌شده باشند (caller ترجمه می‌کند). */
-export function formatWorldHistoryBlock(entries: DayHistoryEntry[], dayMonthFa: string, dayLabel: 'امروز' | 'فردا'): string {
-  if (!entries || entries.length === 0 || !dayMonthFa) return '';
-  const dm = dayMonthFa.replace(/[؛;.,]\s*$/, '').trim();
-  const L: string[] = [`<b>🌍 رویدادهای جهانی ${dayLabel} در تاریخ</b>`];
-  for (const e of entries.slice(0, 5)) {
-    const faYear = String(e.year).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-    L.push(`• ${dm} ${faYear}؛ ${e.text.length > 120 ? `${e.text.slice(0, 119)}…` : e.text}`);
-  }
-  return L.length > 1 ? L.join('\n') : '';
-}
 
 // ---------- قالب‌بندی متن ----------
 
@@ -168,6 +161,13 @@ export function bankStatus(usedHadithIds: Record<string, HadithUsage>): { total:
 
 const ORDER: OccasionCategory[] = ['official', 'religious', 'history-ir', 'world', 'history-world'];
 
+/** سفیدفهرست دسته‌های مجازِ اعلام — خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶: «فقط وقایع تقویمی و مذهبی
+ *  شهادت و ولادت و... داخل ایران و روزهای بین‌المللی و جهانی اعلام بشن — دیگه وقایع
+ *  غیرمهم رو حذف کن». رسمی/ملی و مذهبی = وقایع تقویمی و مذهبیِ داخل ایران؛ world = روزهای
+ *  بین‌المللی و جهانی. وقایع تاریخی ایران (history-ir) و جهان (history-world) — مثل فرود
+ *  انسان بر ماه یا آغاز جنگ جهانی دوم — در بانک می‌مانند اما دیگر اعلام نمی‌شوند. */
+export const ANNOUNCED_OCCASION_CATS: ReadonlySet<OccasionCategory> = new Set(['official', 'religious', 'world']);
+
 function faYear(n: number | undefined): string {
   if (!n) return '';
   // سال میلادی/شمسی/هجری هر سه با ارقام فارسی
@@ -178,11 +178,13 @@ export interface OccasionHit extends Occasion {
   calLabel: string;
 }
 
-/** مناسبت‌های یک روز سه‌تقویمی — بدون ساختگی؛ خالی بود یعنی واقعاً مناسبت ثبت‌شده‌ای نیست */
+/** مناسبت‌های مجازِ اعلامِ یک روز سه‌تقویمی — بدون ساختگی؛ خالی بود یعنی واقعاً مناسبت
+ *  ثبت‌شده‌ای نیست. فقط دسته‌های سفیدفهرست ANNOUNCED_OCCASION_CATS برمی‌گردند (۱۲ دسامبر). */
 export function matchOccasions(td: TripleDate): OccasionHit[] {
   const hits: OccasionHit[] = [];
   const calLabel: Record<OccasionCalendar, string> = { shamsi: 'شمسی', qamari: 'قمری', miladi: 'میلادی' };
   for (const o of OCCASIONS) {
+    if (!ANNOUNCED_OCCASION_CATS.has(o.cat)) continue; // وقایع تاریخی اعلام نمی‌شوند (خواستهٔ ۱۲ دسامبر)
     const k = o.cal === 'shamsi' ? td.keys.j : o.cal === 'qamari' ? td.keys.h : td.keys.g;
     if (k.m === o.m && k.d === o.d) hits.push({ ...o, calLabel: calLabel[o.cal] });
   }
@@ -191,16 +193,18 @@ export function matchOccasions(td: TripleDate): OccasionHit[] {
 
 /** بلوک مناسبت‌ها — فهرست ساده و بی‌برچسب (خواستهٔ کاربر: «برچسب‌ها رو حذف کن»)
  *  خواستهٔ کاربر ۱۲ نوامبر ۲۰۲۶: «اگر مناسبتی نیست اینو نزار» — خالی → رشتهٔ خالی؛
- *  کل بخش از پیام حذف می‌شود (نه خط «در بانک نیست»). ترتیب: رسمی/ملی، مذهبی، تاریخی ایران، جهانی.
- *  روزهای بین‌المللی (هالووین، کریسمس، روز جهانی زن و…) هم در بانک هستند و در روز خودشان می‌آیند. */
+ *  کل بخش از پیام حذف می‌شود (نه خط «در بانک نیست»). فقط دسته‌های سفیدفهرست اعلام
+ *  می‌شوند (۱۲ دسامبر): رسمی/ملی، مذهبی، روزهای جهانی. ترتیب: رسمی/ملی، مذهبی، جهانی. */
 export function formatOccasionsBlock(hits: OccasionHit[], dayLabel: 'امروز' | 'فردا', compact = false): string {
   if (hits.length === 0) return '';
   const L: string[] = [`<b>🎉 مناسبت‌های ${dayLabel}</b>`];
-  const ordered = [...hits].sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat));
+  const ordered = [...hits]
+    .filter((h) => ANNOUNCED_OCCASION_CATS.has(h.cat)) // وقایع تاریخی هرگز اعلام نمی‌شوند (۱۲ دسامبر)
+    .sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat));
   for (const h of ordered.slice(0, compact ? 6 : 10)) {
     L.push(`• ${xmlEsc(h.title)}${faYear(h.year)}`);
   }
-  return L.join('\n');
+  return L.length > 1 ? L.join('\n') : '';
 }
 
 // ---------- تصویر روز طبیعت — ویکی‌مدیا (مجوزدار، بدون کلید) ----------
@@ -419,9 +423,10 @@ function hadithBlock(h: HadithEntry): string {
  *  و خط منبع تصویر از پیام حذف شد — پیام مستقیم با بسم‌الله آغاز می‌شود و ثبت منبع/مجوز
  *  تصویر فقط در لاگ و state انجام می‌شود. مناسبت نبود → بخش مناسبت‌ها کلًا نمی‌آید.
  *  خواستهٔ ۲۰ نوامبر (ششم): بلافاصله پس از حدیث، «ذکر روز» — تنها، بدون هیچ پیشوند/پسوندی
- *  («بدون قبل و بعد») — می‌آید؛ چرخش هفت‌تایی (dayDhikr). */
-export function buildMorningMessage(ctx: DailyContext & { today: TripleDate; occasions: OccasionHit[]; dayHistory?: DayHistoryEntry[] | null; dayHistoryTitle?: string; worldHistory?: DayHistoryEntry[] | null; worldDayMonth?: string }): DailyMessage {
-  const { today, occasions, hadith, image, dayHistory, dayHistoryTitle, worldHistory, worldDayMonth, dateKey } = ctx;
+ *  («بدون قبل و بعد») — می‌آید؛ چرخش هفت‌تایی (dayDhikr).
+ *  ۱۲ دسامبر: بلوک وقایع تاریخی (ویکی‌پدیا) حذف شد — فقط مناسبت‌های تقویمی/مذهبی/جهانی. */
+export function buildMorningMessage(ctx: DailyContext & { today: TripleDate; occasions: OccasionHit[] }): DailyMessage {
+  const { today, occasions, hadith, image, dateKey } = ctx;
   const L: string[] = [
     `<b>${BISMILLAH}</b>`,
     '',
@@ -437,13 +442,8 @@ export function buildMorningMessage(ctx: DailyContext & { today: TripleDate; occ
   );
   const occ = formatOccasionsBlock(occasions, 'امروز');
   if (occ) L.push('', occ);
-  // وقایع روز در تاریخ (ویکی‌پدیا) — خواستهٔ کاربر ۱۲ نوامبر ۲۰۲۶: جامع‌سازی بخش وقایع روز؛
-  // خالی (شکست واکشی یا بی‌ثبت‌وقعه) → کل بخش حذف می‌شود، هیچ ساختگی
-  // ۱۶ نوامبر ۲۰۲۶: قالب کامل «۲۵ آبان ۱۲۹۳؛ …» + بخش رویدادهای جهانی (نمونهٔ کاربر)
-  const hist = formatDayHistoryBlock(dayHistory || [], 'امروز', dayHistoryTitle);
-  if (hist) L.push('', hist);
-  const world = formatWorldHistoryBlock(worldHistory || [], worldDayMonth || '', 'امروز');
-  if (world) L.push('', world);
+  // وقایع تاریخی (ویکی‌پدیا) — حذف کامل (خواستهٔ کاربر ۱۲ دسامبر: «دیگه وقایع غیرمهم رو حذف کن»)؛
+  // بخش وقایع از این پس فقط وقایع تقویمی/مذهبی/جهانی یعنی همان بلوک مناسبت‌هاست.
   const text = L.join('\n');
   const msg: DailyMessage = { text };
   if (image) {
@@ -453,12 +453,14 @@ export function buildMorningMessage(ctx: DailyContext & { today: TripleDate; occ
   return msg;
 }
 
-/** پیام شبانگاهی — تاریخِ «فردا» + مناسبت‌های فردا + اوقات شرعی فردا؛
+/** پیام شبانگاهی — تاریخِ «فردا» + مناسبت‌های مجازِ فردا + اوقات شرعی فردا؛
  *  عکس شبانه به‌صورت «کپشن همین پیام» می‌چسبد نه خبر جداگانه (خواستهٔ کاربر ۱۲ نوامبر ۲۰۲۶).
  *  خواستهٔ ۲۰ نوامبر (ششم): «بسم الله الرحمن الرحیم در بالای حدیث ارسالی شب رو حذف کن بجاش
- *  بزار اللهم صل علی محمد و آل محمد و عجل فرجهم» — سربرگ شب صلوت است، نه بسم‌الله. */
-export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; tomorrowOccasions: OccasionHit[]; dayHistory?: DayHistoryEntry[] | null; dayHistoryTitle?: string; worldHistory?: DayHistoryEntry[] | null; worldDayMonth?: string; prayerTimes: PrayerTimesDay | null }): DailyMessage {
-  const { tomorrow, tomorrowOccasions, hadith, image, prayerTimes, city, dayHistory, dayHistoryTitle, worldHistory, worldDayMonth } = ctx;
+ *  بزار اللهم صل علی محمد و آل محمد و عجل فرجهم» — سربرگ شب صلوت است، نه بسم‌الله.
+ *  ۱۲ دسامبر: بلوک‌های «وقایع فردا در تاریخ» و «رویدادهای جهانی فردا در تاریخ» حذف شدند —
+ *  بخش «وقایع فردا» از این پس همان مناسبت‌های تقویمی/مذهبی/جهانی است (سفیدفهرست). */
+export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; tomorrowOccasions: OccasionHit[]; prayerTimes: PrayerTimesDay | null }): DailyMessage {
+  const { tomorrow, tomorrowOccasions, hadith, image, prayerTimes, city } = ctx;
   const L: string[] = [
     `<b>${SALAWAT}</b>`,
     '',
@@ -468,11 +470,6 @@ export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; 
   ];
   const occ = formatOccasionsBlock(tomorrowOccasions, 'فردا', true);
   if (occ) L.push('', occ);
-  // وقایع فردا در تاریخ — هم‌تراز با مناسبت‌های فردا؛ خالی → حذف کل بخش (صادقانه)
-  const hist = formatDayHistoryBlock(dayHistory || [], 'فردا', dayHistoryTitle);
-  if (hist) L.push('', hist);
-  const world = formatWorldHistoryBlock(worldHistory || [], worldDayMonth || '', 'فردا');
-  if (world) L.push('', world);
   if (prayerTimes) {
     L.push('', formatPrayerBlock(prayerTimes, city, tomorrow.shamsi));
   } else {
@@ -497,14 +494,6 @@ export async function buildDailyMessage(input: {
   prayer: PrayerSettings;
   hadith: HadithEntry;
   image: NatureImage | null;
-  /** وقایع روز در تاریخ — صبح: امروز، شب: فردا (caller واکشی می‌کند)؛ خالی/ناموفق → بخش حذف */
-  dayHistory?: DayHistoryEntry[] | null;
-  /** عنوان روز خورشیدی («۲۵ آبان») — برای قالب کامل «۲۵ آبان ۱۲۹۳؛ …» */
-  dayHistoryTitle?: string;
-  /** رویدادهای جهانی همان روز (میلادی) — از پیش فارسی‌شده؛ خالی → بخش حذف */
-  worldHistory?: DayHistoryEntry[] | null;
-  /** برچسب روز ماه میلادی («۱۶ نوامبر») برای بلوک جهانی */
-  worldDayMonth?: string;
   /** ساعت تنظیمی پیام — فقط برای خط پایانی */
   morningHour?: string;
   eveningHour?: string;

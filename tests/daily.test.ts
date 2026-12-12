@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { tripleDateOf, shiftDateKey, dateKeyOf, weekdayFaOf } from '../bot/calendar';
 import { HADITH_BANK, INFALLIBLES } from '../bot/hadiths-data';
 import { OCCASIONS } from '../bot/occasions-data';
-import { pickHadith, isSemanticDuplicate, normalizeHadithArabic, bankStatus, matchOccasions, formatOccasionsBlock, pickNatureFromCommons, buildDailyMessage, BISMILLAH, SALAWAT, DAILY_DHIKR, dayDhikr, faDigits, type HadithUsage } from '../bot/daily';
+import { pickHadith, isSemanticDuplicate, normalizeHadithArabic, bankStatus, matchOccasions, formatOccasionsBlock, pickNatureFromCommons, buildDailyMessage, ANNOUNCED_OCCASION_CATS, BISMILLAH, SALAWAT, DAILY_DHIKR, dayDhikr, faDigits, type HadithUsage, type OccasionHit } from '../bot/daily';
 import { computePrayerTimes, validatePrayerTimes, faClock, type PrayerTimesDay } from '../bot/prayer';
 import { shouldFlushBundle, buildBundleChunks, type BundleItem } from '../bot/bundle';
 import { mergeCarStore, featuredCarsFromStore, CAR_FEATURED } from '../bot/market';
@@ -140,6 +140,34 @@ describe('مناسبت‌ها و وقایع تاریخی', () => {
   test('بلوک مناسبت خالی → کل بخش حذف می‌شود (خواستهٔ کاربر: «اگر مناسبتی نیست اینو نزار»)', () => {
     const block = formatOccasionsBlock([], 'امروز');
     expect(block).toBe('');
+  });
+  test('سفیدفهرست اعلام (خواستهٔ ۱۲ دسامبر ۲۰۲۶) — وقایع تاریخی جهان مثل فرود بر ماه دیگر اعلام نمی‌شوند', () => {
+    // ۲۰ ژوئیهٔ 2026 = ۲۹ تیر — در بانک فقط «فرود انسان بر ماه — مأموریت آپولو ۱۱» (history-world) است
+    const td = tripleDateOf('2026-07-20', 'Asia/Tehran', 'umalqura');
+    const hits = matchOccasions(td);
+    expect(hits.every((h) => ANNOUNCED_OCCASION_CATS.has(h.cat))).toBe(true);
+    expect(hits.some((h) => h.title.includes('ماه'))).toBe(false);
+    // بلوک با hits خام شامل واقعهٔ تاریخی هم فقط مجازها را نشان می‌دهد
+    const raw: OccasionHit[] = [
+      { cal: 'miladi', m: 7, d: 20, title: 'فرود انسان بر ماه — مأموریت آپولو ۱۱', year: 1969, cat: 'history-world', calLabel: 'میلادی' },
+      { cal: 'qamari', m: 1, d: 10, title: 'عاشورای حسینی — شهادت امام حسین (ع)', year: 680, cat: 'religious', calLabel: 'قمری' },
+    ];
+    const block = formatOccasionsBlock(raw, 'فردا', true);
+    expect(block).toContain('عاشورا');
+    expect(block).not.toContain('ماه');
+  });
+  test('مناسبت مذهبی قمری (شهادت/ولادت) در سفیدفهرست اعلام می‌ماند — ۱۰ محرم عاشورا', () => {
+    const tdAshura = {
+      dateKey: '2026-07-04',
+      weekdayFa: 'شنبه',
+      shamsi: '۲۹ تیر ۱۴۰۵',
+      qamari: '۱۰ محرم ۱۴۴۸',
+      miladi: '۴ ژوئیهٔ ۲۰۲۶',
+      keys: { j: { y: 1405, m: 4, d: 29 }, h: { y: 1448, m: 1, d: 10 }, g: { y: 2026, m: 7, d: 4 } },
+      qamariBasis: 'umalqura' as const,
+    };
+    const hits = matchOccasions(tdAshura);
+    expect(hits.some((h) => h.cat === 'religious' && h.title.includes('عاشورا'))).toBe(true);
   });
   test('بانک مناسبت خالی نمانده (پوشش رسمی/مذهبی/تاریخی)', () => {
     expect(OCCASIONS.filter((o) => o.cat === 'official').length).toBeGreaterThanOrEqual(15);

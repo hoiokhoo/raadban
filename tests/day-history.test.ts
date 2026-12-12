@@ -5,7 +5,9 @@
  *
  * پوشش: عنوان صفحهٔ روز، پارسر متن ویکی (رویدادها/زادروزها/درگذشت‌ها، پانویس، مدخل بی‌سال،
  * بخش «درگذشتگان»)، فرمت‌کنندهٔ بلوک (پیشوند زادروز/درگذشت، سقف‌ها، خالی → حذف)،
- * و پیوند با پیام صبحگاهی/شبانگاهی.
+ * و حافظهٔ روزانه. توابع این ماژول «خفته» می‌مانند: ۱۲ دسامبر ۲۰۲۶ بخش وقایع تاریخی به
+ * خواستهٔ کاربر کلًا از پیام‌های روزانه حذف شد («دیگه وقایع غیرمهم رو حذف کن») — پارسر و
+ * فرمت‌کننده با تست‌های خالص خود می‌مانند تا در صورت بازگشت بخش، همان‌قدر معتبر باشند.
  */
 import { describe, expect, test } from 'bun:test';
 import { faWikiDayTitle, parseFaWikiDayWikitext, formatDayHistoryBlock, cleanWikiText, dayHistoryApiUrl, pruneDayHistoryCache, dayHistoryFromCache, JALALI_MONTHS, type DayHistoryEntry, type DayHistoryCacheEntry } from '../bot/day-history';
@@ -229,45 +231,25 @@ describe('حافظهٔ وقایع روز (ضد فشار به ویکی‌پدیا
   });
 });
 
-describe('پیوند وقایع با پیام صبحگاهی/شبانگاهی', () => {
+describe('پیوند وقایع با پیام روزانه — حذف کامل بخش (خواستهٔ ۱۲ دسامبر ۲۰۲۶)', () => {
   const hadith = HADITH_BANK[0];
   const prayer = { lat: 35.6892, lon: 51.389, method: 'tehran' as const, fajrAngle: 17.7, ishaAngle: 14, maghribMinutes: 15, tz: 'Asia/Tehran' };
   const base = { dateKey: '2026-11-12', tz: 'Asia/Tehran', qamariBasis: 'umalqura' as const, city: 'تهران', image: null, prayer, hadith };
-  test('پیام صبحگاهی با وقایع — بلوک بعد از تاریخ و مناسبت‌ها می‌آید', async () => {
-    const msg = await buildDailyMessage({
-      ...base,
-      kind: 'morning',
-      dayHistory: [
-        { year: 1320, text: 'اشغال ایران توسط متفقین در جنگ جهانی دوم', kind: 'event' },
-        { year: 1276, text: 'نیما یوشیج، پدر شعر نوی فارسی', kind: 'birth' },
-      ],
-    });
-    expect(msg.text.startsWith(`<b>${BISMILLAH}</b>`)).toBe(true);
-    expect(msg.text).toContain('📜 وقایع امروز در تاریخ');
-    expect(msg.text).toContain('• ۱۳۲۰؛ اشغال ایران توسط متفقین در جنگ جهانی دوم');
-    // زادروز چهره‌ها هرگز (خواستهٔ ۲۰ نوامبر)
-    expect(msg.text).not.toContain('نیما یوشیج');
-    expect(msg.text.indexOf('امروز')).toBeLessThan(msg.text.indexOf('اشغال ایران'));
-  });
-  test('پیام صبحگاهی بدون وقایع — بلوک کلًا حذف می‌شود (خواستهٔ کاربر: نبود → بخش ارسال نشود)', async () => {
+  test('پیام صبحگاهی دیگر هیچ بلوک وقایع تاریخی ندارد — «دیگه وقایع غیرمهم رو حذف کن»', async () => {
     const msg = await buildDailyMessage({ ...base, kind: 'morning' });
-    expect(msg.text).not.toContain('وقایع');
+    expect(msg.text.startsWith(`<b>${BISMILLAH}</b>`)).toBe(true);
+    expect(msg.text).not.toContain('وقایع امروز در تاریخ');
+    expect(msg.text).not.toContain('رویدادهای جهانی');
+    expect(msg.text).not.toContain('📜');
+    expect(msg.text).not.toContain('🌍');
     expect(msg.text).not.toContain('undefined');
   });
-  test('پیام شبانگاهی — وقایعِ فردا با برچسب فردا + اوقات شرعی', async () => {
-    const msg = await buildDailyMessage({
-      ...base,
-      kind: 'evening',
-      dayHistory: [
-        { year: 1396, text: 'زمین‌لرزه ازگله', kind: 'event' },
-        { year: 1381, text: 'مهدی باقری، بازیکن', kind: 'birth' },
-      ],
-    });
+  test('پیام شبانگاهی هم بدون بلوک وقایع — برچسب فردا و اوقات شرعی سر جایشان', async () => {
+    const msg = await buildDailyMessage({ ...base, kind: 'evening' });
     expect(msg.text).toContain('فردا: جمعه');
-    expect(msg.text).toContain('📜 وقایع فردا در تاریخ');
-    expect(msg.text).toContain('• ۱۳۹۶؛ زمین‌لرزه ازگله');
-    // زادروز بازیکنان هرگز (خواستهٔ ۲۰ نوامبر: «اصلا تولد و فوت شاعران و بازیگران و هنرمندان و ... نمیخوام»)
-    expect(msg.text).not.toContain('مهدی باقری');
+    expect(msg.text).not.toContain('وقایع فردا در تاریخ');
+    expect(msg.text).not.toContain('رویدادهای جهانی');
+    expect(msg.text).not.toContain('📜');
     expect(msg.text).toContain('اوقات شرعی فردا');
   });
 });

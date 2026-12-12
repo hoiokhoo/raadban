@@ -41,6 +41,7 @@ export const OCCASIONS: Occasion[] = [
   { cal: 'shamsi', m: 9, d: 1, title: 'روز نیروی انتظامی', cat: 'official' },
   { cal: 'shamsi', m: 9, d: 16, title: 'روز دانشجو', year: 1953, cat: 'official' },
   { cal: 'shamsi', m: 9, d: 25, title: 'روز پژوهش', cat: 'official' },
+  { cal: 'shamsi', m: 10, d: 1, title: 'شب یلدا — بلندترین شب سال', cat: 'official' },
   { cal: 'shamsi', m: 10, d: 9, title: 'روز همدلی ملت و رهبری (۹ دی)', year: 2009, cat: 'official' },
   { cal: 'shamsi', m: 10, d: 20, title: 'روز قاصدک؟ — حذف شود', cat: 'official' }, // نگهبان خطا — حذف در پایین
   { cal: 'shamsi', m: 11, d: 12, title: 'بازگشت امام خمینی به ایران و آغاز دههٔ فجر', year: 1979, cat: 'official' },

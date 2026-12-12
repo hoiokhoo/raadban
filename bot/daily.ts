@@ -179,11 +179,12 @@ export interface OccasionHit extends Occasion {
 }
 
 /** مناسبت‌های مجازِ اعلامِ یک روز سه‌تقویمی — بدون ساختگی؛ خالی بود یعنی واقعاً مناسبت
- *  ثبت‌شده‌ای نیست. فقط دسته‌های سفیدفهرست ANNOUNCED_OCCASION_CATS برمی‌گردند (۱۲ دسامبر). */
-export function matchOccasions(td: TripleDate): OccasionHit[] {
+ *  ثبت‌شده‌ای نیست. فقط دسته‌های سفیدفهرست ANNOUNCED_OCCASION_CATS برمی‌گردند (۱۲ دسامبر).
+ *  فهرست مناسبت‌ها پارامتر اختیاری است (پیش‌فرض بانک) — برای آزمون با بانک ساختگی. */
+export function matchOccasions(td: TripleDate, occasions: readonly Occasion[] = OCCASIONS): OccasionHit[] {
   const hits: OccasionHit[] = [];
   const calLabel: Record<OccasionCalendar, string> = { shamsi: 'شمسی', qamari: 'قمری', miladi: 'میلادی' };
-  for (const o of OCCASIONS) {
+  for (const o of occasions) {
     if (!ANNOUNCED_OCCASION_CATS.has(o.cat)) continue; // وقایع تاریخی اعلام نمی‌شوند (خواستهٔ ۱۲ دسامبر)
     const k = o.cal === 'shamsi' ? td.keys.j : o.cal === 'qamari' ? td.keys.h : td.keys.g;
     if (k.m === o.m && k.d === o.d) hits.push({ ...o, calLabel: calLabel[o.cal] });
@@ -205,6 +206,67 @@ export function formatOccasionsBlock(hits: OccasionHit[], dayLabel: 'امروز'
     L.push(`• ${xmlEsc(h.title)}${faYear(h.year)}`);
   }
   return L.length > 1 ? L.join('\n') : '';
+}
+
+// ---------- روزشمار تا اولین مناسبت ایرانی/اسلامی پیش‌رو ----------
+
+/** دسته‌های مجاز روزشمار — خواستهٔ کاربر ۱۳ دسامبر ۲۰۲۶: «یه روزشمار تا اولین واقعهٔ
+ *  تقویمی ایرانی اسلامی هم باشه — مثلا ... روز مانده تا شب یلدا یا روز پدر و تولد
+ *  امام علی ع». فقط رسمی/ملی و مذهبی (تقویم ایرانی و اسلامی)؛ روزهای جهانی (world)
+ *  و وقایع تاریخی در روزشمار نمی‌آیند — آن‌ها فقط در بلوک مناسبت‌های همان روز اعلام می‌شوند. */
+const COUNTDOWN_CATS: ReadonlySet<OccasionCategory> = new Set(['official', 'religious']);
+
+/** عنوان پیوستهٔ روزشمار — چند مناسبت هم‌روز: «A و B» یا «A، B و C» (تقسم فارسی) */
+export function countdownTitle(hits: OccasionHit[]): string {
+  const titles = [...hits]
+    .filter((h) => COUNTDOWN_CATS.has(h.cat))
+    .sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat))
+    .map((h) => h.title);
+  if (titles.length === 0) return '';
+  if (titles.length === 1) return titles[0] || '';
+  return `${titles.slice(0, -1).join('، ')} و ${titles[titles.length - 1]}`;
+}
+
+export interface OccasionCountdown {
+  /** فاصله تا مناسبت از «امروزِ» پیام شبانه (شبِ ارسال) — همیشه ≥ ۲ */
+  days: number;
+  /** عنوان‌های پیوستهٔ مناسبت(های) هدف */
+  title: string;
+  /** مناسبت‌های همان روزِ هدف (برای نمایش/آزمون) */
+  hits: OccasionHit[];
+}
+
+/** روزشمار تا اولین مناسبت ایرانی/اسلامی پیش‌رو (خواستهٔ کاربر ۱۳ دسامبر ۲۰۲۶).
+ *  - از پس‌فردا آغاز می‌شود (k=۲): مناسبتِ خودِ فردا همان‌جا در «مناسبت‌های فردا»
+ *    اعلام شده و تکرار در روزشمار ندارد — پس فاصله همیشه ≥ ۲ روز است.
+ *  - روزبه‌روز با تاریخ سه‌تقویمی واقعی پیش می‌رود (شمسی/قمری/میلادی هم‌زمان)؛
+ *    پس مناسبت‌های قمری مثل ۱۳ رجب هم درست پیدا می‌شوند.
+ *  - تا افق ۴۰۰ روزی می‌گردد؛ هیچ → null (هیچ عدد ساختگی نمایش داده نمی‌شود).
+ *  - فهرست مناسبت‌ها پارامتر اختیاری است (پیش‌فرض بانک) — برای آزمون با بانک ساختگی. */
+export function nextIranianOccasionCountdown(
+  todayKey: string,
+  tz: string,
+  qamariBasis: QamariBasis,
+  horizon = 400,
+  occasions: readonly Occasion[] = OCCASIONS,
+): OccasionCountdown | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(todayKey)) return null;
+  // اعتبارسنجی واقعی تاریخ — «2026-13-99» الگو را رد می‌کند اما تاریخ نیست؛ برگشتِ سرٔ تاریخ یعنی نامعتبر
+  const [yy, mm, dd] = todayKey.split('-').map(Number);
+  const probe = new Date(Date.UTC(yy, mm - 1, dd));
+  if (probe.getUTCFullYear() !== yy || probe.getUTCMonth() !== mm - 1 || probe.getUTCDate() !== dd) return null;
+  for (let k = 2; k <= horizon; k++) {
+    const td = tripleDateOf(shiftDateKey(todayKey, k), tz, qamariBasis);
+    const hits = matchOccasions(td, occasions).filter((h) => COUNTDOWN_CATS.has(h.cat));
+    if (hits.length > 0) return { days: k, hits, title: countdownTitle(hits) };
+  }
+  return null;
+}
+
+/** خط روزشمار پیام شبانگاهی — «⏳ N روز مانده تا ...» با ارقام فارسی */
+export function formatCountdownLine(cd: OccasionCountdown | null): string {
+  if (!cd || !cd.title) return '';
+  return `⏳ <b>${xmlEsc(faDigits(String(cd.days)))} روز مانده تا ${xmlEsc(cd.title)}</b>`;
 }
 
 // ---------- تصویر روز طبیعت — ویکی‌مدیا (مجوزدار، بدون کلید) ----------
@@ -458,9 +520,13 @@ export function buildMorningMessage(ctx: DailyContext & { today: TripleDate; occ
  *  خواستهٔ ۲۰ نوامبر (ششم): «بسم الله الرحمن الرحیم در بالای حدیث ارسالی شب رو حذف کن بجاش
  *  بزار اللهم صل علی محمد و آل محمد و عجل فرجهم» — سربرگ شب صلوت است، نه بسم‌الله.
  *  ۱۲ دسامبر: بلوک‌های «وقایع فردا در تاریخ» و «رویدادهای جهانی فردا در تاریخ» حذف شدند —
- *  بخش «وقایع فردا» از این پس همان مناسبت‌های تقویمی/مذهبی/جهانی است (سفیدفهرست). */
-export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; tomorrowOccasions: OccasionHit[]; prayerTimes: PrayerTimesDay | null }): DailyMessage {
-  const { tomorrow, tomorrowOccasions, hadith, image, prayerTimes, city } = ctx;
+ *  بخش «وقایع فردا» از این پس همان مناسبت‌های تقویمی/مذهبی/جهانی است (سفیدفهرست).
+ *  ۱۳ دسامبر: درست زیر بلوک وقایع فردا، «روزشمار» تا اولین مناسبت ایرانی/اسلامی پیش‌رو
+ *  (خواستهٔ کاربر: «مثلا ... روز مانده تا شب یلدا یا روز پدر و تولد امام علی ع»)؛
+ *  مناسبتِ خودِ فردا تکرار نمی‌شود (روزشمار از پس‌فردا می‌شمارد) و نبودِ مناسبتِ نزدیک
+ *  یعنی بدون خط روزشمار — هیچ عدد ساختگی. */
+export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; tomorrowOccasions: OccasionHit[]; prayerTimes: PrayerTimesDay | null; countdown?: OccasionCountdown | null }): DailyMessage {
+  const { tomorrow, tomorrowOccasions, hadith, image, prayerTimes, city, countdown } = ctx;
   const L: string[] = [
     `<b>${SALAWAT}</b>`,
     '',
@@ -470,6 +536,8 @@ export function buildEveningMessage(ctx: DailyContext & { tomorrow: TripleDate; 
   ];
   const occ = formatOccasionsBlock(tomorrowOccasions, 'فردا', true);
   if (occ) L.push('', occ);
+  const cd = formatCountdownLine(countdown ?? null);
+  if (cd) L.push('', cd);
   if (prayerTimes) {
     L.push('', formatPrayerBlock(prayerTimes, city, tomorrow.shamsi));
   } else {
@@ -502,8 +570,9 @@ export async function buildDailyMessage(input: {
   if (input.kind === 'morning') {
     return buildMorningMessage({ ...input, today: td, occasions: matchOccasions(td) });
   }
-  // شب: تاریخ فردا
+  // شب: تاریخ فردا + روزشمار تا اولین مناسبت ایرانی/اسلامی پس از فردا (خواستهٔ ۱۳ دسامبر)
   const tomorrow = tripleDateOf(shiftDateKey(input.dateKey, 1), input.tz, input.qamariBasis);
   const pt = computePrayerTimes(shiftDateKey(input.dateKey, 1), input.prayer);
-  return buildEveningMessage({ ...input, tomorrow, tomorrowOccasions: matchOccasions(tomorrow), prayerTimes: pt });
+  const countdown = nextIranianOccasionCountdown(input.dateKey, input.tz, input.qamariBasis);
+  return buildEveningMessage({ ...input, tomorrow, tomorrowOccasions: matchOccasions(tomorrow), prayerTimes: pt, countdown });
 }

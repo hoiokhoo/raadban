@@ -102,36 +102,57 @@ export function fallbackOutlook(catRows: InfoCatRow[]): string[] {
 
 // ---------- خبرهای نمایشی ----------
 
+/** متن پس از تیتر — لایهٔ متنی پنل بدون تکرار تیتر؛ خالی → undefined. خالص. */
+function bodyAfterHeadline(text: string, headline: string[]): string | undefined {
+  const body = factLine(text, 190);
+  const head = (headline || []).join(' ').trim();
+  if (!body || !head) return body || undefined;
+  const probe = head.slice(0, 24);
+  if (!body.startsWith(probe)) return body;
+  const cut = body.lastIndexOf(' ', head.length + 2);
+  const rest = cut > 0 ? body.slice(cut).trim() : '';
+  return rest.length >= 24 ? rest : undefined;
+}
+
 /** از رویدادهای امتیازخوردهٔ نوبت — رتبه + تیتر چیده + ساعت/روز تهران. خالص. */
 export function storiesFromScored(scored: ScoredDigestEvent[], max = SHIFT_MAX_STORIES): InfoStory[] {
-  return (scored || []).slice(0, max).map((s, i) => ({
-    rank: i + 1,
-    headline: digestHeadlineLines(s.text, 3),
-    cat: s.cat,
-    score: s.score,
-    hhmm: s.hhmm || tehranHmOf(s.at || ''),
-    at: s.at || '',
-    source: s.source || (s.sources || [])[0] || 'رصدبان',
-    sourcesN: Array.isArray(s.sources) ? new Set(s.sources.filter((x) => x && x.trim())).size : 0,
-    verified: s.verified === true,
-    dayLabel: undefined,
-  }));
+  return (scored || []).slice(0, max).map((s, i) => {
+    const headline = digestHeadlineLines(s.text, 3);
+    return {
+      rank: i + 1,
+      headline,
+      body: bodyAfterHeadline(s.text, headline),
+      cat: s.cat,
+      score: s.score,
+      hhmm: s.hhmm || tehranHmOf(s.at || ''),
+      at: s.at || '',
+      source: s.source || (s.sources || [])[0] || 'رصدبان',
+      sources: Array.isArray(s.sources) ? s.sources.filter((x) => x && x.trim()) : s.source ? [s.source] : [],
+      sourcesN: Array.isArray(s.sources) ? new Set(s.sources.filter((x) => x && x.trim())).size : 0,
+      verified: s.verified === true,
+      dayLabel: undefined,
+    };
+  });
 }
 
 /** از خبرهای آرشیوِ ادغام‌شده (تجمیعی) — رتبه از امتیاز نهایی. خالص. */
 export function storiesFromArchive(all: ArchivedStory[], max = AGG_MAX_STORIES): InfoStory[] {
-  return (all || []).slice(0, max).map((s, i) => ({
-    rank: i + 1,
-    headline: digestHeadlineLines(s.text, 3),
-    cat: s.cat,
-    score: s.score || 0,
-    hhmm: tehranHmOf(s.at || ''),
-    at: s.at || '',
-    source: s.source || 'رصدبان',
-    sourcesN: s.sourcesN || 0,
-    verified: s.verified === true,
-    dayLabel: s.at ? dayLabelOf(s.at) : undefined,
-  }));
+  return (all || []).slice(0, max).map((s, i) => {
+    const headline = digestHeadlineLines(s.text, 3);
+    return {
+      rank: i + 1,
+      headline,
+      body: bodyAfterHeadline(s.text, headline),
+      cat: s.cat,
+      score: s.score || 0,
+      hhmm: tehranHmOf(s.at || ''),
+      at: s.at || '',
+      source: s.source || 'رصدبان',
+      sourcesN: s.sourcesN || 0,
+      verified: s.verified === true,
+      dayLabel: s.at ? dayLabelOf(s.at) : undefined,
+    };
+  });
 }
 
 // ---------- پنل‌های موضوعی (بخش ۳ ساختار) ----------

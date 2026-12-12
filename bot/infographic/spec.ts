@@ -80,6 +80,8 @@ export interface InfoStory {
   rank: number;
   /** تیتر کوتاه — چیده‌شده با wrapFaFull (≤۳ خط × ۴۰ نویسه) */
   headline: string[];
+  /** متن خبر (برش‌خورده) — لایهٔ متنی پنل؛ اختیاری */
+  body?: string;
   /** دستهٔ خبری — رنگ/صحنهٔ اختصاصی */
   cat: CatKey;
   /** امتیاز نهایی ۰..۱۰۰ */
@@ -90,6 +92,8 @@ export interface InfoStory {
   at: string;
   /** منبع اصلی */
   source: string;
+  /** همهٔ منابع مستقل (نوبت) — برای خط «به‌روایت» در صفحهٔ تحولات */
+  sources?: string[];
   /** شمار منابع مستقل */
   sourcesN: number;
   /** تیک راستی‌آزمایی چندمنبعی */

@@ -1,29 +1,32 @@
 /**
- * 🖋 قالب‌های صفحهٔ اینفوگرافیک — ساختار استاندارد شش‌بخشی پرامپت استاد (بند ۴):
- *  سربرگ (لوگو/نام/عنوان/تاریخ/ساعت/شناسه/نسخه) • نکات کلیدی (جلد) • مهم‌ترین تحولات
- *  (رتبه + صحنهٔ اختصاصی + تیتر + منبع/ساعت + متر اهمیت) • تحلیل موضوعات (پنل‌های مستقل)
- *  • داده‌ها و اعداد (کاشی + نمودار میله + ریتم + منابع برتر) • چشم‌انداز + منابع.
+ * 🖋 قالب‌های صفحهٔ اینفوگرافیک — بازطراحی ۱۳ دسامبر ۲۰۲۶ «به سبک این عکس»:
+ * پوستر تحریریه‌ای تصویرسازی‌شده — سربرگ سرمه‌ای با قطب‌نما و نوار تاریخ طلایی،
+ * نوار «در جریان»، بنر تحلیل آبی، پنل‌های کرم با نوار رنگ دسته و تصویرسازی اختصاصی،
+ * نوار «چشمانداز» و پانوشت آسمان‌خط شهر.
  *
- * همهٔ توابع خالص‌اند: InfographicSpec → رشتهٔ SVG. راست‌چینی با غلاف RTL (\u202B) و
- * text-anchor=end؛ فونت از card-font (B Nazanin/Vazirmatn) — بند ۶: متن با موتور
- * تایپوگرافی واقعی، نه مدل تصوورساز. نسبت عمودی ۴:۵ (۱۰۸۰×۱۳۵۰).
+ * ساختار شش‌بخشی حفظ شده (بند ۴ پرامپت استاد): سربرگ • نکات کلیدی • تحولات •
+ * تحلیل موضوعات • داده‌ها • چشم‌انداز + منابع. همهٔ توابع خالص‌اند: InfographicSpec →
+ * رشتهٔ SVG. راست‌چینی با غلاف RTL و text-anchor=end؛ فونت وزیرمتن (Black تیتر،
+ * Bold برچسب) — متن با موتور تایپوگرافی واقعی، نه مدل تصویرساز (بند ۶).
  *
- * بازبینی چشمی ۱۲ دسامبر (VLM): فاصله‌گذاری‌ها پس از QA تنظیم شد — سربرگ جلد بدون
- * تداخلِ خط عنوان با خط تاریخ؛ پنل موضوعات عنوان را زیر صحنه می‌نشاند؛ صفحات نیمه‌خالی
- * با بالشتک‌ریزی و وسط‌چینی عمودی متعادل شدند.
+ * تصویرسازی‌ها از bot/assets/ig-art (art.ts) — «تصویرسازی مفهومی»، نه عکس مستند.
  */
 import { faDigits } from '../daily';
-import { wrapFaFull } from '../news-card';
+import { wrapFaFull, stripCardEmoji } from '../news-card';
+import { CAT_LABELS, type CatKey } from '../categories';
 import {
   IG_W, IG_PAGE_H, IG_PAD, IG_MAST_H, IG_MAST_SLIM_H, IG_FOOTER_H,
-  IG_BRAND, catColor, sceneSvg, svgFrameV, brandMarkSvg,
+  IG_STRIP_H, IG_ANALYSIS_H, IG_OUTLOOK_H, IG_BRAND, catColor, catDeep,
+  sceneSvg, svgFrameV, brandMarkSvg, compassRoseSvg, cardShadow, ribbonSvg,
+  pillSvg, skylineSvg,
 } from './design';
+import { artImageSvg } from './art';
 import { editionLabel, type InfographicSpec, type InfoStory, type InfoTopicPanel, type InfoRhythmRow } from './spec';
 
-const PAGE_H = IG_PAGE_H;
 const W = IG_W;
+const PAGE_H = IG_PAGE_H;
 const PAD = IG_PAD;
-const FONT = "'B Nazanin', Vazirmatn, sans-serif";
+const FONT = "Vazirmatn, 'B Nazanin', sans-serif";
 
 function esc(s: string): string {
   return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -34,6 +37,18 @@ function rtl(s: string): string {
 function fa(n: number | string): string {
   return faDigits(String(n));
 }
+/** برش مرز واژه — نه میان‌واژه. خالص. */
+function clip(text: string, max: number): string {
+  const t = (text || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).trim() + '…';
+}
+/** خط متن — تکرارشونده‌ترین الگوی صفحه. خالص. */
+function t(x: number, y: number, size: number, weight: number, fill: string, content: string, anchor = 'end'): string {
+  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${rtl(esc(content))}</text>`;
+}
 
 /** متر اهمیت پنج‌بندی — پرشده = پنجکِ امتیاز. خالص. */
 function meterFilled(score: number): number {
@@ -41,456 +56,577 @@ function meterFilled(score: number): number {
   return Math.max(1, Math.min(5, Math.ceil(Math.max(0, Math.min(100, score)) / 20)));
 }
 
-/** خطوط تیتر — تا ۳ خط × ۴۰ نویسه. خالص. */
+/** خطوط تیتر — تا maxLines خط × chars نویسه. خالص. */
 function headlineLines(text: string, maxLines = 3, chars = 40): string[] {
   return wrapFaFull(text || '', chars).slice(0, maxLines);
 }
 
-// ---------- پانوشت مشترک (بند ۸: هویت ثابت — همهٔ صفحات یکی) ----------
+/** تصویر دسته با پشتوانهٔ صحنهٔ برداری در نبود فایل. خالص. */
+function artOrScene(x: number, y: number, w: number, h: number, cat: CatKey, rx = 12): string {
+  const img = artImageSvg(x, y, w, h, cat, rx);
+  if (img) return img;
+  const c = catColor(cat);
+  const d = catDeep(cat);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${rx}" fill="${d}" opacity="0.55"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${rx}" fill="none" stroke="${c}" stroke-opacity="0.4" stroke-width="1.5"/>
+  ${sceneSvg(x + w / 2 - 36, y + h / 2 - 25, 72, cat, c, 0.9)}`;
+}
 
+// ---------- پانوشت مشترک ----------
+
+/** پانوشت — آسمان‌خط شهر + برند + شناسه + صفحه. خالص. */
 function footerSvg(spec: InfographicSpec, page: number, of: number): string {
+  const baseY = PAGE_H - IG_FOOTER_H;
   const id = `شناسه: ${spec.masthead.reportId}`;
   const pg = of > 1 ? `صفحهٔ ${fa(page)} از ${fa(of)}` : '';
   return `
-  <line x1="${PAD}" y1="${PAGE_H - IG_FOOTER_H + 6}" x2="${W - PAD}" y2="${PAGE_H - IG_FOOTER_H + 6}" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
-  <text x="${W - PAD}" y="${PAGE_H - 20}" font-size="20" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(`${IG_BRAND.name} • ${spec.masthead.daypart}`))}</text>
-  <text x="${PAD}" y="${PAGE_H - 20}" font-size="20" fill="${IG_BRAND.textFaint}" text-anchor="start">${rtl(esc(pg ? `${id} • ${pg}` : id))}</text>`;
+  <line x1="${PAD}" y1="${baseY}" x2="${W - PAD}" y2="${baseY}" stroke="${IG_BRAND.gold}" stroke-opacity="0.35" stroke-width="1.5"/>
+  ${skylineSvg(baseY)}
+  <text x="${W - PAD}" y="${PAGE_H - 16}" font-size="21" font-weight="800" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(`${IG_BRAND.name} • ${spec.masthead.daypart}`))}</text>
+  <text x="${PAD}" y="${PAGE_H - 16}" font-size="17" fill="${IG_BRAND.textDim}" text-anchor="start">${rtl(esc(pg ? `${id} • ${pg}` : id))}</text>`;
 }
 
 // ---------- سربرگ‌ها ----------
 
-/** سربرگ کامل جلد — لوگو + برند + عنوان + تاریخ/ساعت + نسخه/چرخه (بخش ۱). خالص. */
+/** سربرگ جلد — قطب‌نما + برند + تیتر درشت + نوار تاریخ طلایی + نسخه/بازه/فهرست. خالص. */
 function coverMastheadSvg(spec: InfographicSpec): string {
   const m = spec.masthead;
-  const headLines = wrapFaFull(m.headline, 30).slice(0, 2);
+  const dash = (m.headline || '').split(' — ');
+  const headLines = dash.length > 1
+    ? [clip(dash[0] || '', 32), clip(dash.slice(1).join(' — '), 20)]
+    : wrapFaFull(m.headline, 30).slice(0, 2);
   const markR = 44;
-  const textX = W - PAD - markR * 2 - 22;
+  const textX = W - PAD - markR * 2 - 26;
+  const [shRaw, milRaw] = (m.dateLine || '').split('•').map((x) => x.trim());
+  const shamsi = (shRaw || '').replace(/^((?:شنبه|یکشنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|جمعه)\s*)/, '').replace(/\s[\u06F0-\u06F9]{4}$/, '').trim();
+  const ribbonDate = [shamsi, milRaw].filter(Boolean).join(' • ');
+  const toc = `در این شماره: ${fa(spec.stories.length)} خبر برتر • ${fa(spec.topics.length)} موضوع • داده‌ها و چشم‌انداز`;
   return `
   <rect width="${W}" height="${IG_MAST_H}" fill="url(#mast)"/>
-  <circle cx="${W - 128}" cy="${IG_MAST_H / 2}" r="96" fill="#ffffff" opacity="0.06"/>
-  ${brandMarkSvg(W - PAD - markR, 60, markR)}
-  <text x="${textX}" y="46" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(m.brand || IG_BRAND.name))}</text>
-  <text x="${textX}" y="80" font-size="21" fill="#d8dcf5" text-anchor="end">${rtl('رصد لحظه‌ای خبر — چه کسی اول گفت؟')}</text>
-  ${headLines.map((ln, i) => `<text x="${textX}" y="${136 + i * 46}" font-size="37" font-weight="700" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n  ')}
-  <text x="${textX}" y="${IG_MAST_H - 26}" font-size="23" fill="#d8dcf5" text-anchor="end">${rtl(esc(`${m.dateLine} • ساعت ${m.timeLabel} تهران`))}</text>
-  <rect x="${PAD}" y="30" width="172" height="40" rx="20" fill="${IG_BRAND.gold}" opacity="0.16"/>
-  <text x="${PAD + 86}" y="57" font-size="22" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="middle">${rtl(esc(m.daypart.slice(0, 16)))}</text>
-  <rect x="${PAD}" y="82" width="172" height="40" rx="20" fill="#ffffff" opacity="0.08"/>
-  <text x="${PAD + 86}" y="109" font-size="21" fill="${IG_BRAND.textDim}" text-anchor="middle">${rtl(esc(editionLabel(m.edition)))}</text>
-  <text x="${PAD}" y="${IG_MAST_H - 26}" font-size="21" fill="${IG_BRAND.textFaint}" text-anchor="start">${rtl(esc(`شناسهٔ گزارش: ${m.reportId}`))}</text>`;
+  <circle cx="${W - 150}" cy="${IG_MAST_H / 2}" r="120" fill="#ffffff" opacity="0.05"/>
+  <circle cx="${W - 76}" cy="100" r="46" fill="#0d1740" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+  ${compassRoseSvg(W - 76, 100, 34, '#ffffff')}
+  <text x="${textX}" y="40" font-size="22" font-weight="800" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(`${IG_BRAND.name} • رصد لحظه‌ای خبر`))}</text>
+  ${headLines.map((ln, i) => `<text x="${textX}" y="${(headLines.length > 1 ? 104 + i * 52 : 138)}" font-size="44" font-weight="900" fill="#ffffff" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n  ')}
+  <rect x="${PAD}" y="28" width="216" height="60" rx="12" fill="${IG_BRAND.gold}"/>
+  <text x="${PAD + 108}" y="56" font-size="25" font-weight="900" fill="${IG_BRAND.ink}" text-anchor="middle">${rtl(esc(clip(m.daypart, 14)))}</text>
+  <text x="${PAD + 108}" y="78" font-size="16" font-weight="600" fill="${IG_BRAND.ink}" text-anchor="middle" opacity="0.85">${rtl(esc(clip(ribbonDate, 26)))}</text>
+  <text x="${PAD}" y="116" font-size="19" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="start">${rtl(esc(editionLabel(m.edition)))}</text>
+  <text x="${PAD}" y="136" font-size="15" fill="${IG_BRAND.textFaint}" text-anchor="start">${rtl(esc(`شناسهٔ گزارش: ${m.reportId}`))}</text>
+  <text x="${PAD}" y="210" font-size="17" fill="${IG_BRAND.textDim}" text-anchor="start">${rtl(esc(clip(`بازهٔ پوشش: ${spec.windowLabel}`, 62)))}</text>
+  <text x="${W - PAD}" y="240" font-size="17" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl(esc(toc))}</text>
+  <line x1="${PAD}" y1="${IG_MAST_H - 1}" x2="${W - PAD}" y2="${IG_MAST_H - 1}" stroke="${IG_BRAND.gold}" stroke-opacity="0.55" stroke-width="2"/>`;
 }
 
-/** سربرگ نازک صفحات داخلی. خالص. */
+/** سربرگ نازک صفحات داخلی — قطب‌نما + عنوان بخش + صفحه. خالص. */
 function slimMastheadSvg(spec: InfographicSpec, title: string, subtitle: string, page: number, of: number): string {
+  const h = IG_MAST_SLIM_H;
   return `
-  <rect width="${W}" height="${IG_MAST_SLIM_H}" fill="url(#mast)"/>
-  <circle cx="${W - 108}" cy="${IG_MAST_SLIM_H / 2}" r="52" fill="#ffffff" opacity="0.06"/>
-  ${brandMarkSvg(W - PAD - 30, IG_MAST_SLIM_H / 2, 26)}
-  <text x="${W - PAD - 76}" y="54" font-size="31" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(title))}</text>
-  <text x="${W - PAD - 76}" y="92" font-size="21" fill="#d8dcf5" text-anchor="end">${rtl(esc(subtitle.slice(0, 58)))}</text>
-  <rect x="${PAD}" y="${IG_MAST_SLIM_H - 54}" width="206" height="36" rx="18" fill="${IG_BRAND.gold}" opacity="0.16"/>
-  <text x="${PAD + 103}" y="${IG_MAST_SLIM_H - 29}" font-size="21" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="middle">${rtl(esc(`صفحهٔ ${fa(page)} از ${fa(of)}`))}</text>`;
+  <rect width="${W}" height="${h}" fill="url(#mast)"/>
+  <circle cx="${W - 108}" cy="${h / 2}" r="52" fill="#ffffff" opacity="0.06"/>
+  ${compassRoseSvg(W - PAD - 38, h / 2, 26, '#ffffff')}
+  <text x="${W - PAD - 84}" y="54" font-size="33" font-weight="900" fill="#ffffff" text-anchor="end">${rtl(esc(title))}</text>
+  <text x="${W - PAD - 84}" y="90" font-size="17" fill="#d8dcf5" text-anchor="end">${rtl(esc(clip(subtitle, 78)))}</text>
+  ${pillSvg(PAD, 22, 176, 38, IG_BRAND.gold, `صفحهٔ ${fa(page)} از ${fa(of)}`, IG_BRAND.ink, 19)}`;
 }
 
-// ---------- صفحهٔ جلد ----------
+// ---------- نوار «در جریان» + بنر تحلیل ----------
 
-/** SVG جلد — سربرگ + بازه + موضوع تحلیل + نکات کلیدی + کاشی‌ها + فهرست شماره. خالص. */
+/** نوار کرم «در جریان — نکات کلیدی این شماره» با آیکون کتاب. خالص. */
+function stripSvg(spec: InfographicSpec, y: number): string {
+  const x = PAD;
+  const w = W - PAD * 2;
+  const h = IG_STRIP_H;
+  const joined = (spec.keyPoints || []).map((p) => clip(p, 72)).join(' • ');
+  const lines = wrapFaFull(joined || 'در این نوبت خبری برای نمایش در این نوار ثبت نشد.', 92).slice(0, 2);
+  const book = `<path d="M ${W - PAD - 62} ${y + 28} Q ${W - PAD - 48} ${y + 22} ${W - PAD - 34} ${y + 28} L ${W - PAD - 34} ${y + 52} Q ${W - PAD - 48} ${y + 46} ${W - PAD - 62} ${y + 52} Z" fill="${IG_BRAND.ink}" opacity="0.9"/>
+  <path d="M ${W - PAD - 62} ${y + 28} Q ${W - PAD - 76} ${y + 22} ${W - PAD - 90} ${y + 28} L ${W - PAD - 90} ${y + 52} Q ${W - PAD - 76} ${y + 46} ${W - PAD - 62} ${y + 52} Z" fill="${IG_BRAND.ink}" opacity="0.75"/>`;
+  return `
+  ${cardShadow(x, y, w, h, 14)}
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${IG_BRAND.paper}"/>
+  <rect x="${x}" y="${y}" width="6" height="${h}" rx="3" fill="${IG_BRAND.goldDeep}"/>
+  ${book}
+  <text x="${W - PAD - 104}" y="${y + 30}" font-size="22" font-weight="800" fill="${IG_BRAND.ink}" text-anchor="end">${rtl('در جریان — نکات کلیدی این شماره')}</text>
+  ${lines.map((ln, i) => `<text x="${W - PAD - 20}" y="${y + 58 + i * 24}" font-size="20" font-weight="500" fill="${IG_BRAND.textDark}" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n  ')}`;
+}
+
+/** بنر «موضوع تحلیل» — گرادیان آبی + تیتر طلایی + قرص تحلیل + قطب‌نما. خالص. */
+function analysisBandSvg(spec: InfographicSpec, y: number): string {
+  const x = PAD;
+  const w = W - PAD * 2;
+  const h = IG_ANALYSIS_H;
+  const raw = spec.analysisTitle || spec.keyPoints[0] || 'نگاه یک‌نگاهی به مهم‌ترین تحولات این نوبت';
+  const tl = wrapFaFull(raw, 40).slice(0, 3);
+  const size = tl.length > 2 ? 27 : 31;
+  const lh = tl.length > 2 ? 34 : 40;
+  const y0 = tl.length > 2 ? y + 66 : y + 78;
+  return `
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="url(#band)"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="url(#stripes)"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+  <circle cx="${W - PAD - 44}" cy="${y + h / 2}" r="42" fill="#ffffff" opacity="0.08"/>
+  <circle cx="${W - PAD - 44}" cy="${y + h / 2}" r="42" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.5"/>
+  ${compassRoseSvg(W - PAD - 44, y + h / 2, 28, '#ffffff')}
+  ${pillSvg(PAD + 20, y + 26, 122, 48, IG_BRAND.gold, 'تحلیل', IG_BRAND.ink, 24)}
+  <text x="${W - PAD - 122}" y="${y + 36}" font-size="19" font-weight="700" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl('موضوع تحلیل')}</text>
+  ${tl.map((ln, i) => `<text x="${W - PAD - 122}" y="${y0 + i * lh}" font-size="${size}" font-weight="900" fill="#ffd84d" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n  ')}`;
+}
+
+// ---------- پنل‌های جلد ----------
+
+interface CoverPanel { cat: CatKey; label: string; facts: string[]; count: number }
+
+/** چهار پنل جلد — موضوعات برتر؛ کمبود با خبرهای دسته‌های دیگر. خالص. */
+function coverPanelsOf(spec: InfographicSpec): CoverPanel[] {
+  const out: CoverPanel[] = spec.topics.slice(0, 4).map((p) => ({
+    cat: p.cat,
+    label: p.label,
+    facts: p.facts.slice(0, 2).map((f) => clip(f, 92)),
+    count: p.count,
+  }));
+  if (out.length < 4) {
+    for (const s of spec.stories) {
+      if (out.length >= 4) break;
+      if (out.some((p) => p.cat === s.cat)) continue;
+      out.push({
+        cat: s.cat,
+        label: stripCardEmoji(CAT_LABELS[s.cat] || 'سایر').trim(),
+        facts: [clip(s.headline.join(' '), 120)],
+        count: 1,
+      });
+    }
+  }
+  return out;
+}
+
+/** یک پنل جلد — نوار دسته + تصویرسازی + دو واقعیت + شمار رویداد. خالص. */
+function coverPanelSvg(p: CoverPanel, x: number, y: number, w: number, h: number, wide = false): string {
+  const c = catColor(p.cat);
+  const d = catDeep(p.cat);
+  const imgSide = wide ? 220 : Math.min(190, Math.max(140, h - 88));
+  const imgX = x + 14;
+  const imgY = y + 50;
+  const textW = w - 16 - imgSide - 12 - 16;
+  const chars = Math.max(18, Math.floor(textW / (wide ? 12.2 : 10.6)));
+  const facts = p.facts.slice(0, 3);
+  let fy = y + 70;
+  let body = '';
+  for (const f of facts) {
+    const all = wrapFaFull(f, chars);
+    const lines = all.slice(0, 2);
+    if (all.length > 2) lines[lines.length - 1] = `${lines[lines.length - 1]}…`;
+    for (const ln of lines) {
+      body += t(x + w - 16, fy, wide ? 23 : 20, 600, IG_BRAND.textDark, ln);
+      fy += wide ? 31 : 25;
+    }
+    fy += 4;
+  }
+  return `
+  ${cardShadow(x, y, w, h)}
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${IG_BRAND.paper}"/>
+  ${ribbonSvg(x, y, w, 42, d, clip(p.label, wide ? 26 : 20), sceneSvg(x + 16, y + 5, 44, p.cat, '#ffffff', 0.92))}
+  ${artOrScene(imgX, imgY, imgSide, imgSide, p.cat, 12)}
+  <text x="${x + w - 16}" y="${y + h - 18}" font-size="17" font-weight="600" fill="${IG_BRAND.textMuted}" text-anchor="end">${rtl(esc(`${fa(p.count)} رویداد در این دوره`))}</text>
+  ${body}`;
+}
+
+// ---------- جلد ----------
+
+/** SVG جلد — سربرگ + در جریان + تحلیل + چهار پنل تصویرسازی‌شده + چشم‌انداز. خالص. */
 export function makeCoverSvg(spec: InfographicSpec, page: number, of: number): string {
-  const GAP = 18;
-  const inner0 = coverMastheadSvg(spec);
-  const kp = spec.keyPoints.slice(0, 4);
-  const tiles = spec.keyNumbers.slice(0, 4);
-  const tl = spec.analysisTitle ? wrapFaFull(spec.analysisTitle, 44).slice(0, 2) : [];
-  // ارتفاع بلوک‌ها — پیش‌محاسبه؛ فضا باقی‌مانده به‌یکسان میان فاصله‌ها پخش می‌شود (تعادل عمودی؛ بازبینی چشمی ۱۲ دسامبر)
-  const chipH = 52;
-  const titleH = tl.length > 0 ? 70 + (tl.length - 1) * 42 : 0;
-  const kpH = kp.length > 0 ? 54 + kp.length * 62 + 12 : 0;
-  const tilesH = tiles.length > 0 ? 110 : 0;
-  const tocList = [
-    `مهم‌ترین تحولات — ${fa(spec.stories.length)} خبر برتر`,
-    spec.topics.length > 0 ? `تحلیل موضوعات — ${fa(spec.topics.length)} موضوع` : '',
-    spec.catRows.length > 0 ? 'داده‌ها و اعداد مهم — نمودار و ریتم' : '',
-    spec.outlook.length > 0 ? `چشم‌انداز — ${fa(spec.outlook.length)} نکتهٔ رصد` : '',
-  ].filter(Boolean);
-  const tocGap = 54;
-  const tocH = tocList.length > 0 ? 32 + tocList.length * tocGap : 0;
-  const nBlocks = (chipH > 0 ? 1 : 0) + (titleH > 0 ? 1 : 0) + (kpH > 0 ? 1 : 0) + (tilesH > 0 ? 1 : 0) + (tocH > 0 ? 1 : 0);
-  const leftover = PAGE_H - IG_FOOTER_H - 16 - IG_MAST_H - chipH - titleH - kpH - tilesH - tocH - GAP * (nBlocks - 1);
-  const gap = nBlocks > 1 ? Math.max(GAP, GAP + Math.max(0, leftover) / nBlocks) : GAP;
-
-  let y = IG_MAST_H + 16;
-  let inner = inner0;
-
-  // چیپ بازهٔ پوشش
-  inner += `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${chipH}" rx="12" fill="${IG_BRAND.gold}" opacity="0.10"/>
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${chipH}" rx="12" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.4" stroke-width="1.5"/>
-  <circle cx="${W - PAD - 26}" cy="${y + 26}" r="6" fill="${IG_BRAND.gold}"/>
-  <text x="${W - PAD - 48}" y="${y + 34}" font-size="24" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(`بازهٔ پوشش: ${spec.windowLabel}`.slice(0, 64)))}</text>`;
-  y += chipH + gap;
-
-  // بنر موضوع تحلیل (تیتر تحلیلی — 🧭 مدل)
-  if (titleH > 0) {
-    inner += `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${titleH}" rx="16" fill="#0d1740" stroke="${IG_BRAND.gold}" stroke-opacity="0.35" stroke-width="1.5"/>
-  <rect x="${W - PAD - 12}" y="${y + 12}" width="6" height="${titleH - 24}" rx="3" fill="${IG_BRAND.gold}"/>
-  <text x="${PAD + 20}" y="${y + 34}" font-size="22" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="start">${rtl('موضوع تحلیل')}</text>
-  ${tl.map((ln, j) => `<text x="${W - PAD - 36}" y="${y + 72 + j * 42}" font-size="29" font-weight="700" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n  ')}`;
-    y += titleH + gap;
-  }
-
-  // نکات کلیدی این شماره
-  if (kpH > 0) {
-    const lh = 62;
-    inner += `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${kpH}" rx="16" fill="#ffffff" opacity="0.06"/>
-  <text x="${W - PAD - 20}" y="${y + 42}" font-size="27" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('نکات کلیدی این شماره')}</text>
-  <rect x="${PAD + 18}" y="${y + 54}" width="${W - PAD * 2 - 36}" height="3" rx="1.5" fill="${IG_BRAND.gold}" opacity="0.5"/>`;
-    kp.forEach((line, i) => {
-      const ry = y + 54 + 34 + i * lh;
-      inner += `
-  <circle cx="${W - PAD - 40}" cy="${ry}" r="21" fill="${IG_BRAND.gold}" opacity="0.16"/>
-  <circle cx="${W - PAD - 40}" cy="${ry}" r="21" fill="none" stroke="${IG_BRAND.gold}" stroke-width="1.5" stroke-opacity="0.5"/>
-  <text x="${W - PAD - 40}" y="${ry + 8}" font-size="22" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="middle">${rtl(fa(i + 1))}</text>
-  <text x="${W - PAD - 74}" y="${ry + 9}" font-size="25" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(line))}</text>`;
-    });
-    y += kpH + gap;
-  }
-
-  // کاشی‌های آماری
-  if (tilesH > 0) {
-    const tw = (W - PAD * 2 - (tiles.length - 1) * 12) / tiles.length;
-    tiles.forEach((t, i) => {
-      const tx = W - PAD - i * (tw + 12) - tw;
-      inner += `
-  <rect x="${tx.toFixed(1)}" y="${y}" width="${tw.toFixed(1)}" height="${tilesH}" rx="14" fill="#ffffff" opacity="0.07"/>
-  <rect x="${tx.toFixed(1)}" y="${y}" width="${tw.toFixed(1)}" height="${tilesH}" rx="14" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.35" stroke-width="1.5"/>
-  <text x="${(tx + tw / 2).toFixed(1)}" y="${y + 58}" font-size="44" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl(esc(t.value))}</text>
-  <text x="${(tx + tw / 2).toFixed(1)}" y="${y + 92}" font-size="21" fill="${IG_BRAND.textDim}" text-anchor="middle">${rtl(esc(t.label))}</text>`;
-    });
-    y += tilesH + gap;
-  }
-
-  // فهرست «در این شماره»
-  if (tocH > 0) {
-    inner += `
-  <text x="${W - PAD - 4}" y="${y + 26}" font-size="23" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl('در این شماره')}</text>`;
-    tocList.forEach((line, i) => {
-      inner += `
-  <text x="${W - PAD - 42}" y="${y + 70 + i * tocGap}" font-size="23" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl(esc(line))}</text>
-  <circle cx="${W - PAD - 18}" cy="${y + 62 + i * tocGap}" r="4" fill="${IG_BRAND.gold}" opacity="0.7"/>`;
+  let inner = coverMastheadSvg(spec);
+  const stripY = IG_MAST_H + 12;
+  inner += stripSvg(spec, stripY);
+  const bandY = stripY + IG_STRIP_H + 14;
+  inner += analysisBandSvg(spec, bandY);
+  const gridY = bandY + IG_ANALYSIS_H + 16;
+  const hasOutlook = (spec.outlook || []).length > 0;
+  const gridBottom = hasOutlook ? PAGE_H - IG_FOOTER_H - IG_OUTLOOK_H - 14 : PAGE_H - IG_FOOTER_H - 14;
+  const gridH = Math.max(120, gridBottom - gridY);
+  const panels = coverPanelsOf(spec);
+  const GAP = 16;
+  const colW = (W - PAD * 2 - GAP) / 2;
+  if (panels.length === 1) {
+    const h = Math.min(320, gridH);
+    const y = gridY + Math.max(0, (gridH - h) / 2);
+    inner += coverPanelSvg(panels[0]!, PAD, y, W - PAD * 2, h, true);
+  } else if (panels.length >= 2) {
+    const rows = Math.ceil(panels.length / 2);
+    const cellH = rows > 1 ? (gridH - GAP * (rows - 1)) / rows : Math.min(360, gridH);
+    const used = cellH * rows + GAP * (rows - 1);
+    const yOff = gridY + Math.max(0, (gridH - used) / 2);
+    panels.forEach((p, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = W - PAD - colW - col * (colW + GAP);
+      inner += coverPanelSvg(p, x, yOff + row * (cellH + GAP), colW, cellH);
     });
   }
-
+  if (hasOutlook) {
+    inner += coverOutlookSvg(spec, PAGE_H - IG_FOOTER_H - IG_OUTLOOK_H, IG_OUTLOOK_H);
+  }
   inner += footerSvg(spec, page, of);
   return svgFrameV(inner, PAGE_H, FONT);
 }
 
+/** نوار «چشم‌انداز دورهٔ بعد» جلد — سه کارت با تصویرسازی کوچک. خالص. */
+function coverOutlookSvg(spec: InfographicSpec, y: number, h: number): string {
+  const x = PAD;
+  const w = W - PAD * 2;
+  const items = spec.outlook.slice(0, 3);
+  const cardW = (w - 24 - 2 * 12) / 3;
+  let cards = '';
+  items.forEach((it, i) => {
+    const cat = catOfText(it);
+    const cx = W - PAD - 12 - i * (cardW + 12) - cardW;
+    const cy = y + 62;
+    const lines = wrapFaFull(clip(it, 76), Math.max(16, Math.floor((cardW - 90) / 9.6))).slice(0, 3);
+    cards += `
+  <rect x="${cx.toFixed(1)}" y="${cy}" width="${cardW.toFixed(1)}" height="100" rx="12" fill="${IG_BRAND.paper}"/>
+  ${artOrScene(cx + cardW - 74, cy + 12, 62, 62, cat, 10)}
+  ${lines.map((ln, j) => t(cx + cardW - 86, cy + 26 + j * 24, 17, 600, IG_BRAND.textDark, ln)).join('')}`;
+  });
+  return `
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="url(#indigo)"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="url(#stripes)"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+  <text x="${W - PAD - 18}" y="${y + 34}" font-size="26" font-weight="900" fill="${IG_BRAND.gold}" text-anchor="end">${rtl('چشم‌انداز دورهٔ بعد')}</text>
+  <text x="${W - PAD - 18}" y="${y + 58}" font-size="16" fill="#d8dcf5" text-anchor="end">${rtl('سه نکتهٔ رصد برای دورهٔ آینده')}</text>
+  ${cards}`;
+}
+
+/** دستهٔ تقریبی یک متن چشم‌انداز — برای تصویرسازی کارت. خالص. */
+function catOfText(text: string): CatKey {
+  const s = text || '';
+  const table: Array<[RegExp, CatKey]> = [
+    [/جنگ|حمله|موشک|پهپاد|نظامی|دفاعی|اخبار نظامی|هرمز|ناو/, 'war'],
+    [/مجلس|دولت|رییس|رئیس|وزیر|دیپلماسی|مذاکره|سیاسی|انتخابات/, 'politics'],
+    [/دلار|ارز|بورس|اقتصاد|بانک|قیمت|تورم|بازار|درآمد/, 'economy'],
+    [/هوش مصنوعی|فناوری|اینترنت|فضا|ماهواره|نوآوری|دیجیتال/, 'tech'],
+    [/سلامت|بیماری|درمان|ویروس|بیمارستان|پزشک|سلامت/, 'health'],
+    [/ورزش|فوتبال|تیم ملی|المپیک|استادیوم/, 'sports'],
+    [/فرهنگ|کتاب|سینما|هنر|موسیقی|ادبیات/, 'culture'],
+    [/زلزله|سیل|آتش|حوادث|تصادف|قطع/, 'incidents'],
+    [/شهروند|مسکن|ترافیک|آموزش|جامعه|خانواده/, 'society'],
+    [/آمریکا|اروپا|چین|روسیه|اسرائیل|بین‌الملل|جهانی/, 'world'],
+  ];
+  for (const [re, cat] of table) if (re.test(s)) return cat;
+  return 'other';
+}
 
 // ---------- صفحات «مهم‌ترین تحولات» ----------
 
-const STORY_ROW_PAD = 16;
-const STORY_SCENE_H = 77; // ۱۰۰×۷۰ نرمال با w=110
-const STORY_SCENE_W = 110;
-const STORY_META_H = 46;
-const STORY_LINE_H = 42;
-
-/** ارتفاع طبیعی ردیف خبر. خالص. */
+/** ارتفاع ردیف خبر — سه ردیف در صفحه؛ ردیفِ سه‌خطی بلندتر. خالص. */
 export function storyRowHeight(st: InfoStory): number {
   const lines = Math.max(1, Math.min(3, (st.headline && st.headline.length) || 1));
-  return STORY_ROW_PAD * 2 + Math.max(STORY_SCENE_H, lines * STORY_LINE_H + 14) + STORY_META_H;
+  return 342 + lines * 8;
 }
 
-/** SVG یک صفحهٔ «مهم‌ترین تحولات» — ۳ خبر: رتبه + صحنه + تیتر + منبع/ساعت + متر.
- *  بالشتک‌ریزی کشسان + وسط‌چینی عمودی — صفحه پر و متعادل می‌ماند. خالص. */
+/** SVG یک صفحهٔ «مهم‌ترین تحولات» — سه پنل تصویرسازی‌شده با نوار دسته و متر. خالص. */
 export function makeStoriesSvg(spec: InfographicSpec, page: InfoStory[], part: { no: number; page: number; of: number }): string {
   const sub = `${spec.masthead.dateLine} • ${spec.windowLabel}`;
   let inner = slimMastheadSvg(spec, 'مهم‌ترین تحولات', sub, part.page, part.of);
-  const top = IG_MAST_SLIM_H + 16;
-  const baseGap = 18;
-  const rowsH = page.reduce((a, st) => a + storyRowHeight(st), 0);
-  // فضا را میان ردیف‌ها پخش کن — هر ردیف تا +۶۴ بالشتکِ عمودی می‌گیرد (خالی بزرگ ممنوع)
-  const room = PAGE_H - IG_FOOTER_H - top - rowsH - baseGap * (page.length - 1);
-  const padEach = Math.max(0, Math.min(64, room / Math.max(1, page.length)));
-  const usedH = rowsH + padEach * page.length + baseGap * (page.length - 1);
-  let y = top + Math.max(0, (PAGE_H - IG_FOOTER_H - top - usedH) / 2) * 0.8;
-  const color = (st: InfoStory) => catColor(st.cat);
-
-  page.forEach((st, i) => {
-    const c = color(st);
-    const rh = storyRowHeight(st) + padEach;
-    inner += `
-  <rect x="${PAD}" y="${y}" width="${W - PAD * 2}" height="${rh}" rx="16" fill="${i % 2 === 0 ? '#f6f8ff' : '#eef1fb'}"/>
-  <rect x="${W - PAD - 6}" y="${y + 10}" width="6" height="${rh - 20}" rx="3" fill="${c}"/>`;
-    // رتبه + صحنه (راست — بدون هم‌پوشانی: دایرهٔ رتبه سپس صحنه)
-    inner += `
-  <circle cx="${W - PAD - 42}" cy="${y + STORY_ROW_PAD + STORY_SCENE_H / 2}" r="28" fill="${c}"/>
-  <text x="${W - PAD - 42}" y="${y + STORY_ROW_PAD + STORY_SCENE_H / 2 + 10}" font-size="31" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl(fa(st.rank))}</text>
-  ${sceneSvg(W - PAD - 190, y + STORY_ROW_PAD + 3, STORY_SCENE_W, st.cat, c, 0.9)}`;
-    // تیتر — چیده‌شده
+  const top = IG_MAST_SLIM_H + 14;
+  const bottom = PAGE_H - IG_FOOTER_H - 14;
+  const GAP = 14;
+  const rows = page.length || 1;
+  const rowH = Math.min(382, (bottom - top - GAP * (rows - 1)) / rows);
+  const used = rowH * rows + GAP * (rows - 1);
+  let y = top + Math.max(0, (bottom - top - used) / 2);
+  for (const st of page) {
+    const c = catColor(st.cat);
+    const d = catDeep(st.cat);
+    const x = PAD;
+    const w = W - PAD * 2;
+    const imgSide = Math.min(240, rowH - 120);
+    const textX = x + w - 20;
+    const textW = w - 16 - imgSide - 20 - 20;
+    const chars = Math.max(24, Math.floor(textW / 13.6));
     const lines = (st.headline && st.headline.length > 0 ? st.headline : headlineLines((st.headline || ['']).join(' '))).slice(0, 3);
-    lines.forEach((ln, j) => {
-      inner += `
-  <text x="${W - PAD - 206}" y="${y + STORY_ROW_PAD + 42 + j * STORY_LINE_H}" font-size="27" font-weight="700" fill="${IG_BRAND.textDark}" text-anchor="end">${rtl(esc(ln))}</text>`;
-    });
-    // نوار متا — منبع/ساعت/چندمنبعی + متر اهمیت (پایین ردیف)
-    const metaY = y + rh - STORY_META_H + 30;
-    const srcN = st.sourcesN > 1 ? ` • به‌روایت ${fa(st.sourcesN)} منبع` : ' • تک‌منبعی';
+    const lh = 38;
+    let ly = y + 74;
+    let body = '';
+    for (const ln of lines) {
+      body += t(textX, ly, 28, 900, IG_BRAND.textDark, clip(ln, chars));
+      ly += lh;
+    }
+    // لایهٔ متنی — متن خود خبر (نه تیتر تکراری)؛ صفحه را به سبک مرجع پُر و تحریریه‌ای می‌کند
+    const maxBody = lines.length >= 3 ? 2 : 3;
+    const allBody = st.body ? wrapFaFull(st.body, Math.max(30, Math.floor(textW / 9.6))) : [];
+    const bodyLines = allBody.slice(0, maxBody);
+    if (allBody.length > maxBody && bodyLines.length > 0) bodyLines[bodyLines.length - 1] = `${bodyLines[bodyLines.length - 1]}…`;
+    let by = ly + 6;
+    for (const ln of bodyLines) {
+      body += t(textX, by, 19, 400, '#3a4260', ln);
+      by += 26;
+    }
+    const srcN = st.sourcesN > 1 ? `${fa(st.sourcesN)} منبع` : 'تک‌منبعی';
     const tick = st.verified ? ' • تیک‌دار' : '';
     const dayPart = st.dayLabel ? `${st.dayLabel} • ` : '';
+    const metaY1 = y + rowH - 82;
+    const metaY2 = y + rowH - 56;
+    const meterX = x + 16 + imgSide + 20;
+    const srcList = (st.sources || []).filter((s) => s && s.trim()).slice(0, 3);
+    const srcLine = srcList.length > 1 ? clip(`به‌روایت: ${srcList.join('، ')}`, chars + 10) : '';
     inner += `
-  <text x="${W - PAD - 16}" y="${metaY}" font-size="21" fill="${IG_BRAND.metaDark}" text-anchor="end">${rtl(esc(`${dayPart}${st.source} • ${st.hhmm || '—'}${srcN}${tick}`.slice(0, 74)))}</text>`;
-    const filled = meterFilled(st.score);
-    for (let k = 0; k < 5; k++) {
-      const mx = PAD + 16 + k * 30;
-      inner += `
-  <rect x="${mx}" y="${metaY - 16}" width="24" height="10" rx="5" fill="${k < filled ? c : '#d9deee'}" opacity="${k < filled ? 0.95 : 1}"/>`;
-    }
-    inner += `
-  <text x="${PAD + 16 + 5 * 30 + 8}" y="${metaY - 6}" font-size="20" font-weight="700" fill="${IG_BRAND.metaDark}" text-anchor="start">${rtl(esc(`امتیاز ${fa(st.score)}`))}</text>`;
-    y += rh + baseGap;
-  });
-
+  ${cardShadow(x, y, w, rowH)}
+  <rect x="${x}" y="${y}" width="${w}" height="${rowH}" rx="18" fill="${IG_BRAND.paper}"/>
+  ${ribbonSvg(x, y, w, 46, d, clip(stripCardEmoji(CAT_LABELS[st.cat] || 'سایر').trim(), 18), sceneSvg(x + 18, y + 6, 44, st.cat, '#ffffff', 0.92), { labelInset: 54 })}
+  <circle cx="${x + w - 34}" cy="${y + 23}" r="16" fill="#ffffff" opacity="0.94"/>
+  <text x="${x + w - 34}" y="${y + 30}" font-size="21" font-weight="900" fill="${c}" text-anchor="middle">${rtl(fa(st.rank))}</text>
+  <text x="${x + 62}" y="${y + 30}" font-size="17" font-weight="600" fill="#ffffff" fill-opacity="0.9" text-anchor="start">${rtl(esc(`خبر ${fa(st.rank)} از ${fa(spec.stories.length)}`))}</text>
+  ${artOrScene(x + 16, y + 58, imgSide, imgSide, st.cat, 12)}
+  ${body}
+  ${srcLine ? t(textX, y + rowH - 108, 19, 500, IG_BRAND.textMuted, srcLine) : ''}
+  ${t(textX, metaY1, 20, 600, IG_BRAND.textMuted, clip(`${st.source} • ${st.hhmm || '—'}`, chars + 10))}
+  ${t(textX, metaY2, 18, 500, IG_BRAND.textMuted, clip(`${dayPart}${srcN}${tick}`, chars + 10))}
+  ${meterSvg(meterX, metaY2 - 4, st.score, c)}`;
+    y += rowH + GAP;
+  }
   inner += footerSvg(spec, part.page, part.of);
   return svgFrameV(inner, PAGE_H, FONT);
 }
 
+/** متر اهمیت پنج‌بندی + عدد امتیاز. خالص. */
+function meterSvg(x: number, y: number, score: number, color: string): string {
+  const filled = meterFilled(score);
+  let bars = '';
+  for (let k = 0; k < 5; k++) {
+    bars += `<rect x="${x + k * 30}" y="${y}" width="24" height="10" rx="5" fill="${k < filled ? color : '#ded3b8'}"/>`;
+  }
+  return `${bars}
+  <text x="${x + 5 * 30 + 8}" y="${y + 9}" font-size="17" font-weight="700" fill="${IG_BRAND.textMuted}" text-anchor="start">${rtl(esc(`امتیاز ${fa(score)}`))}</text>`;
+}
+
 // ---------- صفحات «تحلیل موضوعات» ----------
 
-/** SVG یک صفحهٔ «تحلیل موضوعات» — شبکهٔ ۲×۲ پنل مستقل (بخش ۳ ساختار). خالص.
- *  عنوانِ دسته زیر صحنه می‌نشیند — هرگز روی صحنه (بازبینی چشمی ۱۲ دسامبر). */
+/** SVG یک صفحهٔ «تحلیل موضوعات» — شبکهٔ ۲×۲ پنل با تصویرسازی بزرگ و سه واقعیت. خالص. */
 export function makeTopicsSvg(spec: InfographicSpec, panels: InfoTopicPanel[], part: { page: number; of: number }): string {
   const sub = `${spec.masthead.dateLine} • ${spec.windowLabel}`;
   let inner = slimMastheadSvg(spec, 'تحلیل موضوعات', sub, part.page, part.of);
-  const top = IG_MAST_SLIM_H + 16;
-  const noteH = 36;
-  const gridH = PAGE_H - IG_FOOTER_H - top - noteH - 20;
-  const cellW = (W - PAD * 2 - 16) / 2;
+  const top = IG_MAST_SLIM_H + 14;
+  const noteH = 26;
+  const bottom = PAGE_H - IG_FOOTER_H - noteH - 8;
+  const GAP = 16;
   const rows = Math.ceil(Math.max(1, panels.length) / 2);
-  const cellH = Math.min(560, (gridH - 16 * (rows - 1)) / rows);
-  const gridInnerH = cellH * rows + 16 * (rows - 1);
-  const yOff = top + Math.max(0, (gridH - gridInnerH) / 2);
-
+  const cellW = (W - PAD * 2 - GAP) / 2;
+  const cellH = Math.min(540, (bottom - top - GAP * (rows - 1)) / rows);
+  const used = cellH * rows + GAP * (rows - 1);
+  const yOff = top + Math.max(0, (bottom - top - used) / 2);
   panels.forEach((p, i) => {
     const c = catColor(p.cat);
+    const d = catDeep(p.cat);
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const x = W - PAD - cellW - col * (cellW + 16); // راست‌به‌چپ: نخستین پنل راست
-    const yTop = yOff + row * (cellH + 16);
-    const padIn = 18;
-    const cx = x + padIn;
-    const cw = cellW - padIn * 2;
+    const x = W - PAD - cellW - col * (cellW + GAP);
+    const y = yOff + row * (cellH + GAP);
+    const innerX = x + 16;
+    const innerW = cellW - 32;
+    const imgH = Math.min(230, cellH - 250);
+    const chars = Math.floor(innerW / 10.8);
+    let fy = y + 62 + imgH + 26;
+    let facts = '';
+    for (const f of p.facts.slice(0, 3)) {
+      const all = wrapFaFull(clip(f, 96), chars);
+      const lines = all.slice(0, 2);
+      if (all.length > 2) lines[lines.length - 1] = `${lines[lines.length - 1]}…`;
+      facts += `<circle cx="${x + cellW - 20}" cy="${fy - 7}" r="4" fill="${c}"/>`;
+      for (const ln of lines) {
+        facts += t(x + cellW - 34, fy, 21, 600, IG_BRAND.textDark, ln);
+        fy += 27;
+      }
+      fy += 8;
+    }
     inner += `
-  <rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="18" fill="${IG_BRAND.panelDark}" stroke="#ffffff" stroke-opacity="0.10" stroke-width="1.5"/>
-  <rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${cellW.toFixed(1)}" height="10" rx="5" fill="${c}"/>
-  ${sceneSvg(x + cellW - padIn - 104, yTop + 22, 104, p.cat, c, 0.95)}
-  <circle cx="${cx + 30}" cy="${yTop + 62}" r="28" fill="${c}" opacity="0.16"/>
-  <text x="${cx + 30}" y="${yTop + 71}" font-size="26" font-weight="700" fill="${c}" text-anchor="middle">${rtl(fa(p.count))}</text>
-  <text x="${x + cellW - padIn}" y="${yTop + 132}" font-size="30" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(p.label.slice(0, 20)))}</text>
-  <text x="${x + cellW - padIn}" y="${yTop + 164}" font-size="20" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl(esc(`${fa(p.count)} رویداد در این دوره`))}</text>
-  <rect x="${cx}" y="${yTop + 182}" width="${cw.toFixed(1)}" height="3" rx="1.5" fill="${c}" opacity="0.45"/>`;
-    let fy = yTop + 220;
-    p.facts.slice(0, 3).forEach((f) => {
-      const fl = wrapFaFull(f, 42).slice(0, 2);
-      inner += `
-  <circle cx="${cx + cw - 6}" cy="${fy - 8}" r="4" fill="${c}" opacity="0.85"/>`;
-      fl.forEach((ln, j) => {
-        inner += `
-  <text x="${cx + cw - 22}" y="${fy + j * 36}" font-size="24" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(ln))}</text>`;
-      });
-      fy += fl.length * 36 + 18;
-    });
+  ${cardShadow(x, y, cellW, cellH)}
+  <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="18" fill="${IG_BRAND.paper}"/>
+  ${ribbonSvg(x, y, cellW, 48, d, clip(p.label, 24), sceneSvg(x + 18, y + 6, 44, p.cat, '#ffffff', 0.92), { labelInset: 54 })}
+  <circle cx="${x + cellW - 36}" cy="${y + 24}" r="17" fill="#ffffff" opacity="0.92"/>
+  <text x="${x + cellW - 36}" y="${y + 32}" font-size="21" font-weight="900" fill="${c}" text-anchor="middle">${rtl(fa(p.count))}</text>
+  ${artOrScene(innerX, y + 60, innerW, imgH, p.cat, 14)}
+  ${t(x + cellW - 20, y + 60 + imgH + 24, 18, 600, IG_BRAND.textMuted, `${fa(p.count)} رویداد در این دوره`)}
+  ${facts}`;
   });
-
-  // یادداشت صداقت تصویر (بند ۵: تصویرسازی مفهومی ≠ عکس مستند)
   inner += `
-  <text x="${W - PAD}" y="${PAGE_H - IG_FOOTER_H - 10}" font-size="19" fill="${IG_BRAND.textFaint}" text-anchor="end">${rtl('صحنه‌های گرافیکی، تصویرسازی مفهومی اختصاصی‌اند — نه عکس مستند خبر')}</text>`;
-
+  <text x="${W - PAD}" y="${PAGE_H - IG_FOOTER_H - 8}" font-size="16" fill="${IG_BRAND.textFaint}" text-anchor="end">${rtl('صحنه‌های این صفحه، تصویرسازی مفهومی اختصاصی‌اند — نه عکس مستند خبر')}</text>`;
   inner += footerSvg(spec, part.page, part.of);
   return svgFrameV(inner, PAGE_H, FONT);
 }
 
 // ---------- صفحهٔ «داده‌ها و اعداد مهم» ----------
 
-/** SVG صفحهٔ داده‌ها — کاشی‌های درشت + توزیع دسته‌ها + ریتم + منابع برتر (بخش ۴). خالص. */
+/** SVG صفحهٔ داده‌ها — کاشی‌های درشت + توزیع دسته‌ها + ریتم + منابع برتر. خالص. */
 export function makeDataSvg(spec: InfographicSpec, page: number, of: number): string {
   const sub = `${spec.masthead.dateLine} • ${spec.windowLabel}`;
   let inner = slimMastheadSvg(spec, 'داده‌ها و اعداد مهم', sub, page, of);
   const cw = W - PAD * 2;
-  const GAP = 16;
-  const blocks: Array<number> = []; // ارتفاع گام‌ها برای وسط‌چینی
-
-  // کاشی‌های درشت (۲×۲)
+  const top = IG_MAST_SLIM_H + 14;
+  const bottom = PAGE_H - IG_FOOTER_H - 14;
+  const GAP = 14;
   const tiles = spec.keyNumbers.slice(0, 4);
-  const th = 124;
-  const tilesH = Math.ceil(Math.max(1, tiles.length) / 2) * (th + GAP);
-  blocks.push(tilesH);
-  // نمودار دسته‌ها
+  const tileH = 118;
+  const tilesH = Math.ceil(Math.max(1, tiles.length) / 2) * (tileH + GAP);
   const catRows = spec.catRows.slice(0, 5);
-  const chartH = catRows.length > 0 ? 56 + catRows.length * 48 + 18 : 0;
-  blocks.push(chartH);
-  // ریتم
-  const rhythmH = spec.rhythm.length >= 3 ? 214 : 0;
-  blocks.push(rhythmH);
-  // منابع
-  const srcH = spec.sources.length > 0 ? 58 : 0;
-  blocks.push(srcH);
-  const room = PAGE_H - IG_FOOTER_H - (IG_MAST_SLIM_H + 16) - blocks.reduce((a, b) => a + b, 0) - GAP * (blocks.filter((b) => b > 0).length - 1);
-  const gap = Math.max(GAP, Math.min(30, GAP + Math.max(0, room) / Math.max(1, blocks.filter((b) => b > 0).length)));
-  let y = IG_MAST_SLIM_H + 16 + Math.max(0, room) * 0.25;
+  const chartH = catRows.length > 0 ? 60 + catRows.length * 46 + 12 : 0;
+  const rhythmH = spec.rhythm.length >= 3 ? 210 : 0;
+  const srcH = spec.sources.length > 0 ? 66 : 0;
+  const noteH = 64;
+  const contentH = tilesH + chartH + rhythmH + srcH + noteH + GAP * 4;
+  const extra = Math.max(0, bottom - top - contentH);
+  const gap = GAP + Math.min(24, extra / 8);
+  const totalH = tilesH + chartH + rhythmH + srcH + noteH + gap * 4;
+  let y = top + Math.max(0, bottom - top - totalH) / 2;
 
   if (tiles.length > 0) {
-    const tw = (cw - 14) / 2;
-    tiles.forEach((t, i) => {
+    const tw = (cw - GAP) / 2;
+    tiles.forEach((tl, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const x = W - PAD - tw - col * (tw + 14);
-      const ty = y + row * (th + gap);
+      const x = W - PAD - tw - col * (tw + GAP);
+      const ty = y + row * (tileH + gap);
       inner += `
-  <rect x="${x.toFixed(1)}" y="${ty}" width="${tw.toFixed(1)}" height="${th}" rx="14" fill="#ffffff" opacity="0.07"/>
-  <rect x="${x.toFixed(1)}" y="${ty}" width="${tw.toFixed(1)}" height="${th}" rx="14" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.3" stroke-width="1.5"/>
-  <text x="${(x + tw - 24).toFixed(1)}" y="${ty + 54}" font-size="22" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl(esc(t.label))}</text>
-  <text x="${(x + tw - 24).toFixed(1)}" y="${ty + 104}" font-size="50" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(t.value))}</text>`;
+  <rect x="${x.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw.toFixed(1)}" height="${tileH}" rx="16" fill="${IG_BRAND.paper}"/>
+  <rect x="${x.toFixed(1)}" y="${ty.toFixed(1)}" width="6" height="${tileH}" rx="3" fill="${IG_BRAND.goldDeep}"/>
+  ${t(x + tw - 20, ty + 38, 19, 600, IG_BRAND.textMuted, tl.label)}
+  ${t(x + tw - 20, ty + 96, 46, 900, IG_BRAND.ink, tl.value)}`;
     });
     y += tilesH + gap;
   }
 
-  // توزیع دسته‌های خبری — میلهٔ افقی (صحنه پای چپِ برچسب، بدون هم‌پوشانی)
   if (catRows.length > 0) {
     inner += `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="${chartH}" rx="16" fill="#ffffff" opacity="0.06"/>
-  <text x="${W - PAD - 18}" y="${y + 40}" font-size="26" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('پررنگ‌ترین دسته‌های خبری')}</text>
-  <rect x="${PAD + 18}" y="${y + 52}" width="${cw - 36}" height="3" rx="1.5" fill="#ffffff" opacity="0.2"/>`;
-    const labelW = 196;
-    const sceneW = 48;
-    const barMaxW = cw - 36 - labelW - sceneW - 132;
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${chartH}" rx="16" fill="${IG_BRAND.paper}"/>
+  ${t(W - PAD - 18, y + 40, 26, 900, IG_BRAND.ink, 'پررنگ‌ترین دسته‌های خبری')}
+  <line x1="${PAD + 18}" y1="${y + 52}" x2="${W - PAD - 18}" y2="${y + 52}" stroke="${IG_BRAND.paperLine}" stroke-width="2"/>`;
+    const labelW = 190;
+    const sceneW = 42;
     const maxCount = Math.max(1, ...catRows.map((r) => r.count));
+    const barRight = W - PAD - 18 - labelW - sceneW - 12;
+    const barMaxW = barRight - (PAD + 16) - 128;
     catRows.forEach((r, i) => {
-      const ry = y + 58 + i * 48;
+      const ry = y + 62 + i * 46;
       const c = catColor(r.cat);
       const bw = Math.max(12, Math.round((r.count / maxCount) * barMaxW));
-      const barRight = W - PAD - 18 - labelW - sceneW - 14;
       inner += `
-  ${sceneSvg(barRight + 8, ry - 5, sceneW, r.cat, c, 0.95)}
-  <text x="${W - PAD - 18}" y="${ry + 26}" font-size="22" font-weight="700" fill="#e8ecff" text-anchor="end">${rtl(esc(r.label.slice(0, 18)))}</text>
-  <rect x="${barRight - bw}" y="${ry}" width="${bw}" height="30" rx="9" fill="${c}" opacity="0.92"/>
-  <text x="${barRight - bw - 14}" y="${ry + 23}" font-size="22" font-weight="700" fill="${c}" text-anchor="end">${rtl(esc(`${fa(r.count)} (${fa(r.share)}٪)`))}</text>`;
+  ${sceneSvg(W - PAD - 18 - labelW - sceneW + 2, ry + 2, sceneW, r.cat, c, 0.95)}
+  ${t(W - PAD - 18, ry + 28, 21, 700, IG_BRAND.textDark, clip(r.label, 19))}
+  <rect x="${barRight - barMaxW}" y="${ry}" width="${barMaxW}" height="30" rx="9" fill="${IG_BRAND.paperAlt}"/>
+  <rect x="${barRight - bw}" y="${ry}" width="${bw}" height="30" rx="9" fill="${c}"/>
+  ${t(barRight - bw - 12, ry + 23, 19, 800, IG_BRAND.ink, `${fa(r.count)} (${fa(r.share)}٪)`)}`;
     });
     y += chartH + gap;
   }
 
-  // ریتم بازه — ستونی
   if (rhythmH > 0) {
-    inner += rhythmPanelSvg(spec.rhythm, spec.rhythmTitle, y, rhythmH);
+    inner += `
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${rhythmH}" rx="16" fill="${IG_BRAND.paper}"/>
+  ${t(W - PAD - 18, y + 38, 25, 900, IG_BRAND.ink, spec.rhythmTitle)}
+  <line x1="${PAD + 18}" y1="${y + 50}" x2="${W - PAD - 18}" y2="${y + 50}" stroke="${IG_BRAND.paperLine}" stroke-width="2"/>`;
+    const n = spec.rhythm.length;
+    const areaW = cw - 36;
+    const barW = Math.max(18, Math.min(66, Math.floor((areaW - (n - 1) * 10) / Math.max(1, n))));
+    const totalW = barW * n + (n - 1) * 10;
+    const rightEdge = W - PAD - 18 - (areaW - totalW) / 2 - barW;
+    const barsTop = y + 66;
+    const barsH = rhythmH - 66 - 40;
+    const maxC = Math.max(1, ...spec.rhythm.map((r) => r.count));
+    spec.rhythm.forEach((r, i) => {
+      const bh = Math.max(8, Math.round((r.count / maxC) * (barsH - 26)));
+      const bx = rightEdge - i * (barW + 10);
+      const by = barsTop + (barsH - 26) - bh;
+      inner += `
+  <rect x="${bx.toFixed(1)}" y="${by}" width="${barW}" height="${bh}" rx="6" fill="${IG_BRAND.gold}" opacity="${r.count > 0 ? 0.95 : 0.4}"/>
+  ${t(bx + barW / 2, by - 7, 18, 800, IG_BRAND.textDark, fa(r.count), 'middle')}
+  ${t(bx + barW / 2, barsTop + barsH - 6, 16, 500, IG_BRAND.textMuted, clip(r.label, 10), 'middle')}`;
+    });
     y += rhythmH + gap;
   }
 
-  // منابع برتر
   if (srcH > 0) {
     const srcLine = spec.sources.slice(0, 6).join('، ');
     inner += `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="58" rx="12" fill="${IG_BRAND.gold}" opacity="0.10"/>
-  <rect x="${PAD}" y="${y}" width="${cw}" height="58" rx="12" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.4" stroke-width="1.5"/>
-  <text x="${W - PAD - 48}" y="${y + 37}" font-size="23" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(`منابع اصلی: ${srcLine}`.slice(0, 66)))}</text>
-  <circle cx="${W - PAD - 24}" cy="${y + 29}" r="7" fill="${IG_BRAND.gold}"/>`;
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${srcH}" rx="14" fill="${IG_BRAND.paper}"/>
+  <circle cx="${W - PAD - 26}" cy="${y + 33}" r="7" fill="${IG_BRAND.goldDeep}"/>
+  ${t(W - PAD - 46, y + 40, 20, 700, IG_BRAND.textDark, clip(`منابع اصلی: ${srcLine}`, 92))}`;
+    y += srcH + gap;
   }
 
+  inner += `
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${noteH}" rx="14" fill="${IG_BRAND.paper}"/>
+  <rect x="${PAD}" y="${y}" width="6" height="${noteH}" rx="3" fill="${IG_BRAND.goldDeep}"/>
+  ${t(PAD + 20, y + 38, 32, 900, IG_BRAND.ink, fa(spec.stats.total), 'start')}
+  <text x="${PAD + 20}" y="${y + 60}" font-size="14" fill="${IG_BRAND.textMuted}" text-anchor="start">${rtl('رویداد بازه')}</text>
+  ${t(W - PAD - 18, y + 40, 19, 600, IG_BRAND.textDark, clip(`آمار از ${fa(spec.stats.total)} رویداد ثبت‌شده؛ ${fa(spec.stats.kept)} خبر بالای آستانهٔ انتشار`, 70))}`;
   inner += footerSvg(spec, page, of);
   return svgFrameV(inner, PAGE_H, FONT);
 }
 
-/** پنل ریتم — ستون‌های طلایی؛ راست = نخستین سطل. خالص. */
-function rhythmPanelSvg(rhythm: InfoRhythmRow[], title: string, y: number, h: number): string {
-  const cw = W - PAD * 2;
-  let out = `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="${h}" rx="16" fill="#ffffff" opacity="0.06"/>
-  <text x="${W - PAD - 18}" y="${y + 40}" font-size="26" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(esc(title))}</text>
-  <rect x="${PAD + 18}" y="${y + 52}" width="${cw - 36}" height="3" rx="1.5" fill="#ffffff" opacity="0.2"/>`;
-  const n = rhythm.length;
-  const areaW = cw - 36;
-  const barW = Math.max(18, Math.min(72, Math.floor((areaW - (n - 1) * 12) / Math.max(1, n))));
-  const totalW = barW * n + (n - 1) * 12;
-  const rightEdge = W - PAD - 18 - (areaW - totalW) / 2 - barW;
-  const barsTop = y + 68;
-  const barsH = h - 68 - 46;
-  const maxC = Math.max(1, ...rhythm.map((r) => r.count));
-  rhythm.forEach((r, i) => {
-    const bh = Math.max(8, Math.round((r.count / maxC) * (barsH - 28)));
-    const bx = rightEdge - i * (barW + 12);
-    const by = barsTop + (barsH - 28) - bh;
-    out += `
-  <rect x="${bx.toFixed(1)}" y="${by}" width="${barW}" height="${bh}" rx="6" fill="${IG_BRAND.gold}" opacity="${r.count > 0 ? 0.92 : 0.35}"/>
-  <text x="${(bx + barW / 2).toFixed(1)}" y="${by - 8}" font-size="20" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="middle">${rtl(fa(r.count))}</text>
-  <text x="${(bx + barW / 2).toFixed(1)}" y="${barsTop + barsH - 4}" font-size="18" fill="${IG_BRAND.textDim}" text-anchor="middle">${rtl(esc(r.label.slice(0, 10)))}</text>`;
-  });
-  return out;
-}
-
 // ---------- صفحهٔ «چشم‌انداز + منابع» ----------
 
-/** SVG صفحهٔ پایانی — چشم‌انداز نوبت/دورهٔ بعد + منابع + برند (بخش‌های ۵ و ۶). خالص. */
+/** SVG صفحهٔ پایانی — کارت‌های چشم‌انداز با تصویرسازی + منابع + وضعیت تأیید. خالص. */
 export function makeOutlookSvg(spec: InfographicSpec, page: number, of: number): string {
   const sub = `${spec.masthead.dateLine} • ${spec.masthead.daypart}`;
   let inner = slimMastheadSvg(spec, 'چشم‌انداز دورهٔ بعد', sub, page, of);
   const cw = W - PAD * 2;
+  const top = IG_MAST_SLIM_H + 14;
+  const bottom = PAGE_H - IG_FOOTER_H - 14;
   const items = spec.outlook.slice(0, 5);
+  const cardH = items.length > 4 ? 118 : 132;
+  const bandH = 58 + items.length * cardH + 14;
   const sourcesN = Math.min(6, spec.sources.length);
-  const verH = 108;
-  const GAP = 20;
-  const room0 = PAGE_H - IG_FOOTER_H - (IG_MAST_SLIM_H + 16) - (62 + items.length * 96) - (70 + sourcesN * 48) - verH - GAP * 2;
-  // فضا میان بلوک‌ها پخش می‌شود (نه هل‌دادن کل محتوا به پایین) — تعادل عمودی؛ بازبینی چشمی ۱۲ دسامبر
-  const itemLH = Math.round(96 + Math.min(24, Math.max(0, room0) / 6));
-  const srcLH = Math.round(48 + Math.min(10, Math.max(0, room0) / 8));
-  const outlookH = items.length > 0 ? 62 + items.length * itemLH : 0;
-  const sourcesH = spec.sources.length > 0 ? 70 + sourcesN * srcLH : 0;
-  const room = PAGE_H - IG_FOOTER_H - (IG_MAST_SLIM_H + 16) - outlookH - sourcesH - verH - GAP * 2;
-  const gap = Math.max(GAP, GAP + Math.min(44, Math.max(0, room) * 0.2));
-  let y = IG_MAST_SLIM_H + 16 + Math.min(40, Math.max(0, room) * 0.25);
+  const srcH = spec.sources.length > 0 ? 64 + sourcesN * 36 : 0;
+  const verH = 104;
+  const GAP = 16;
+  const totalH = bandH + srcH + verH + GAP * 2;
+  const gap = GAP + Math.max(0, Math.min(20, (bottom - top - totalH) / 6));
+  let y = top + Math.max(0, (bottom - top - totalH) / 2) * 0.5;
 
   if (items.length > 0) {
     inner += `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="${outlookH}" rx="18" fill="${IG_BRAND.panelDark}" stroke="${IG_BRAND.gold}" stroke-opacity="0.3" stroke-width="1.5"/>
-  <text x="${W - PAD - 20}" y="${y + 46}" font-size="28" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl('موضوعات نیازمند رصد در دورهٔ بعد')}</text>
-  <rect x="${PAD + 18}" y="${y + 60}" width="${cw - 36}" height="3" rx="1.5" fill="${IG_BRAND.gold}" opacity="0.5"/>`;
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${bandH}" rx="18" fill="url(#indigo)"/>
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${bandH}" rx="18" fill="url(#stripes)"/>
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${bandH}" rx="18" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.28" stroke-width="1.5"/>
+  ${t(W - PAD - 18, y + 38, 26, 900, IG_BRAND.gold, 'موضوعات نیازمند رصد در دورهٔ بعد')}`;
     items.forEach((it, i) => {
-      const iy = y + 62 + 46 + i * itemLH;
-      const lines = wrapFaFull(it, 52).slice(0, 2);
+      const cat = catOfText(it);
+      const cy = y + 56 + i * cardH;
+      const lines = wrapFaFull(clip(it, 112), 46).slice(0, 3);
+      const firstBase = cy + (cardH - 10 - lines.length * 28) / 2 + 22;
       inner += `
-  <path d="M ${W - PAD - 40} ${iy - 24} L ${W - PAD - 18} ${iy - 13} L ${W - PAD - 40} ${iy - 2} Z" fill="${IG_BRAND.gold}" opacity="0.9"/>
-  <text x="${W - PAD - 50}" y="${iy - 7}" font-size="23" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(fa(i + 1))}</text>`;
-      lines.forEach((ln, j) => {
-        inner += `
-  <text x="${W - PAD - 70}" y="${iy + j * 38}" font-size="27" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(ln))}</text>`;
-      });
+  <rect x="${PAD + 12}" y="${cy}" width="${cw - 24}" height="${cardH - 10}" rx="12" fill="${IG_BRAND.paper}"/>
+  <text x="${PAD + 34}" y="${cy + cardH / 2 + 14}" font-size="54" font-weight="900" fill="${IG_BRAND.gold}" opacity="0.55" text-anchor="start">${rtl(fa(i + 1))}</text>
+  <text x="${PAD + 34}" y="${cy + cardH / 2 + 40}" font-size="14" fill="${IG_BRAND.textMuted}" text-anchor="start">${rtl('اولویت رصد')}</text>
+  ${artOrScene(W - PAD - 12 - 96, cy + 10, 76, cardH - 30, cat, 10)}
+  ${lines.map((ln, j) => t(W - PAD - 126, firstBase + j * 28, 23, 600, IG_BRAND.textDark, ln)).join('')}`;
     });
-    y += outlookH + gap;
+    y += bandH + gap;
   }
 
-  // منابع (بخش ۶)
-  if (sourcesH > 0) {
+  if (srcH > 0) {
     inner += `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="${sourcesH}" rx="18" fill="#ffffff" opacity="0.07"/>
-  <text x="${W - PAD - 20}" y="${y + 46}" font-size="26" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('منابع اصلی این گزارش')}</text>
-  <rect x="${PAD + 18}" y="${y + 58}" width="${cw - 36}" height="3" rx="1.5" fill="#ffffff" opacity="0.2"/>`;
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${srcH}" rx="16" fill="${IG_BRAND.paper}"/>
+  ${t(W - PAD - 18, y + 40, 24, 900, IG_BRAND.ink, 'منابع اصلی این گزارش')}
+  ${t(PAD + 28, y + 98, 48, 900, IG_BRAND.ink, fa(sourcesN), 'start')}
+  <text x="${PAD + 28}" y="${y + 124}" font-size="16" fill="${IG_BRAND.textMuted}" text-anchor="start">${rtl('منبع مستقل')}</text>`;
     spec.sources.slice(0, 6).forEach((s, i) => {
-      const sy = y + 58 + 34 + i * srcLH;
+      const sy = y + 62 + i * 36;
       inner += `
-  <circle cx="${W - PAD - 26}" cy="${sy - 8}" r="4.5" fill="${IG_BRAND.gold}" opacity="0.85"/>
-  <text x="${W - PAD - 44}" y="${sy}" font-size="25" fill="${IG_BRAND.textLight}" text-anchor="end">${rtl(esc(s.slice(0, 40)))}</text>`;
+  <circle cx="${W - PAD - 26}" cy="${sy - 8}" r="4.5" fill="${IG_BRAND.goldDeep}"/>
+  ${t(W - PAD - 44, sy, 20, 500, IG_BRAND.textDark, clip(s, 44))}`;
     });
-    y += sourcesH + gap;
+    y += srcH + gap;
   }
 
-  // وضعیت تأیید + بلوک برند — خط دوم کوتاه تا روی نشان برند (چپ) نیفتد (بازبینی چشمی ۱۲ دسامبر)
   const ver = spec.verifiedTotal > 0
     ? `تأیید چندمنبعی: ${fa(spec.verifiedOf)} از ${fa(spec.verifiedTotal)} خبرِ منتخب (${fa(spec.verifiedShare)}٪)`
     : 'گزارش داده‌محور از رویدادهای تأییدشدهٔ دوره';
   inner += `
-  <rect x="${PAD}" y="${y}" width="${cw}" height="${verH}" rx="16" fill="none" stroke="${IG_BRAND.gold}" stroke-opacity="0.35" stroke-width="1.5"/>
-  <text x="${W - PAD - 20}" y="${y + 44}" font-size="24" font-weight="700" fill="${IG_BRAND.gold}" text-anchor="end">${rtl(esc(ver))}</text>
-  <text x="${W - PAD - 20}" y="${y + 82}" font-size="20" fill="${IG_BRAND.textDim}" text-anchor="end">${rtl(esc(`فهرست کامل منابع در فرادادهٔ پیام • ${editionLabel(spec.masthead.edition)}`))}</text>
-  ${brandMarkSvg(PAD + 50, y + 54, 30)}
-  <text x="${PAD + 92}" y="${y + 64}" font-size="26" font-weight="700" fill="#ffffff" text-anchor="start">${rtl(esc(IG_BRAND.name))}</text>`;
+  <rect x="${PAD}" y="${y}" width="${cw}" height="${verH}" rx="16" fill="${IG_BRAND.paper}"/>
+  <rect x="${PAD}" y="${y}" width="6" height="${verH}" rx="3" fill="${IG_BRAND.goldDeep}"/>
+  ${t(W - PAD - 20, y + 40, 21, 800, IG_BRAND.ink, ver)}
+  ${t(W - PAD - 20, y + 74, 17, 500, IG_BRAND.textMuted, `فهرست کامل منابع در فرادادهٔ پیام • ${editionLabel(spec.masthead.edition)}`)}
+  ${brandMarkSvg(PAD + 46, y + verH / 2, 24)}
+  ${t(PAD + 82, y + verH / 2 + 8, 22, 900, IG_BRAND.ink, IG_BRAND.name, 'start')}`;
 
   inner += footerSvg(spec, page, of);
   return svgFrameV(inner, PAGE_H, FONT);

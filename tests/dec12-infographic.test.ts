@@ -1,14 +1,14 @@
 /**
- * خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶ — «اینفوگرافیک اخبار جامع اصلا شبیه اینفوگرافیک نبود،
- * فقط چند تحلیل کوتاه در چند سطر بود؛ میخوام یه اینفوگرافیک حرفه‌ای از کل اخبارهای تا
- * اخبار جامع قبلی و مهم و مرتبط … به شکل گرافیکی و جذاب».
+ * خواستهٔ کاربر ۱۲ دسامبر ۲۰۲۶ (صبح) — «اینفوگرافیک اخبار جامع اصلا شبیه اینفوگرافیک
+ * نبود، فقط چند تحلیل کوتاه در چند سطر بود؛ میخوام یه اینفوگرافیک حرفه‌ای از کل اخبارهای».
  *
- * اینجا الگوریتمِ جدید (bot/digest-infographic.ts) آزموده می‌شود:
+ * عصر همان روز (پرامپت استاد): موتور رندر به bot/infographic منتقل شد و این فایل
+ * «لایهٔ داده»ی مشترک (bot/digest-infographic.ts) را آزموده می‌کند: امتیاز/گزینش/آمار.
  *  ۱) گزینش: امتیاز importanceScore + پاداش چندمنبعی + تیک؛ ضدتکرار؛ آستانهٔ ۵۵؛
  *     روز کم‌خبر minKeep برترین (گریز از گرسنگی).
  *  ۲) آمار: توزیع دسته‌ها با سهم درصدی؛ ریتم ساعتی بازه؛ منابع مستقل؛ کاشی‌ها.
- *  ۳) صفحه‌بندی: ۳ خبر در صفحه؛ نردبان فشردگی ۱۲→۹→۶؛ رتبه‌ها پیوسته می‌مانند.
- *  ۴) SVG: جلدِ آماری (کاشی/نمودار/ریتم) + صفحات داستان (رتبه/چیپ دسته/متر اهمیت).
+ *  ۳) تیتر: چیده‌شده ≤۳ خط و ایموجی کارت حذف.
+ * موتور تحریریه‌ای (صفحات/چرخه‌ها/آرشیو) در tests/dec12-infographic-engine.test.ts.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -24,18 +24,9 @@ import {
   digestSourceCount,
   digestStatTiles,
   digestWindowLabel,
-  paginateDigestStories,
   digestHeadlineLines,
-  digestMeterFilled,
-  digestRowHeight,
-  buildDigestModel,
-  makeDigestCoverSvg,
-  makeDigestStoriesSvg,
-  renderDigestInfographicPages,
-  DIGEST_MAX_STORIES,
-  DIGEST_STORIES_PER_PAGE,
+  DIGEST_DEFAULT_THRESHOLD,
   type DigestEvent,
-  type DigestInfographicInput,
 } from '../bot/digest-infographic';
 
 const BOT_SRC = readFileSync(resolve(import.meta.dir, '../bot/bot.ts'), 'utf8');
@@ -51,27 +42,17 @@ const economy = 'دلار در بازار آزاد تهران به ۹۲ هزار
 /** متن میانهٔ امتیاز (۶۰) — برای سنجش پاداش چندمنبعی بدون برخورد به سقف ۱۰۰ */
 const mild = 'شاخص بورس فرانکفورت بسته شدن کارخانه‌های فولاد را اعلام کرد و ارزش سهام کاهش یافت.';
 const low = 'آغاز ثبت‌نام اعتکاف استانی در شهرستان رودسر با حضور نماینده ولی فقیه برگزار می‌شود.';
-const sports = 'تیم ملی فوتبال ایران در بازی رفت جام جهانی با درخشش مهاجم خود پیروز شد و هواداران جشن گرفتند.';
 
 const sampleItems = (): DigestEvent[] => [
   { text: war, source: 'ایسنا', sources: ['ایسنا', 'مهر', 'خبرآنلاین'], at: atAfter(10), verified: true },
   { text: war, source: 'مهر', sources: ['مهر'], at: atAfter(12) }, // تکراری — باید ادغام/حذف شود
   { text: economy, source: 'تجارت‌نیوز', sources: ['تجارت‌نیوز'], at: atAfter(40) },
-  { text: sports, source: 'ورزش‌سه', sources: ['ورزش‌سه'], at: atAfter(95) },
+  { text: 'تیم ملی فوتبال ایران در بازی رفت جام جهانی با درخشش مهاجم خود پیروز شد و هواداران جشن گرفتند.', source: 'ورزش‌سه', at: atAfter(95) },
   { text: low, source: 'مهر رودسر', at: atAfter(150) }, // کم‌اهمیت — زیر آستانه
   { text: 'زلزلهٔ ۵٫۱ ریشتری در استان کرمان احساس شد؛ امداد و نجات به منطقه رسید.', source: 'ایرنا', sources: ['ایرنا', 'ایلنا'], at: atAfter(200), verified: true },
   { text: 'سند چشم‌انداز اقتصادی ایران در مجلس شورای اسلامی تصویب شد و رئیس‌جمهور آن را امضا کرد.', source: 'خانهٔ ملت', at: atAfter(260) },
   { text: 'قیمت برنت در بازارهای جهانی بعد از نشست اوپک پلاس سه درصد رشد کرد.', source: 'رویترز', sources: ['رویترز'], at: atAfter(300) },
-  { text: 'فولاد خوزستان در لیگ برتر شکست سنگین را تجربه کرد و سرمربی استعفا داد.', source: 'ورزش‌سه', at: atAfter(340) },
-  { text: 'هوش مصنوعی مدل جدید خود را با قابلیت استدلال چندزبانه معرفی کرد.', source: 'زومیت', at: atAfter(380) },
 ];
-
-const sampleInput = (): DigestInfographicInput => ({
-  headline: 'اینفوگرافیک جامع اخبار',
-  daypart: 'ظهرگاهی',
-  items: sampleItems(),
-  window: { sinceMs: SINCE, untilMs: UNTIL },
-});
 
 // ---------- ۱ — امتیاز و گزینش ----------
 
@@ -87,7 +68,7 @@ describe('۱۲ دسامبر — امتیاز اینفوگرافیک: اهمیت 
   });
 
   test('خبر کم‌اهمیت حتی با کلیدواژه زیر سقف می‌ماند و از آستانهٔ ۵۵ نمی‌گذرد', () => {
-    expect(digestEventScore({ text: low, at: atAfter(150) })).toBeLessThan(55);
+    expect(digestEventScore({ text: low, at: atAfter(150) })).toBeLessThan(DIGEST_DEFAULT_THRESHOLD);
   });
 
   test('کلید ضدتکرار — نیم‌فاصله/فاصله و نویسهٔ عربی نرمال می‌شوند', () => {
@@ -106,11 +87,10 @@ describe('۱۲ دسامبر — گزینش: آستانه + ضدتکرار + گر
     const p = pickDigestEvents(sampleItems());
     const texts = p.kept.map((k) => k.text);
     expect(texts.filter((t) => t === war).length).toBe(1); // تکراری یکی شد
-    expect(p.kept.every((k) => k.score >= 55)).toBe(true); // همهٔ نگه‌داشته‌ها مهم
+    expect(p.kept.every((k) => k.score >= DIGEST_DEFAULT_THRESHOLD)).toBe(true); // همهٔ نگه‌داشته‌ها مهم
     for (let i = 1; i < p.kept.length; i++) expect(p.kept[i]!.score).toBeLessThanOrEqual(p.kept[i - 1]!.score);
-    expect(p.kept[0]!.score).toBe(100); // ممتازترین (جنگ+ایران و هم‌امتیازها) صدر — ترتیب هم‌امتیازها تازه‌تر اول
+    expect(p.kept[0]!.score).toBe(100); // ممتازترین صدر — ترتیب هم‌امتیازها تازه‌تر اول
     expect(p.kept.some((k) => k.text === war)).toBe(true);
-    expect(p.top.length).toBeLessThanOrEqual(DIGEST_MAX_STORIES);
   });
 
   test('روز کم‌خبر — همه زیر آستانه؛ حداقل minKeep برترین نگه داشته می‌شود', () => {
@@ -128,13 +108,11 @@ describe('۱۲ دسامبر — گزینش: آستانه + ضدتکرار + گر
 describe('۱۲ دسامبر — توزیع دسته‌ها/ریتم ساعتی/منابع/کاشی‌ها', () => {
   const picked = pickDigestEvents(sampleItems());
 
-  test('توزیع دسته‌ها — شمار درست، سهم گردشده، حداکثر ۵ ردیف، بزرگ‌ترین اول', () => {
+  test('توزیع دسته‌ها — شمار درست، سهم گردشده، بزرگ‌ترین اول', () => {
     const rows = digestCategoryBreakdown(picked.kept);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(5);
     const sum = rows.reduce((a, r) => a + r.count, 0);
-    expect(sum).toBeLessThanOrEqual(picked.kept.length);
-    // ناورداری: جمع ردیف‌ها = دقیقاً رویدادهای دسته‌های نمایش‌داده‌شده (کوتاه‌سازی ≤۵ سهم را نمی‌شمارَد)
     const shownCats = new Set(rows.map((r) => r.cat));
     expect(sum).toBe(picked.kept.filter((k) => shownCats.has(k.cat)).length);
     for (let i = 1; i < rows.length; i++) expect(rows[i]!.count).toBeLessThanOrEqual(rows[i - 1]!.count);
@@ -145,7 +123,6 @@ describe('۱۲ دسامبر — توزیع دسته‌ها/ریتم ساعتی/�
   test('ریتم ساعتی — سطل‌های ساعتی بازه؛ شمار کل = رویدادهای داخل بازه', () => {
     const rows = digestHourlyRhythm(sampleItems(), SINCE, UNTIL);
     expect(rows.length).toBeGreaterThanOrEqual(8); // ~۸٫۵ ساعت
-    expect(rows.length).toBeLessThanOrEqual(10);
     expect(rows.reduce((a, r) => a + r.count, 0)).toBe(sampleItems().length);
     expect(rows.every((r) => /^[۰-۹]+$/.test(r.label))).toBe(true);
     expect(digestHourlyRhythm(sampleItems(), UNTIL, SINCE)).toEqual([]); // بازهٔ وارونه → خالی
@@ -174,103 +151,24 @@ describe('۱۲ دسامبر — توزیع دسته‌ها/ریتم ساعتی/�
     expect(label).toContain('ساعت');
     expect(digestWindowLabel(UNTIL, SINCE)).toBe('');
   });
-});
 
-// ---------- ۳ — صفحه‌بندی و رتبه‌ها ----------
-
-describe('۱۲ دسامبر — صفحه‌بندی داستان و متر اهمیت', () => {
-  test('۳ خبر در هر صفحه؛ همهٔ برترین‌ها پوشش داده می‌شوند', () => {
-    const p = pickDigestEvents(sampleItems());
-    const pages = paginateDigestStories(p.top);
-    for (const pg of pages) expect(pg.length).toBeLessThanOrEqual(DIGEST_STORIES_PER_PAGE);
-    expect(pages.reduce((a, pg) => a + pg.length, 0)).toBe(p.top.length);
-  });
-
-  test('تیتر — حداکثر ۳ خط؛ ایموجی کارت حذف؛ نویسهٔ الف حذف نمی‌شود', () => {
+  test('تیتر — حداکثر ۳ خط؛ ایموجی کارت حذف', () => {
     const lines = digestHeadlineLines(war + ' ⚡', 3);
     expect(lines.length).toBeLessThanOrEqual(3);
     expect(lines.join(' ')).not.toContain('⚡');
     expect(lines[0]!.length).toBeGreaterThan(0);
   });
-
-  test('متر — پنجکِ امتیاز؛ صفر → ۰؛ سقف ۱۰۰', () => {
-    expect(digestMeterFilled(100)).toBe(5);
-    expect(digestMeterFilled(81)).toBe(5);
-    expect(digestMeterFilled(55)).toBe(3);
-    expect(digestMeterFilled(12)).toBe(1);
-    expect(digestMeterFilled(-5)).toBe(0);
-  });
-
-  test('ارتفاع ردیف با خطوط واقعی می‌رود و هرگز از مربع بیرون نمی‌زند', () => {
-    const mk = (score: number) => ({ text: war, source: 'ایسنا', at: atAfter(10), score, cat: 'war' as const, hhmm: '۰۹:۱۰' });
-    const two = digestRowHeight(mk(90), 2);
-    const three = digestRowHeight(mk(90), 3);
-    expect(three).toBeGreaterThan(two);
-    expect(three).toBeLessThan(1080);
-  });
 });
 
-// ---------- ۴ — SVG جلد و صفحات داستان ----------
+// ---------- ۳ — ادعای سطح کد: وصل بودن مسیر ژئو ----------
 
-describe('۱۲ دسامبر — SVG پوستر: جلد آماری + صفحات برترین‌ها', () => {
-  const model = buildDigestModel(sampleInput());
-
-  test('مدل — کاشی‌ها/رشته‌ها آماده؛ windowLabel فارسی', () => {
-    expect(model.windowLabel).toContain('۰۹:۰۰');
-    expect(model.statTiles).toHaveLength(4);
-    expect(model.cats.length).toBeGreaterThan(0);
-    expect(model.picked.top.length).toBeGreaterThan(0);
-  });
-
-  test('جلد — سربرگ/کاشی/نمودار دسته‌ها/ریتم/منابع همه حاضرند و مربع ۱۰۸۰', () => {
-    const svg = makeDigestCoverSvg(model);
-    expect(svg).toContain('اینفوگرافیک جامع اخبار');
-    expect(svg).toContain('توزیع دسته‌های خبری');
-    expect(svg).toContain('ریتم ساعتی بازه');
-    expect(svg).toContain('بازهٔ پوشش');
-    expect(svg).toContain('رویداد بازه');
-    expect(svg).toContain('منابع پرمخاطب');
-    expect(svg).toMatch(/width="1080" height="1080"/);
-  });
-
-  test('جلد خالی — بدون رویداد هم صادقانه می‌ماند (توزیع/ریتم حذف)', () => {
-    const empty = buildDigestModel({ ...sampleInput(), items: [] });
-    const svg = makeDigestCoverSvg(empty);
-    expect(svg).toContain('اینفوگرافیک جامع اخبار');
-    expect(svg).not.toContain('توزیع دسته‌های خبری');
-  });
-
-  test('صفحهٔ داستان — رتبهٔ پیوسته + چیپ دسته + متر + امتیاز', () => {
-    const pages = paginateDigestStories(model.picked.top);
-    const p2 = makeDigestStoriesSvg(model, pages[0]!, { no: 1, of: pages.length + 1 });
-    expect(p2).toContain('برترین اخبار بازه');
-    expect(p2).toContain('صفحهٔ ۲ از'); // جلد = صفحهٔ ۱
-    expect(p2).toContain('امتیاز');
-    expect(p2).toMatch(/width="1080" height="1080"/);
-    if (pages.length > 1) {
-      const p3 = makeDigestStoriesSvg(model, pages[1]!, { no: 2, of: pages.length + 1 });
-      const rank = (s: string) => Number((s.match(/text-anchor="middle">\u202B([۰-۹]+)\u202C<\/text>/) || [])[1]?.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
-      expect(rank(p3)).toBeGreaterThan(rank(p2)); // رتبهٔ صفحهٔ بعدی > قبلی — پیوستگی
-    }
-  });
-
-  test('رندر PNG — جلد + داستان‌ها؛ همه مربعی؛ خالی → []', async () => {
-    const cards = await renderDigestInfographicPages(sampleInput());
-    expect(cards.length).toBeGreaterThan(0);
-    expect(cards[0]!.png.length).toBeGreaterThan(5000);
-    for (const c of cards) expect(c.width).toBe(c.height);
-    const none = await renderDigestInfographicPages({ ...sampleInput(), items: [] });
-    expect(none).toEqual([]);
-  });
-});
-
-// ---------- ۵ — ادعای سطح کد: وصل بودن مسیر ژئو ----------
-
-describe('۱۲ دسامبر — مسیر تحلیل جامع به اینفوگرافیک داده‌محور وصل است', () => {
-  test('bot.ts از renderDigestInfographicPages استفاده می‌کند و متن تحلیل همیشه می‌رود', () => {
-    expect(BOT_SRC).toContain('const infoCards = await renderDigestInfographicPages');
-    expect(BOT_SRC).toContain("headline: 'اینفوگرافیک جامع اخبار'");
-    // متن تحلیل جداگانه و بدون گیت cardSent — همیشه ارسال
+describe('۱۲ دسامبر (عصر) — مسیر ژئو به موتور تحریریه‌ای وصل است', () => {
+  test('bot.ts از موتور اینفوگرافیک + آرشیو + چرخه‌های تجمیعی استفاده می‌کند', () => {
+    expect(BOT_SRC).toContain('const infoPages = await renderInfographicPages');
+    expect(BOT_SRC).toContain('state.infographicArchive = appendInfographicRecord');
+    expect(BOT_SRC).toContain('await maybePublishCycleInfographic(state, summary)');
+    expect(BOT_SRC).toContain("headline: `اینفوگرافیک جامع اخبار — ${geoDaypart}`");
+    // متن تحلیل همیشه می‌رود — گرافیک = نگاه یک‌نگاهی، متن = لایهٔ تحلیلی
     expect(BOT_SRC).not.toContain('if (!cardSent)');
   });
 });

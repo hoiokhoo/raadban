@@ -1,5 +1,6 @@
-/** پیش‌نمایش محلی اینفوگرافیک جامع — نمونهٔ واقع‌گرایانه برای بازبینی چشمی (۱۲ دسامبر) */
-import { renderDigestInfographicPages } from '../bot/digest-infographic';
+/** پیش‌نمایش محلی موتور اینفوگرافیک تحریریه‌ای — نمونهٔ واقع‌گرایانه برای بازبینی چشمی
+ *  (پرامپت استاد ۱۲ دسامبر: جلد/تحولات/موضوعات/داده/چشم‌انداز عمودی ۴:۵) */
+import { composeShiftSpec, renderInfographicPages, reportIdOf, nextEditionOf } from '../bot/infographic';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
 const SINCE = Date.parse('2026-12-11T05:30:00Z'); // ۰۹:۰۰ تهران
@@ -21,18 +22,31 @@ const items = [
   { text: 'بارش سنگین برف در استان‌های شمالی کشور باعث قطع جادهٔ هراز شد و راهداری از سفر غیرضروری جلوگیری می‌کند.', source: 'مهر', sources: ['مهر'], at: atAfter(500) },
 ];
 
-const cards = await renderDigestInfographicPages({
-  headline: 'اینفوگرافیک جامع اخبار',
-  daypart: 'عصرگاهی',
-  analysisTitle: 'جنگ و دیپلماسی در یک روز — رهگیری تهران، توافق نزدیک در ژنو و بازارهای متلاطم',
+const spec = composeShiftSpec({
+  masthead: {
+    headline: 'اینفوگرافیک جامع اخبار — عصرگاهی',
+    daypart: 'عصرگاهی',
+    dateLine: 'جمعه ۲۰ آذر ۱۴۰۵ • ۱۱ دسامبر ۲۰۲۶',
+    timeLabel: '۱۷:۰۲',
+    reportId: reportIdOf('shift', 'S-2026-12-11T17:00'),
+    edition: 1 + nextEditionOf([], 'shift') - 1,
+    cycle: 'shift',
+  },
   items,
   window: { sinceMs: SINCE, untilMs: UNTIL },
+  analysisTitle: 'جنگ و دیپلماسی در یک روز — رهگیری تهران، توافق نزدیک در ژنو و بازارهای متلاطم',
+  aiOutlook: [
+    'ادامهٔ تنش هرمز و رصد تأمین امنیت تانکرهای عبوری',
+    'جزئیات مذاکرات هسته‌ای ژنو و واکنش واشنگتن',
+    'روند دلار پس از مداخلهٔ بانک مرکزی در جلسهٔ بعدی',
+  ],
 });
 
-console.log('صفحات:', cards.length, '— ابعاد:', cards.map((c) => `${c.width}×${c.height}`).join(' | '));
+const pages = await renderInfographicPages(spec);
+console.log('صفحات:', pages.length, '— ابعاد:', pages.map((c) => `${c.width}×${c.height}`).join(' | '));
 mkdirSync('/home/z/my-project/scripts/preview', { recursive: true });
-cards.forEach((c, i) => {
-  const p = `/home/z/my-project/scripts/preview/digest-info-${i + 1}.png`;
+pages.forEach((c, i) => {
+  const p = `/home/z/my-project/scripts/preview/infographic-${i + 1}.png`;
   writeFileSync(p, c.png);
   console.log('نوشته شد:', p, `${(c.png.length / 1024).toFixed(0)}KB`);
 });

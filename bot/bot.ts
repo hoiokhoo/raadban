@@ -168,8 +168,13 @@ import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
 import { isBreakingTweetText, isWarNewsText, isTopicKeywordText, renderWarAlarmPng } from './breaking';
 import { isIranFocusText, isSportsOnlyText, isEssentialTweetText, isRallySloganText } from './iran-focus'; // گیت ایران‌محوری + توییت ضروری + تجمع/شعاری — خواستهٔ ۱۰ دسامبر
-import { parseAnalysisSections, renderAnalysisCardPages } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
-import { renderDigestInfographicPages, type DigestInfographicInput } from './digest-infographic'; // اینفوگرافیک جامع داده‌محور — خواستهٔ ۱۲ دسامبر
+import { parseAnalysisSections, renderAnalysisCardPages, type ParsedAnalysis } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
+import {
+  CYCLE_LABEL, type CycleClock, type InfoCycle, type InfographicRecord, type MergeFilter, type MergedCorpus,
+  appendInfographicRecord, buildIssueCaption, buildIssueRecord, composeAggregateSpec, composeShiftSpec,
+  cycleHeadline, cycleKeyOf, dueInfographicCycle, jalaliMonthsOfCycle, keysToMarkOnPublish,
+  mergeRecordsForCycle, nextEditionOf, renderInfographicPages, reportIdOf, weekStartOffsetDays,
+} from './infographic'; // موتور اینفوگرافیک تحریریه‌ای — پرامپت استاد ۱۲ دسامبر + چرخه‌های تجمیعی (هفتگی/ماهانه/فصلی/سالانه)
 import { renderUrgentTweetBannerPng, fetchAvatarDataUri, type UrgentTweetBannerInput, type UrgentTweetBannerItem } from './urgent-tweet-card'; // کارت فوری با آواتار + علامت هشدار — خواستهٔ ۱۰ دسامبر دومای
 import {
   pickHadith,
@@ -1002,6 +1007,11 @@ export interface BotState {
   geoAnalyses?: GeoAnalysis[];
   /** کلید آخرین اسلات تحلیل ژئوپلیتیک («2026-11-20T06:00») — ضدتکرار ۸ساعته */
   lastGeoKey?: string;
+  /** آرشیو اینفوگرافیک‌ها — هر گزارش (نوبت/هفتگی/ماهانه/فصلی/سالانه) فشرده؛ سوخت تجمیع
+   *  (خواستهٔ ۱۲ دسامبر: «همشون ذخیره بشن» + «ماهانه با تجمیع هفتکی‌ها») */
+  infographicArchive?: InfographicRecord[];
+  /** کلید چرخه‌های تجمیعی منتشرشده — { weekly: 'W-2026-12-18', … } ضدتکرار */
+  infographicCycles?: Partial<Record<InfoCycle, string>>;
   /** نشانگر چرخش تأمین‌کنندگان مدل — یکی‌یکی (آینهٔ aiRotateCursor برای بقای پس از ری‌استارت) */
   aiCursor?: number;
   /** انبار ماندگار قیمت خودرو — پرتیراژها همیشه در گزارش بازار (خواستهٔ کاربر) */
@@ -1372,6 +1382,8 @@ export function loadState(path: string): BotState {
       geoSeenIds: raw.geoSeenIds && typeof raw.geoSeenIds === 'object' ? (raw.geoSeenIds as Record<string, number>) : {},
       geoAnalyses: Array.isArray(raw.geoAnalyses) ? (raw.geoAnalyses as GeoAnalysis[]) : [],
       lastGeoKey: typeof raw.lastGeoKey === 'string' ? raw.lastGeoKey : undefined,
+      infographicArchive: Array.isArray(raw.infographicArchive) ? (raw.infographicArchive as InfographicRecord[]) : [],
+      infographicCycles: raw.infographicCycles && typeof raw.infographicCycles === 'object' ? (raw.infographicCycles as Partial<Record<InfoCycle, string>>) : {},
       aiCursor: typeof raw.aiCursor === 'number' ? raw.aiCursor : undefined,
       carStore: raw.carStore && typeof raw.carStore === 'object' ? (raw.carStore as CarStore) : undefined,
       saleAlertIds: raw.saleAlertIds && typeof raw.saleAlertIds === 'object' ? (raw.saleAlertIds as Record<string, number>) : undefined,
@@ -1455,6 +1467,8 @@ export function mergeSentState(
     geoSeenIds: st.geoSeenIds,
     geoAnalyses: st.geoAnalyses,
     lastGeoKey: st.lastGeoKey,
+    infographicArchive: st.infographicArchive,
+    infographicCycles: st.infographicCycles,
     aiCursor: st.aiCursor,
     carStore: st.carStore,
     saleAlertIds: st.saleAlertIds,
@@ -3682,6 +3696,10 @@ export interface RunSummary {
   nightlyItems?: number;
   // تحلیل ۸ساعتهٔ ژئوپلیتیک — بخش مجزای چپ و راست (خواستهٔ ۱۳ نوامبر ۲۰۲۶؛ ۲۰ نوامبر: ۴→۸ساعته)
   geoSent?: boolean;
+  /** چرخهٔ تجمیعی اینفوگرافیک ارسال‌شده در همین اجرا — هفتگی/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر) */
+  infoCycleSent?: InfoCycle;
+  /** شمار صفحات اینفوگرافیک تجمیعی ارسال‌شده */
+  infoPages?: number;
   geoProvider?: string;
   geoItems?: number;
   geoChannels?: number;
@@ -4712,42 +4730,48 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   // کد پیش از ارسال ثبت می‌شود (در callback دکمه می‌نشیند)؛ رأی داستان‌های همین پیام را هم می‌گیرد
   const geoFbCode = ctx.dryRun ? undefined : registerFeedbackMsg('geo', { slotKey: dKey, stories: geoStory.ids });
   const geoMarkup = geoFbCode ? feedbackKeyboard(geoFbCode) : undefined;
-  // ── اینفوگرافیک جامعِ داده‌محور — خواستهٔ ۱۲ دسامبر: «اینفوگرافیک اخبار جامع اصلا شبیه
-  //    اینفوگرافیک نبود، فقط چند تحلیل کوتاه در چند سطر بود؛ میخوام یه اینفوگرافیک حرفه‌ای
-  //    از کل اخبارهای تا اخبار جامع قبلی و مهم و مرتبط». پوسترِ پیشین (۱۰ دسامبر) متنِ تحلیل
-  //    را خوش می‌چید اما «اینفوگرافیک» نبود؛ این نسخه از «خودِ رویدادهای بازه» ساخته می‌شود:
-  //    جلدِ آماری (کاشی‌های درشت + نمودار توزیع دسته‌ها + ریتم ساعتی بازه) + صفحات «برترین
-  //    اخبار» رتبه‌دار (شمارهٔ درشت فارسی، چیپ دستهٔ رنگی، متر اهمیت پنج‌بندی، منبع + ساعت
-  //    تهران + چندمنبعی). گزینش: importanceScore (همان گیت انتشار ۵۵) + پاداش چندمنبعی +
-  //    وزن‌های آموختهٔ بازخورد کاربران — هیچ خبری از خارجِ دادهٔ بازه نمی‌آید.
-  //    متن تحلیل جداگانه می‌رود: گرافیک = نگاه یک‌نگاهیِ کل بازه، متن = لایهٔ تحلیلی. ──
+  // ── موتور اینفوگرافیک تحریریه‌ای — پرامپت استاد ۱۲ دسامبر («سامانهٔ هوشمند تولید
+  //    اینفوگرافیک خبری»): خروجی اصلی هر نوبت، تصویر است نه متن (بند ۱)؛ ساختار شش‌بخشی
+  //    (سربرگ/نکات کلیدی/مهم‌ترین تحولات/تحلیل موضوعات/داده‌ها و اعداد/چشم‌انداز + منابع)،
+  //    عمودی ۴:۵ مناسب پیام‌رسان، هویت بصری ثابت رصدبان، شناسهٔ گزارش + شمارهٔ نسخه، کپشن
+  //    کوتاه (عنوان/زمان/وضعیت تأیید/منابع — بند ۹.۱۰). چشم‌انداز از بخش 🔮 خودِ تحلیل؛
+  //    تیترها از خودِ رویدادهای بازه (importanceScore + گیت ۵۵ + پاداش چندمنبعی) — هیچ
+  //    چیزی از بیرونِ داده نمی‌آید. رکورد فشرده پس از ارسال موفق آرشیو می‌شود — سوختِ
+  //    «هفته‌ای که گذشت»/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر: «همشون ذخیره بشن»).
+  //    متن تحلیل جداگانه می‌رود: گرافیک = نگاه یک‌نگاهی کل بازه، متن = لایهٔ تحلیلی. ──
   const geoDaypart = geoDaypartLabel(dKey);
   let ok = false;
   if (!ctx.dryRun) {
     const parsedGeo = parseAnalysisSections(finalBody);
     const learnedGateInfo = buildLearnedWeights(state);
-    const infoInput: DigestInfographicInput = {
-      headline: 'اینفوگرافیک جامع اخبار',
-      daypart: geoDaypart,
-      date: tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura'),
-      analysisTitle: parsedGeo.title,
+    const infoArchive = Array.isArray(state.infographicArchive) ? state.infographicArchive : [];
+    const nowMs = Date.now();
+    const pNow = tehranParts(nowMs);
+    const tripleNow = tripleDateOf(pNow.dateKey, 'Asia/Tehran', 'umalqura');
+    const spec = composeShiftSpec({
+      masthead: {
+        headline: `اینفوگرافیک جامع اخبار — ${geoDaypart}`,
+        daypart: geoDaypart,
+        dateLine: `${tripleNow.weekdayFa} ${tripleNow.shamsi} • ${tripleNow.miladi}`,
+        timeLabel: enToFaDigits(pNow.hhmm),
+        reportId: reportIdOf('shift', `S-${dKey}`),
+        edition: nextEditionOf(infoArchive, 'shift'),
+        cycle: 'shift',
+      },
       items: combined.map((m) => ({ text: m.text, source: m.source, sources: m.sources, at: m.at, verified: m.verified })),
       window: { sinceMs: since, untilMs: Date.now() },
       learned: learnedGateInfo.active ? { topics: learnedGateInfo.topics } : null,
-    };
-    const infoCards = await renderDigestInfographicPages(infoInput).catch(() => []);
-    if (infoCards.length > 0) {
-      const capLines = [
-        `📊 اینفوگرافیک جامع اخبار ${geoDaypart} رصدبان — ${weekday} ${p.dateFa}`,
-        `${enToFaDigits(String(infoCards.length))} صفحه — نمای یک‌نگاهی از ${enToFaDigits(String(combined.length))} رویداد بازه`,
-      ];
-      if (parsedGeo.title) capLines.push(parsedGeo.title);
-      const cap = splitPhotoCaption(capLines.join('\n'), 1024);
-      for (let pi = 0; pi < infoCards.length; pi++) {
+      analysisTitle: parsedGeo.title,
+      aiOutlook: outlookItemsOfParsed(parsedGeo),
+    });
+    const infoPages = await renderInfographicPages(spec);
+    if (infoPages.length > 0) {
+      const cap = splitPhotoCaption(buildIssueCaption(spec, infoPages.length), 1024);
+      for (let pi = 0; pi < infoPages.length; pi++) {
         const isFirstPage = pi === 0;
         let pageOk = false;
         for (const t of CFG.targets) {
-          const s = await sendBalePhotoBytes(CFG.token, t, infoCards[pi]!.png, `raadban-digest-info-${pi + 1}.png`, isFirstPage ? cap.caption : undefined);
+          const s = await sendBalePhotoBytes(CFG.token, t, infoPages[pi]!.png, `raadban-infographic-${pi + 1}.png`, isFirstPage ? cap.caption : undefined);
           if (s.ok) pageOk = true;
           else console.error(`❌ ارسال اینفوگرافیک جامع به ${t}: ${s.error}`);
         }
@@ -4755,10 +4779,16 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
         await sleep(600);
       }
       if (ok) {
-        console.log(`📊 اینفوگرافیک جامع ${geoDaypart} ارسال شد — ${enToFaDigits(String(infoCards.length))} صفحهٔ داده‌محور: کاشی آماری/نمودار دسته‌ها/ریتم ساعتی/برترین‌های رتبه‌دار (خواستهٔ ۱۲ دسامبر)`);
+        state.infographicArchive = appendInfographicRecord(infoArchive, buildIssueRecord(spec, {
+          key: `S-${dKey}`,
+          at: new Date().toISOString(),
+          dateKey: pNow.dateKey,
+          jy: tripleNow.keys.j.y, jm: tripleNow.keys.j.m, jd: tripleNow.keys.j.d,
+        }));
+        console.log(`📊 اینفوگرافیک تحریریه‌ای ${geoDaypart} ارسال و آرشیو شد — ${enToFaDigits(String(infoPages.length))} صفحهٔ عمودی (۴:۵) — شناسه: ${spec.masthead.reportId}`);
       }
     } else {
-      console.log('🎨 رندر اینفوگرافیک جامع ممکن نشد — متن تحلیل تنها می‌رود (پشتیبان صادقانه)');
+      console.log('🎨 رندر اینفوگرافیک جامع ممکن نشد — متن تحلیل تنها می‌رود (پشتیبان صادقانه؛ اسلات علامت نمی‌خورد تا تلاش مجدد)');
     }
   }
   // متن تحلیل — لایهٔ تحلیلی؛ همیشه ارسال می‌شود (متن تحلیل از ۱۱ دسامبر مطلوبِ کاربر است)؛
@@ -4815,6 +4845,108 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     state.dailyPool = [];
   }
   console.log(`🧭 تحلیل جامع ${geoDaypartLabel(dKey)} (۸ساعته — وزن ۶۰/۳۰/۱۰) ارسال و ذخیره شد (${dKey}) — ${combined.length} رویداد (${merged.length} کانالی + ${pool8.length} آرشیو)، حافظه: ۲۴ساعت ${wm.dayCount} / هفته ${wm.weekCount}، ${chunks.length} پیام`);
+}
+// ---------- اینفوگرافیک‌های تجمیعی — هفتگی/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر ۲۰۲۶) ----------
+// «در پایان هر هفته، عصر جمعه، تحلیل جامع هفتگی با عنوان "هفته‌ای که گذشت"؛ در پایان هر
+//  ۲۹ هر ماه گزارش جامع ماهانه با تجمیع هفتکی‌ها؛ در پایان هر فصل گزارش جامع فصل؛ و روز
+//  ۲۹ اسفند گزارش جامع سالانه — همه به شکل اینفوگرافیکی».
+// سوخت: آرشیو رکوردهای همین state (نوبت‌ها + لایه‌های تجمیعی کوچک‌تر — ماهانه = هفتگی‌ها +
+// نوبت‌های همان ماه). موفقیت → علامت‌خوردن کلید چرخه؛ چرخهٔ بزرگ‌تر موعدِ چرخه‌های کوچک‌ترِ
+// همان روز/دوره را می‌سوزاند تا جمعهٔ آخر اسفند چهار گزارش پشت‌سرهم نیاید. شکست/آرشیوِ خالی
+// → بدون علامت؛ همان روز چرخه‌های بعدی دوباره تلاش می‌کنند (بند ۹.۸: تلاش مجدد + گزارش).
+
+/** چشم‌انداز تحلیل مدل — بندهای بخش 🔮 «چشم‌انداز بازهٔ بعد». خالص. */
+export function outlookItemsOfParsed(parsed: ParsedAnalysis): string[] {
+  for (const s of parsed.sections || []) {
+    const isOutlook = (s.icon && s.icon.includes('🔮')) || /چشم‌انداز|نتیجه/.test(s.header || '');
+    if (isOutlook && (s.items || []).length > 0) return s.items.slice(0, 6);
+  }
+  return [];
+}
+
+/** برچسب بازهٔ تجمیعی از آرشیو — «شنبه ۱۴ آذر تا جمعه ۲۰ آذر». خالص. */
+export function aggregateWindowLabelOf(corpus: MergedCorpus): string {
+  if (!corpus.firstDateKey || !corpus.lastDateKey) return '';
+  const a = tripleDateOf(corpus.firstDateKey, 'Asia/Tehran', 'umalqura');
+  const b = tripleDateOf(corpus.lastDateKey, 'Asia/Tehran', 'umalqura');
+  const noYear = (s: string) => s.replace(/\s[\u06F0-\u06F9]{4}$/, '').trim();
+  if (corpus.firstDateKey === corpus.lastDateKey) return `${a.weekdayFa} ${a.shamsi}`;
+  return `${a.weekdayFa} ${noYear(a.shamsi)} تا ${b.weekdayFa} ${b.shamsi}`;
+}
+
+/** چرخهٔ تجمیعی موعد — از آرشیو می‌سازد، ارسال می‌کند، آرشیو و علامت می‌خورَد. */
+export async function maybePublishCycleInfographic(state: BotState, summary: RunSummary): Promise<void> {
+  if (CFG.dryRun) return;
+  const nowMs = Date.now();
+  const p = tehranParts(nowMs);
+  const today = tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura');
+  const tomorrow = tripleDateOf(shiftDateKey(p.dateKey, 1), 'Asia/Tehran', 'umalqura');
+  const cycles = state.infographicCycles || {};
+  const clock: CycleClock = {
+    tehranHour: Math.floor(p.minutes / 60),
+    dateKey: p.dateKey,
+    weekdayFa: today.weekdayFa,
+    j: today.keys.j,
+    jTomorrow: tomorrow.keys.j,
+  };
+  const cycle = dueInfographicCycle(clock, cycles);
+  if (!cycle) return;
+  const key = cycleKeyOf(cycle, clock);
+  const archive = Array.isArray(state.infographicArchive) ? state.infographicArchive : [];
+  // بازهٔ ادغام — هفتگی: شنبه تا جمعه؛ ماهانه: همان ماه شمسی؛ فصلی: ماه‌های فصل؛ سالانه: کل سال
+  const months = jalaliMonthsOfCycle(cycle, clock.j);
+  const filter: MergeFilter = cycle === 'weekly'
+    ? { cycle, sinceDateKey: shiftDateKey(clock.dateKey, -weekStartOffsetDays(clock.weekdayFa)) }
+    : { cycle, jy: clock.j.y, months: months || undefined };
+  const corpus = mergeRecordsForCycle(archive, filter);
+  if (corpus.recordsN === 0 || corpus.stories.length === 0) {
+    console.log(`🖼 اینفوگرافیک ${CYCLE_LABEL[cycle]} موعد است (${key}) ولی آرشیو بازه خالی است — چرخهٔ بعد همان روز دوباره تلاش می‌کند`);
+    return;
+  }
+  const spec = composeAggregateSpec({
+    masthead: {
+      headline: cycleHeadline(cycle, clock),
+      daypart: CYCLE_LABEL[cycle],
+      dateLine: `${today.weekdayFa} ${today.shamsi} • ${today.miladi}`,
+      timeLabel: enToFaDigits(p.hhmm),
+      reportId: reportIdOf(cycle, key),
+      edition: nextEditionOf(archive, cycle),
+      cycle,
+    },
+    corpus,
+    windowLabel: aggregateWindowLabelOf(corpus),
+    months: months || undefined,
+  });
+  const pages = await renderInfographicPages(spec);
+  if (pages.length === 0) {
+    console.error(`❌ رندر اینفوگرافیک ${CYCLE_LABEL[cycle]} شکست خورد (${key}) — چرخهٔ بعد همان روز دوباره می‌سازد`);
+    return;
+  }
+  const cap = splitPhotoCaption(buildIssueCaption(spec, pages.length), 1024);
+  let sentOk = false;
+  for (let pi = 0; pi < pages.length; pi++) {
+    let pageOk = false;
+    for (const t of CFG.targets) {
+      const s = await sendBalePhotoBytes(CFG.token, t, pages[pi]!.png, `raadban-${cycle}-infographic-${pi + 1}.png`, pi === 0 ? cap.caption : undefined);
+      if (s.ok) pageOk = true;
+      else console.error(`❌ ارسال اینفوگرافیک ${CYCLE_LABEL[cycle]} به ${t}: ${s.error}`);
+    }
+    if (pageOk) sentOk = true;
+    await sleep(600);
+  }
+  if (!sentOk) return; // بدون علامت — چرخهٔ بعد همان روز دوباره تلاش می‌کند
+  // آرشیو + علامت کلیدها (چرخهٔ بزرگ، موعد کوچک‌ترها را می‌سوزاند)
+  state.infographicArchive = appendInfographicRecord(archive, buildIssueRecord(spec, {
+    key,
+    at: new Date().toISOString(),
+    dateKey: p.dateKey,
+    jy: today.keys.j.y, jm: today.keys.j.m, jd: today.keys.j.d,
+  }));
+  state.infographicCycles = { ...cycles };
+  for (const [c, k] of keysToMarkOnPublish(cycle, clock)) state.infographicCycles[c] = k;
+  summary.infoCycleSent = cycle;
+  summary.infoPages = pages.length;
+  console.log(`🖼 اینفوگرافیک ${CYCLE_LABEL[cycle]} «${spec.masthead.headline}» ارسال شد — ${enToFaDigits(String(pages.length))} صفحه از ${enToFaDigits(String(corpus.recordsN))} گزارش آرشیوی — شناسه: ${spec.masthead.reportId}`);
 }
 
 // ---------- اعلان‌های خودکار مدیر (خواستهٔ کاربر ۱۵ نوامبر ۲۰۲۶) ----------
@@ -5816,6 +5948,10 @@ async function main(): Promise<void> {
     // تحلیل ۸ساعتهٔ ژئوپلیتیک — بخش مجزای چپ و راست (خواستهٔ ۱۳ نوامبر ۲۰۲۶؛ ۲۰ نوامبر: ۴→۸ساعته)
     if (overBudget()) console.warn('⏱️ مهلت چرخه — تحلیل جامع به چرخهٔ بعد می‌ماند (اسلات علامت نمی‌خورد)');
     else await runGeoAnalysis({ state, summary, dryRun: CFG.dryRun });
+
+    // اینفوگرافیک تجمیعی — هفتگی عصر جمعه / ماهانه ۲۹ / فصلی پایان فصل / سالانه ۲۹ اسفند
+    if (overBudget()) console.warn('⏱️ مهلت چرخه — اینفوگرافیک تجمیعی به چرخهٔ بعد');
+    else await maybePublishCycleInfographic(state, summary);
 
     // تحلیل جامع شبانهٔ ۲۲:۳۰ — در حالت تحلیل هم فعال است (خواستهٔ ۱۳ نوامبر ۲۰۲۶)
     if (overBudget()) console.warn('⏱️ مهلت چرخه — تحلیل شبانه به چرخهٔ بعد می‌ماند');
@@ -7078,6 +7214,12 @@ async function main(): Promise<void> {
   if (overBudget()) console.warn('⏱️ مهلت چرخه — تحلیل جامع ۸ساعته به چرخهٔ بعد می‌ماند (اسلات علامت نمی‌خورد؛ state سالم ذخیره می‌شود)');
   else await runGeoAnalysis({ state, summary, dryRun: false, sentIds, sentTitles, sentTitleTexts, sentMsgTexts });
   persistNow(); // تحلیل ۸ساعته ارسال شد — بی‌درنگ ذخیره (ممیزی ۲۵ نوامبر)
+
+  // ── اینفوگرافیک تجمیعی (خواستهٔ ۱۲ دسامبر): عصر جمعه «هفته‌ای که گذشت»؛ ۲۹ ماه شمسی
+  //    «ماهی که گذشت» با تجمیع هفتکی‌ها؛ پایان فصل «زمستانی که گذشت»؛ ۲۹ اسفند «سالی که گذشت» ──
+  if (overBudget()) console.warn('⏱️ مهلت چرخه — اینفوگرافیک تجمیعی به چرخهٔ بعد می‌ماند');
+  else await maybePublishCycleInfographic(state, summary);
+  persistNow(); // رکورد آرشیو/کلید چرخه بی‌درنگ ذخیره
 
   // ── تحلیل جامع شبانهٔ ۲۲:۳۰ — خاموش (NIGHTLY_HOURS='none'): در بستهٔ شبانگاهی ۲۲:۰۰ ادغام شد ──
   if (overBudget()) console.warn('⏱️ مهلت چرخه — تحلیل شبانه به چرخهٔ بعد می‌ماند');

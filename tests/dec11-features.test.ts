@@ -104,7 +104,8 @@ describe('۱۱ دسامبر — خبر تکراری آذربایجان‌غرب�
 describe('۱۱ دسامبر — تحلیل‌ها در قالب تصویری — ادعای سطح کد', () => {
   test('مسیر سحرگاهی به renderAnalysisCardPages وصل است؛ مسیر ژئو به اینفوگرافیک جامع داده‌محور (۱۲ دسامبر)', () => {
     expect(BOT_SRC).toContain('const dawnCards = await renderAnalysisCardPages');
-    expect(BOT_SRC).toContain('const infoCards = await renderDigestInfographicPages');
+    expect(BOT_SRC).toContain('const infoPages = await renderInfographicPages'); // ۱۲ دسامبر (عصر) — موتور تحریریه‌ای
+    expect(BOT_SRC).toContain('maybePublishCycleInfographic'); // چرخه‌های تجمیعی — هفتگی/ماهانه/فصلی/سالانه
   });
 
   test('خلاصهٔ سه‌خطیِ تحویل‌شده هم در ضدتکرار ثبت می‌شود (نمونهٔ آذربایجان)', () => {

@@ -42,6 +42,10 @@ on:
         description: 'ارسال فوری تحلیل جامع + گزارش بازار (آزمون — مستقل از اسلات‌ها)'
         type: boolean
         default: false
+      force_geo:
+        description: 'ارسال فوری تحلیل جامع ۸ساعته + اینفوگرافیک داده‌محور (آزمون — مستقل از اسلات‌ها)'
+        type: boolean
+        default: false
 
 concurrency:
   # نقد سخت‌گیرانهٔ ۲۱ نوامبر: گروهِ جدا برای force_digest یعنی اجرای هم‌زمان دو چرخه با دو
@@ -162,10 +166,12 @@ jobs:
           # (REST dispatch بولین را گاهی «true» رشته‌ای می‌دهد — هر دو صورت مقایسه می‌شود)
           FORCE_DIGEST: ${{ (inputs.force_digest == true || inputs.force_digest == 'true') && '1' || '' }}
           FORCE_PRICE: ${{ (inputs.force_digest == true || inputs.force_digest == 'true') && '1' || '' }}
+          # ارسال فوری تحلیل جامع ۸ساعته + اینفوگرافیک جامع داده‌محور (۱۲ دسامبر)
+          FORCE_GEO: ${{ (inputs.force_geo == true || inputs.force_geo == 'true') && '1' || '' }}
           # فونت فارسی کارت‌ها (نازنین + وزیرمتن) — fontconfig فقط از محیطِ آغاز فرایند می‌خواند؛
           # تخصیص process.env در bun به کتابخانهٔ native نمی‌رسد (یافتهٔ ۱۵ نوامبر ۲۰۲۶)
           FONTCONFIG_FILE: ${{ github.workspace }}/.fontconfig.conf
-        run: bun bot/bot.ts ${{ inputs.discover_chats == true && '--discover-chats' || '' }} ${{ (inputs.force_digest == true || inputs.force_digest == 'true') && '--force-digest' || '' }}
+        run: bun bot/bot.ts ${{ inputs.discover_chats == true && '--discover-chats' || '' }} ${{ (inputs.force_digest == true || inputs.force_digest == 'true') && '--force-digest' || '' }} ${{ (inputs.force_geo == true || inputs.force_geo == 'true') && '--force-geo' || '' }}
 
       # ── ثبت state در شاخهٔ bot-state (نه main!) — ممیزی ۲۵ نوامبر: شاخهٔ تک‌کامیتیِ
       #    اختصاصی؛ هر اجرا با force-push همان یک کامیت را بازمی‌سازد (plumbing — بدون

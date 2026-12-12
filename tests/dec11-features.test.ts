@@ -99,11 +99,12 @@ describe('۱۱ دسامبر — خبر تکراری آذربایجان‌غرب�
 });
 
 // ---------- ۴ — اینفوگرافیک تحلیل‌ها: وصل بودن هر دو مسیر ----------
+// (۱۲ دسامبر — مسیر ژئو به اینفوگرافیکِ داده‌محورِ جدید سپرده شد؛ سحرگاهی همان کارت متنی است)
 
-describe('۱۱ دسامبر — تحلیل‌ها فقط عکس اینفوگرافیک (سحرگاهی + ژئو) — ادعای سطح کد', () => {
-  test('هر دو مسیر تحلیل به renderAnalysisCardPages وصل‌اند', () => {
+describe('۱۱ دسامبر — تحلیل‌ها در قالب تصویری — ادعای سطح کد', () => {
+  test('مسیر سحرگاهی به renderAnalysisCardPages وصل است؛ مسیر ژئو به اینفوگرافیک جامع داده‌محور (۱۲ دسامبر)', () => {
     expect(BOT_SRC).toContain('const dawnCards = await renderAnalysisCardPages');
-    expect(BOT_SRC).toContain('const geoCards = await renderAnalysisCardPages');
+    expect(BOT_SRC).toContain('const infoCards = await renderDigestInfographicPages');
   });
 
   test('خلاصهٔ سه‌خطیِ تحویل‌شده هم در ضدتکرار ثبت می‌شود (نمونهٔ آذربایجان)', () => {

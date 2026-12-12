@@ -168,7 +168,8 @@ import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
 import { isBreakingTweetText, isWarNewsText, isTopicKeywordText, renderWarAlarmPng } from './breaking';
 import { isIranFocusText, isSportsOnlyText, isEssentialTweetText, isRallySloganText } from './iran-focus'; // گیت ایران‌محوری + توییت ضروری + تجمع/شعاری — خواستهٔ ۱۰ دسامبر
-import { parseAnalysisSections, renderAnalysisCardPages, type AnalysisCardInput } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
+import { parseAnalysisSections, renderAnalysisCardPages } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
+import { renderDigestInfographicPages, type DigestInfographicInput } from './digest-infographic'; // اینفوگرافیک جامع داده‌محور — خواستهٔ ۱۲ دسامبر
 import { renderUrgentTweetBannerPng, fetchAvatarDataUri, type UrgentTweetBannerInput, type UrgentTweetBannerItem } from './urgent-tweet-card'; // کارت فوری با آواتار + علامت هشدار — خواستهٔ ۱۰ دسامبر دومای
 import {
   pickHadith,
@@ -4711,59 +4712,66 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   // کد پیش از ارسال ثبت می‌شود (در callback دکمه می‌نشیند)؛ رأی داستان‌های همین پیام را هم می‌گیرد
   const geoFbCode = ctx.dryRun ? undefined : registerFeedbackMsg('geo', { slotKey: dKey, stories: geoStory.ids });
   const geoMarkup = geoFbCode ? feedbackKeyboard(geoFbCode) : undefined;
-  // ── اینفوگرافیک تحلیل — خواستهٔ ۱۰ دسامبر هفتم: «تحلیلهای صبح و ظهر و ... فقط متن هستند،
-  //    میخوام در قالب یه عکس با کیفیت و اینفوگرافیک بشه نه متن خالی» — پارس ساختار مدل
-  //    (🧭 عنوان / بخش‌ها / بندها)، دسته‌بندی رنگی و شماره‌گذاری فارسی روی کارت؛ پیام متنی
-  //    فقط «پشتیبانِ» شکست رندر است — هیچ تحلیلی گم نمی‌شود. ──
+  // ── اینفوگرافیک جامعِ داده‌محور — خواستهٔ ۱۲ دسامبر: «اینفوگرافیک اخبار جامع اصلا شبیه
+  //    اینفوگرافیک نبود، فقط چند تحلیل کوتاه در چند سطر بود؛ میخوام یه اینفوگرافیک حرفه‌ای
+  //    از کل اخبارهای تا اخبار جامع قبلی و مهم و مرتبط». پوسترِ پیشین (۱۰ دسامبر) متنِ تحلیل
+  //    را خوش می‌چید اما «اینفوگرافیک» نبود؛ این نسخه از «خودِ رویدادهای بازه» ساخته می‌شود:
+  //    جلدِ آماری (کاشی‌های درشت + نمودار توزیع دسته‌ها + ریتم ساعتی بازه) + صفحات «برترین
+  //    اخبار» رتبه‌دار (شمارهٔ درشت فارسی، چیپ دستهٔ رنگی، متر اهمیت پنج‌بندی، منبع + ساعت
+  //    تهران + چندمنبعی). گزینش: importanceScore (همان گیت انتشار ۵۵) + پاداش چندمنبعی +
+  //    وزن‌های آموختهٔ بازخورد کاربران — هیچ خبری از خارجِ دادهٔ بازه نمی‌آید.
+  //    متن تحلیل جداگانه می‌رود: گرافیک = نگاه یک‌نگاهیِ کل بازه، متن = لایهٔ تحلیلی. ──
   const geoDaypart = geoDaypartLabel(dKey);
   let ok = false;
-  let cardSent = false;
   if (!ctx.dryRun) {
     const parsedGeo = parseAnalysisSections(finalBody);
-    const cardInput: AnalysisCardInput = {
-      headline: `تحلیل جامع ${geoDaypart} رصدبان`,
+    const learnedGateInfo = buildLearnedWeights(state);
+    const infoInput: DigestInfographicInput = {
+      headline: 'اینفوگرافیک جامع اخبار',
+      daypart: geoDaypart,
       date: tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura'),
       analysisTitle: parsedGeo.title,
-      banner: geoStory.banner,
-      sections: parsedGeo.sections.map((s) => ({
-        header: s.header || 'تحلیل',
-        icon: s.icon,
-        items: s.items.map((t, i) => ({ text: t, num: s.items.length > 1 ? faDigits(String(i + 1)) : undefined })),
-      })),
+      items: combined.map((m) => ({ text: m.text, source: m.source, sources: m.sources, at: m.at, verified: m.verified })),
+      window: { sinceMs: since, untilMs: Date.now() },
+      learned: learnedGateInfo.active ? { topics: learnedGateInfo.topics } : null,
     };
-    const geoCards = await renderAnalysisCardPages(cardInput, { maxLinesPerItem: 8 }).catch(() => []);
-    if (geoCards.length > 0) {
-      const capLines = [`🧭 تحلیل جامع ${geoDaypart} رصدبان — ${weekday} ${p.dateFa}`];
+    const infoCards = await renderDigestInfographicPages(infoInput).catch(() => []);
+    if (infoCards.length > 0) {
+      const capLines = [
+        `📊 اینفوگرافیک جامع اخبار ${geoDaypart} رصدبان — ${weekday} ${p.dateFa}`,
+        `${enToFaDigits(String(infoCards.length))} صفحه — نمای یک‌نگاهی از ${enToFaDigits(String(combined.length))} رویداد بازه`,
+      ];
       if (parsedGeo.title) capLines.push(parsedGeo.title);
       const cap = splitPhotoCaption(capLines.join('\n'), 1024);
-      for (let pi = 0; pi < geoCards.length; pi++) {
-        const isLastPage = pi === geoCards.length - 1;
+      for (let pi = 0; pi < infoCards.length; pi++) {
+        const isFirstPage = pi === 0;
         let pageOk = false;
         for (const t of CFG.targets) {
-          const s = await sendBalePhotoBytes(CFG.token, t, geoCards[pi]!.png, `raadban-analysis-${pi + 1}.png`, isLastPage ? cap.caption : undefined, 'image/png', isLastPage && geoMarkup ? geoMarkup : undefined);
+          const s = await sendBalePhotoBytes(CFG.token, t, infoCards[pi]!.png, `raadban-digest-info-${pi + 1}.png`, isFirstPage ? cap.caption : undefined);
           if (s.ok) pageOk = true;
-          else console.error(`❌ ارسال اینفوگرافیک تحلیل به ${t}: ${s.error}`);
+          else console.error(`❌ ارسال اینفوگرافیک جامع به ${t}: ${s.error}`);
         }
         if (pageOk) ok = true;
         await sleep(600);
       }
       if (ok) {
-        cardSent = true;
-        console.log(`🎨 اینفوگرافیک تحلیل ${geoDaypart} ارسال شد — ${enToFaDigits(String(geoCards.length))} صفحه تصویری با دسته‌بندی و شماره‌گذاری (خواستهٔ ۱۰ دسامبر)`);
+        console.log(`📊 اینفوگرافیک جامع ${geoDaypart} ارسال شد — ${enToFaDigits(String(infoCards.length))} صفحهٔ داده‌محور: کاشی آماری/نمودار دسته‌ها/ریتم ساعتی/برترین‌های رتبه‌دار (خواستهٔ ۱۲ دسامبر)`);
       }
+    } else {
+      console.log('🎨 رندر اینفوگرافیک جامع ممکن نشد — متن تحلیل تنها می‌رود (پشتیبان صادقانه)');
     }
   }
-  if (!cardSent) {
-    // مسیر پیشین — پیام متنی (پشتیبان صادقانهٔ شکست رندر کارت یا حالت پیش‌نمایش)
-    for (let ci = 0; ci < chunks.length; ci++) {
-      const isLastChunk = ci === chunks.length - 1;
-      for (const t of CFG.targets) {
-        const s = await sendBaleMessage(CFG.token, t, chunks[ci]!, isLastChunk && geoMarkup ? { replyMarkup: geoMarkup } : undefined);
-        if (s.ok) ok = true;
-        else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
-      }
-      await sleep(600);
+  // متن تحلیل — لایهٔ تحلیلی؛ همیشه ارسال می‌شود (متن تحلیل از ۱۱ دسامبر مطلوبِ کاربر است)؛
+  // شکست رندر اینفوگرافیک یعنی متن تنها می‌رود (پشتیبان صادقانه). دکمهٔ بازخورد «مهم بود/
+  // مهم نبود» (۶ دسامبر) زیر آخرین قطعهٔ متن می‌نشیند — همان جای پیشین.
+  for (let ci = 0; ci < chunks.length; ci++) {
+    const isLastChunk = ci === chunks.length - 1;
+    for (const t of CFG.targets) {
+      const s = await sendBaleMessage(CFG.token, t, chunks[ci]!, isLastChunk && geoMarkup ? { replyMarkup: geoMarkup } : undefined);
+      if (s.ok) ok = true;
+      else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
     }
+    await sleep(600);
   }
   if (!ok) {
     console.warn('⚠️ ارسال تحلیل جامع ناموفق — اسلات و دفتر علامت نمی‌خورد تا چرخهٔ بعد تلاش کند');

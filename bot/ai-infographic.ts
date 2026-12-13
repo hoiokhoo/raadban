@@ -195,8 +195,11 @@ export async function generateAiInfographic(
  *  تازه‌سازی ۱۴ دسامبر (بعدظهر): فهرست رایگان‌های OpenRouter با /api/v1/models زنده بررسی شد —
  *  شش پشتیبانِ قبلی (glm-4.5-air، deepseek-v3، qwen3، llama-3.3، mistral، gemma-3) حذف شده بودند
  *  و فقط ۱۱ مدل رایگان مانده بود؛ نردبان با همین‌ها بازسازی شد تا ۴۰۴های بی‌فایده نماند.
- *  زنجیرهٔ generateAiInfographic فقط ۳تای نخست را می‌کوشد (سقف ~۳ دقیقه). */
-const SVG_FREE_TEXT_MODELS = [
+ *  زنجیرهٔ generateAiInfographic فقط ۳تای نخست را می‌کوشد (سقف ~۳ دقیقه).
+ *  (۱۴ دسامبر شب) با نام صریح FREE_TEXT_MODEL_LADDER صادر شد — داوری هوشمند اهمیت
+ *  (bot/importance-jury.ts — گیت ۹ «حذف اخبار بی‌اهمیت») همین نردبان را می‌کوشد؛
+ *  یک منبعِ واحدِ مدل‌های متنی رایگان می‌ماند. */
+export const FREE_TEXT_MODEL_LADDER = [
   'nvidia/nemotron-3-ultra-550b-a55b:free', // ۱M — اثبات‌شده در همین ریپو
   'nvidia/nemotron-3.5-lightning:free', // ۱M
   'nvidia/nemotron-3.5-super-vl:free', // ۱M
@@ -205,6 +208,7 @@ const SVG_FREE_TEXT_MODELS = [
   'google/gemma-4-26b-a4b-it:free', // ۲۶۲k
   'recursive/flint-v1.1:free', // ۲۶۲k
 ];
+const SVG_FREE_TEXT_MODELS = FREE_TEXT_MODEL_LADDER;
 
 /** فایل‌های فونت رندر SVG — وزیرمتن از node_modules (نصب‌شده در CI و لوکال) + نازنین کارت‌ها. */
 const SVG_FONT_CANDIDATES = [

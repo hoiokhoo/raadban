@@ -103,6 +103,7 @@ import {
 } from './admin-alerts';
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type IntakeOpts, type LearnedTopic } from './news-intake';
+import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
 import { cutAtSentence, needsTranslationLang } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
@@ -373,6 +374,13 @@ const CFG = {
   //    خبر نیست، و سرریز سقف ۹۰۰ با splice خبرِ تازه را حذف می‌کرد. مورد کهنه‌تر از این
   //    TTL صادقانه از صف «انتشار» حذف می‌شود (در آرشیو روزانهٔ تحلیل می‌ماند). ۰ = خاموش. ──
   newsQueueTtlHours: Math.max(0, Math.min(48, Number(process.env.NEWS_QUEUE_TTL_HOURS ?? 12) || 0)),
+  // ── داوری هوشمند اهمیت (۱۴ دسامبر ش丙 — «برای حذف اخبارهای غیرمهم و کاهش انتشار اخبار
+  //    بی اهمیت یه فکری کن» — bot/importance-jury.ts): مرز خاکستریِ ۵۵..۷۴ (واژه‌دارِ
+  //    بی‌مضمون) به یک مدل متنیِ «رایگان» OpenRouter می‌رود و حکمِ بی‌اهمیت = حذف از
+  //    انتشار (در آرشیو تحلیل می‌ماند). جنگ/ایران (≥۹۵) و چندمنبعی مصون‌اند؛ شکست مدل
+  //    = بدون حذف؛ بیش از ۶۰٪ حذف = حکم مردود. IMPORTANCE_JURY=0 خاموش می‌کند. ──
+  importanceJury: process.env.IMPORTANCE_JURY !== '0',
+  importanceJuryMaxModels: Math.max(1, Math.min(5, Number(process.env.IMPORTANCE_JURY_MAX_MODELS ?? 2) || 2)),
   // سقف موارد هر کارت توییت‌های کلیدواژه‌ایِ همان چرخه («بلافاصله») — ۸ دسامبر حذف شد؛
   // بستهٔ ۲-۳ساعتهٔ توییت حذف شد (خواستهٔ ۳ دسامبر: فقط کلیدواژه‌ای‌ها، بلافاصله)
   tweetBundleMaxItems: Math.max(4, Math.min(60, Number(process.env.TWEET_BUNDLE_MAX_ITEMS || 16) || 16)),
@@ -989,6 +997,9 @@ export interface BotState {
   /** شمارندهٔ روزانهٔ انتشار خبر — سپر سقف حجم روزانه (ممیزی ۲۷ نوامبر): با هر بستهٔ
    *  موفق به‌هم‌افزوده می‌شود؛ روز تهران عوض شود صفر می‌شود */
   newsDay?: { day: string; sent: number };
+  /** کش حکم‌های داوری هوشمند اهمیت (۱۴ دسامبر — bot/importance-jury.ts) — کلید FNV متن
+   *  خبر → { s: امتیاز ۰..۱۰۰, at: مهر زمان }؛ TTL ۱۲ ساعت هم‌قد TTL صف؛ سقف ۶۰۰ ورودی */
+  juryCache?: JuryCache;
   /** کلید آخرین اسلات بستهٔ توییت («2026-11-12T11:00» ساعت‌های فرد تهران) — دقیقاً یک ساعت بعد */
   lastTweetSlotKey?: string;
   /** کلید آخرین اسلات خلاصهٔ اخبار سحرگاهی («2026-12-01T05:30») — ضدتکرار روزانهٔ تحویل شب (۱ دسامبر) */
@@ -1478,6 +1489,8 @@ export function mergeSentState(
     // حافظهٔ داستان + بازخورد دکمه‌ای (۶ دسامبر ۲۰۲۶) — دست‌نخورده منتقل می‌شوند
     stories: st.stories,
     feedback: st.feedback,
+    // کش حکم‌های داوری هوشمند اهمیت (۱۴ دسامبر) — دست‌نخورده منتقل می‌شود
+    juryCache: st.juryCache,
   };
 }
 
@@ -3734,6 +3747,8 @@ export interface RunSummary {
   intakeOffTopicDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: کم‌اهمیت */
   intakeLowImportanceDropped?: number;
+  /** موارد حذف‌شده از انتشار به حکم داوری هوشمند اهمیت (۱۴ دسامبر — گیت ۹) */
+  intakeJuryDropped?: number;
   /** ارجاع‌های تأییدشده با وب («به نقل از بلومبرگ» → برچسب رسانهٔ اصلی) */
   attributionVerified?: number;
   /** موارد کهنه‌تر از TTL صف انتشار — هرس صادقانه (۱۰ دسامبر) */
@@ -5440,10 +5455,16 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       // نقشهٔ رادار ۶ روز حذف شده بود. اگر مدل عددی نیامد، رادار واقعی RainViewer می‌آید —
       // رادار حذف نمی‌شود؛ فقط منبع داده عوض می‌شود و کپشن صادقانه همان را می‌گوید.
       let fcViaRadar = false;
+      let fcRadarClearSky = false;
       if (!fc) {
-        fc = await fetchRadarGif(rainDate).catch(() => null);
-        fcViaRadar = !!fc;
-        if (fc) console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد');
+        // تایپ جدا برای رادار — RadarGif (با clearSky) به متغیر ForecastGif نمی‌نشیند
+        const rf = await fetchRadarGif(rainDate).catch(() => null);
+        fcViaRadar = !!rf;
+        fcRadarClearSky = Boolean(rf?.clearSky);
+        if (rf) {
+          fc = rf;
+          console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد');
+        }
       }
       if (fc) {
         let fcOk = false;
@@ -5451,7 +5472,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         // کاربر رادار را «خالی» دید و شکست تصویر پنداشت — خالی‌بودنِ هوا می‌ماند اما خود-
         // توضیح می‌شود. پیش‌بینی عددی همچنان بارش خود را نشان می‌دهد.
         const cap = fcViaRadar
-          ? (fc.clearSky ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)' : 'رادار بارشی ایران — پشتیبان RainViewer')
+          ? (fcRadarClearSky ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)' : 'رادار بارشی ایران — پشتیبان RainViewer')
           : 'پیش‌بینی ساعتی بارش — داده: Open-Meteo';
         for (const t of CFG.targets) {
           // ممیزی ۲۷ نوامبر — «open meteo» از تصویر حذف شد (خواستهٔ کاربر برای تصاویر
@@ -6824,6 +6845,50 @@ async function main(): Promise<void> {
       console.log(`📊 سقف حجم بسته: ${enToFaDigits(String(newsBudget.send.length))} مورد این اسلات — ${enToFaDigits(String(newsBudget.deferred.length))} مورد به اسلات بعد به تعویق افتاد (خبری حذف نمی‌شود؛ جنگ/ایران همیشه همراهند)`);
     }
     if (newsGate) {
+      // ── گیت ۹ — داوری هوشمند اهمیت (خواستهٔ ۱۴ دسامبر ۲۰۲۶: «برای حذف اخبارهای
+      //    غیرمهم و کاهش انتشار اخبار بی اهمیت یه فکری کن» — bot/importance-jury.ts):
+      //    هشت گیت واژه‌محور مرزشان همین است که «خبر واژه‌مهم‌دارِ بی‌مضمون» (متن استانی
+      //    با یک «قیمت») از آستانهٔ ۵۵ می‌گذرد. اینجا مرز خاکستریِ ۵۵..۷۴ِ همین اسلات به
+      //    یک مدل متنیِ «رایگان» OpenRouter (همان نردبان متنِ اینفوگرافیک — بدون شارژ)
+      //    می‌رود: حکمِ بی‌اهمیت = حذف از انتشار؛ جنگ/ایران (≥۹۵) و چندمنبعی (تیک قطعی)
+      //    مصون‌اند؛ شکست/سکوت مدل = بدون حذف؛ بیش از ۶۰٪ حذف = حکم مردود؛ حکم‌ها ۱۲ ساعت
+      //    کش می‌شوند (خبر مانده در صف دوباره هزینهٔ مدل نمی‌دهد). حذف‌شده‌ها در آرشیو
+      //    تحلیل می‌مانند — داوری «انتشار» است نه «سوخت تحلیل». ──
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0) {
+        const jury = await runImportanceJury(newsBudget.send, {
+          openRouterKey: CFG.openrouterKey,
+          detScoreOf: (t) => importanceScore(t, { topics: learnedLive.topics }),
+          // سپر چندمنبعی — ≥۲ منبع مستقل = تیک قطعیِ سامانه؛ حکمِ مدل هرگز بر آن نمی‌نشیند
+          isProtected: (q) => (((q as BundleItem).ids?.length) || 0) > 1,
+          cache: state.juryCache,
+          maxModels: CFG.importanceJuryMaxModels,
+        });
+        for (const { text, s } of jury.cacheUpdates) state.juryCache = juryCachePut(state.juryCache, text, s);
+        if (jury.dropped.length > 0) {
+          const droppedSet = new Set(jury.dropped);
+          const sendKept = newsBudget.send.filter((q) => !droppedSet.has(q));
+          const slotTotal = newsBudget.send.length;
+          newsBudget.send.length = 0;
+          newsBudget.send.push(...sendKept);
+          // صف انتشار هم پاک شود — موردِ بی‌اهمیت بازچرخه نمی‌شود و بودجهٔ اسلات‌های بعد
+          // برای خبر تازه آزاد می‌ماند (در آرشیو تحلیل همچنان هست؛ حذفِ نشر، حذفِ داده نیست)
+          const queueKept = queue.filter((q) => !droppedSet.has(q));
+          const queueDropped = queue.length - queueKept.length;
+          queue.length = 0;
+          queue.push(...queueKept);
+          persistNow(); // حذف داوری — بی‌درنگ ذخیره (هم‌الگوی گیت صف زنده)
+          summary.intakeJuryDropped = jury.dropped.length;
+          console.log(`⚖️ داوری هوشمند اهمیت: ${enToFaDigits(String(jury.dropped.length))} از ${enToFaDigits(String(slotTotal))} مورد این اسلات بی‌اهمیت تشخیص و از انتشار حذف شد${queueDropped > 0 ? ` — ${enToFaDigits(String(queueDropped))} مورد از صف انتشار خارج شد` : ''} (در آرشیو تحلیل باقی می‌مانند؛ جنگ/ایران و چندمنبعی مصون بودند)${jury.model && jury.model !== 'cache' ? ` — داوری: ${jury.model}` : ''}`);
+        }
+        if (newsBudget.send.length === 0) {
+          // همهٔ موارد اسلات بی‌اهمیت بود — سکوتِ آگاهانه (نه شکست): اسلات انجام می‌شود و
+          // خبرِ تازهٔ اسلات بعدی می‌آید؛ درسِ ۱۳ دسامبر («اخبار بعد از صبح متوقف شدند») —
+          // سکوت عمدی هرگز نباید چرخه‌ها را لال کند.
+          state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
+          persistNow();
+          console.log(`⚖️ اسلات بستهٔ خبری ${newsSlotKey} پس از داوری اهمیت سکوت کرد — همهٔ موارد این بازه بی‌اهمیت بودند و از انتشار حذف شدند (در آرشیو تحلیل می‌مانند؛ خبر تازه اسلات بعدی می‌آید)`);
+        }
+      }
       const foreignQ: Array<{ q: BundleItem; text: string }> = [];
       for (const q of newsBudget.send) {
         const text = q.text.replace(/\n?🖼 عکس خود خبر: \S+/g, '').replace(/^✅$|^⚠️$/gm, '').trim();
@@ -6869,8 +6934,13 @@ async function main(): Promise<void> {
       }
     }
     if (newsGate && items.length === 0) {
-      console.warn(`⚠️ اسلات بستهٔ خبری ${newsSlotKey}: صف ${enToFaDigits(String(queue.length))} مورد دارد اما همهٔ غیرفارسیِ هنوز-ترجمه‌نشده‌اند — اسلات علامت نمی‌خورد و چرخهٔ بعد دوباره تلاش می‌کند (هیچ خام‌ارسالی/بستهٔ خالی)`);
-    } else if (newsGate && !overBudget()) {
+      if (newsBudget.send.length === 0) {
+        // داوری هوشمند اهمیت (۱۴ دسامبر) همهٔ موارد اسلات را بی‌اهمیت گفت و اسلات را ساکت کرد —
+        // بالاتر لاگ شد و اسلات علامت خورد؛ اینجا فقط گارد است تا هشدارِ گمراه‌کنندهٔ «ترجمه‌نشده» نیاید
+      } else {
+        console.warn(`⚠️ اسلات بستهٔ خبری ${newsSlotKey}: صف ${enToFaDigits(String(queue.length))} مورد دارد اما همهٔ غیرفارسیِ هنوز-ترجمه‌نشده‌اند — اسلات علامت نمی‌خورد و چرخهٔ بعد دوباره تلاش می‌کند (هیچ خام‌ارسالی/بستهٔ خالی)`);
+      }
+    } else if (newsGate && !overBudget() && newsBudget.send.length > 0) {
       // (ممیزی ۵ دسامبر) شاخهٔ ارسال فقط با newsGate — قبلاً فقط «اسلات + صف + بودجه» بود و
       // ساعت سکوت را دور می‌زد: شب‌ها پیکرهٔ خالی به زنجیرهٔ مدل می‌رفت و بستهٔ عادی ارسال می‌شد.
       // رویدادهای بازه — ضدتکرار معنایی با تاریخچهٔ ارسال‌شده‌ها (خواستهٔ ۱۲ نوامبر) +

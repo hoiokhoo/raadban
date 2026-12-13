@@ -97,10 +97,12 @@ describe('کارت فوری آواتار‌دار — خواستهٔ ۱۰ دسا
     expect(svg).toContain('دونالد ترامپ');
     expect(svg).toContain('نتانیاهو');
     expect(svg).toContain('رهبر انقلاب');
-    // ۱۱ دسامبر — کارت فوری «مربع» شد (پیش‌تر ۳۹۰px پهن): تک و چندموردی هر دو ۱۰۸۰×۱۰۸۰
+    // ۱۱ دسامبر — کارت فوری «مربع» شد (پیش‌تر ۳۹۰px پهن)؛ ۱۴ دسامبر — کشش به مربع حذف شد
+    // («تا حد ممکن فضای خالی از بین بره»): تک‌موردی ۱۰۸۰×۱۰۸۰ می‌ماند (آواتار مرکزی)،
+    // چندموردی کف ۶۴۰ + قد طبیعی + رشد ردیف‌ها — نه فاصلهٔ کش‌شده
     expect(urgentTweetBannerHeight(1)).toBe(1080);
-    expect(urgentTweetBannerHeight(3)).toBe(1080);
-    expect(svg).toMatch(/width="1080" height="1080"/);
+    expect(urgentTweetBannerHeight(3)).toBe(640);
+    expect(svg).toMatch(/width="1080" height="640"/);
   });
 
   test('آیتم بی‌هویت فیلتر می‌شود — خروجی خالی صادقانه', () => {

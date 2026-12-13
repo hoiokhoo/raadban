@@ -70,23 +70,27 @@ describe('کارت فوری توییت — پوستر مربعی', () => {
     expect(svg).toContain('متن کامل در ادامهٔ پیام');
     expect(svg).toContain('rotate(-30'); // نوار هاشور خطر سربرگ
   });
-  test('چندموردی هم ۱۰۸۰×۱۰۸۰ — فاصلهٔ ردیف‌ها کش می‌آید', () => {
+  test('چندموردی — قد طبیعی با فاصلهٔ ثابت (۱۴ دسامبر: کشش به مربع حذف شد)', () => {
     const svg = makeUrgentTweetBannerSvg({ items: [
       { source: '𝕏 A', faName: 'الف' },
       { source: '𝕏 B', faName: 'ب' },
       { source: '𝕏 C', faName: 'ج' },
       { source: '𝕏 D', faName: 'د' },
     ] });
-    expect(dimsOf(svg)).toEqual({ w: 1080, h: 1080 });
-    expect(urgentTweetBannerHeight(4)).toBe(1080);
+    // ۱۴ دسامبر — «تا حد ممکن فضای خالی از بین بره»: کشِ فاصله‌ها برای پُرکردن مربع،
+    // نوار خالی چندصدپیکسلی می‌ساخت؛ حالا کف ۶۴۰ + قد طبیعی + رشد ردیف‌ها (نه فاصله‌ها)
+    expect(dimsOf(svg)).toEqual({ w: 1080, h: 860 });
+    expect(urgentTweetBannerHeight(4)).toBe(860);
+    expect(urgentTweetBannerHeight(2)).toBe(640); // کف ضدنوار — دو توییت کوتاه ۶۴۰ است نه ۱۰۸۰
   });
-  test('موردهای زیاد → فشردگی عادلانه تا سقف (۹ مورد) و پس از آن قد طبیعی («تا حد ممکن»)', () => {
+  test('موردهای زیاد → فشردگی عادلانهٔ ردیف‌ها؛ قد طبیعی («تا حد ممکن»)', () => {
     const nine = Array.from({ length: 9 }, (_, i) => ({ source: `𝕏 X${i}`, faName: `نام ${i}` }));
     const svg = makeUrgentTweetBannerSvg({ items: nine });
-    expect(dimsOf(svg)).toEqual({ w: 1080, h: 1080 });
-    expect(urgentTweetBannerHeight(9)).toBe(1080);
-    // فراتر از سقف فشردگی → قد طبیعی
-    expect(urgentTweetBannerHeight(12)).toBeGreaterThan(1080);
+    expect(dimsOf(svg)).toEqual({ w: 1080, h: 1339 });
+    expect(urgentTweetBannerHeight(9)).toBe(1339);
+    // فراتر از سقف فشردگی → قد طبیعی بلندتر
+    expect(urgentTweetBannerHeight(12)).toBe(1612);
+    expect(urgentTweetBannerHeight(12)).toBeGreaterThan(1339);
   });
 });
 
@@ -141,9 +145,10 @@ describe('کارت توییت‌ها — صفحات مربعی', () => {
     const { paged } = splitTweetItemsForCards(items);
     expect(paged.length).toBeGreaterThan(1);
   });
-  test('کارت کوتاه دو توییتی دقیقاً مربع', () => {
+  test('کارت کوتاه تک‌توییتی — کف ۶۴۰ ضدنوار (۱۴ دسامبر: بدون کشش به مربع)', () => {
     const svg = makeTweetCardSvg({ date: DATE, items: [{ source: '𝕏 A', fa: 'توییت کوتاه', faName: 'نام' }] });
-    expect(dimsOf(svg)).toEqual({ w: 1080, h: 1080 });
+    // ۱۴ دسامبر — کشش به مربع حذف؛ کف ۶۴۰ نوارِ نازک را می‌بندد و متنِ کامل داخل عکس می‌ماند
+    expect(dimsOf(svg)).toEqual({ w: 1080, h: 640 });
   });
 });
 
@@ -331,9 +336,9 @@ describe('کارت متن کامل — مربع', () => {
   test('FT_PAGE_MAX_HEIGHT = مربع ۱۰۸۰', () => {
     expect(FT_PAGE_MAX_HEIGHT).toBe(1080);
   });
-  test('یک مورد کوتاه → مربع کش‌آمده', () => {
+  test('یک مورد کوتاه → کف ۶۴۰ ضدنوار (۱۴ دسامبر: بدون کشش به مربع)', () => {
     const svg = makeFullTextCardSvg({ title: 'متن کامل خبرها', items: [{ source: 'منبع', text: 'متن کامل کوتاه خبر' }] });
-    expect(dimsOf(svg)).toEqual({ w: 1080, h: 1080 });
+    expect(dimsOf(svg)).toEqual({ w: 1080, h: 640 });
   });
   test('متن بلندتر از مربع → قد طبیعی (بدون خلاصه‌سازی)', () => {
     const long = 'متن کامل خبر بسیار طولانی آزمایشی. '.repeat(80).trim();

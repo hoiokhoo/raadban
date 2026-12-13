@@ -342,8 +342,11 @@ describe('تنظیمات موتور ورودی خبر (bale-bot.yml + CFG)', () 
     // ممیزی ۲۷ نوامبر — سهمیهٔ حداقل ۳→۰ («اخبار بی‌اهمیت رو دیگه منتشر نکنی») +
     // سپر سوم حجم: سقف روزانهٔ انتشار خبر
     expect(yml).toContain("NEWS_INTAKE_MIN_KEEP: '0'");
-    expect(yml).toContain("NEWS_DAILY_MAX_ITEMS: '200'"); // ۹۶→۲۰۰ (۳ دسامبر) — اسلات‌های نیم‌ساعته
+    expect(yml).toContain("NEWS_DAILY_MAX_ITEMS: '900'"); // ۲۰۰→۹۰۰ (۱۴ دسامبر) — روز ۱۰دقیقه‌ای ~۸۰۰ مورد دارد؛ ۲۰۰ ساعت ۱۰:۳۰ پر می‌شد و چرخه‌ها ساکت می‌شدند
     expect(yml).toContain("ATTRIBUTION_VERIFY_MAX: '6'");
+    // داوری هوشمند اهمیت — گیت ۹ (۱۴ دسامبر: «برای حذف اخبارهای غیرمهم یه فکری کن»)
+    expect(yml).toContain("IMPORTANCE_JURY: '1'");
+    expect(yml).toContain("IMPORTANCE_JURY_MAX_MODELS: '2'");
     expect(yml).not.toContain("NEWS_BUNDLE_MAX_ITEMS: '24'");
   });
 });

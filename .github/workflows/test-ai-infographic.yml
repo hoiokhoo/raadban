@@ -11,12 +11,12 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - name: Generate test infographic
+      - name: Generate AI SVG infographic
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: bun scripts/test-ai-infographic.ts
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+        run: bun scripts/test-ai-svg.ts
       - uses: actions/upload-artifact@v4
         with:
           name: ai-infographic

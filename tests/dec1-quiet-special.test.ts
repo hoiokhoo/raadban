@@ -320,11 +320,11 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).toContain('.filter((g) => !warSentGroups.has(g))');
   });
 
-  test('تصحیح ۲ دسامبر: نقشهٔ رادار هواشناسی (پیش‌بینی ۲۴ساعته) بازگشت؛ رادار خام RainViewer حذف شد', () => {
+  test('تصحیح ۲ دسامبر: نقشهٔ رادار (پیش‌بینی ۲۴ساعته) بازگشت؛ RainViewer فقط پشتیبان است', () => {
     expect(src).toContain("sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif'");
     expect(src).toContain('await fetchForecastGif(');
     expect(src).not.toContain("'raadban-iran-radar.gif'");
-    expect(src).not.toContain('fetchRadarGif(');
+    expect(src).toContain('fetchRadarGif(rainDate)'); // ۱۳ دسامبر — پشتیبان وقتی Open-Meteo سهمیه/۴۲۹ داد
     expect(src).toContain('daily.lastForecastMapKey = fcRainKey;');
   });
   test('ورک‌فلو — ساعت سکوت و اسلات سحرگاهی پیکربندی شده‌اند (۰۵:۰۰ — خواستهٔ ۳ دسامبر)', () => {

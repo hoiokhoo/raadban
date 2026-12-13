@@ -104,7 +104,7 @@ describe('۱۱ دسامبر — خبر تکراری آذربایجان‌غرب�
 describe('۱۱ دسامبر — تحلیل‌ها در قالب تصویری — ادعای سطح کد', () => {
   test('مسیر سحرگاهی به renderAnalysisCardPages وصل است؛ مسیر ژئو به اینفوگرافیک جامع داده‌محور (۱۲ دسامبر)', () => {
     expect(BOT_SRC).toContain('const dawnCards = await renderAnalysisCardPages');
-    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
+    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
     expect(BOT_SRC).not.toContain('const infoPages = await renderInfographicPages'); // اینفوگرافیک نموداری خودِ برنامه حذف شد
     expect(BOT_SRC).toContain('maybePublishCycleInfographic'); // چرخه‌های تجمیعی — هفتگی/ماهانه/فصلی/سالانه
   });

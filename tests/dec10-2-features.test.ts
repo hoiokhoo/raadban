@@ -343,7 +343,7 @@ describe('اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دس�
   test('سیم‌کشی — کارت تحلیل در مسیر سحرگاهی؛ مسیر ژئو اینفوگرافیک داده‌محور (۱۲ دسامبر) + متن همیشه', () => {
     expect(BOT_SRC).toContain('parseAnalysisSections(finalBody)');
     expect(BOT_SRC).toContain("headline: 'خلاصه اخبار سحرگاهی'");
-    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
+    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
     expect(BOT_SRC).toContain('composeShiftSpec({');
     expect(BOT_SRC).not.toContain('if (!cardSent) {'); // ۱۲ دسامبر — متن تحلیل همیشه می‌رود، نه فقط پشتیبان
     expect(BOT_SRC).toContain('if (!cardOk) {'); // سحرگاهی — متن پشتیبان کارت

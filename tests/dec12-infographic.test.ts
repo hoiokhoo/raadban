@@ -164,7 +164,7 @@ describe('۱۲ دسامبر — توزیع دسته‌ها/ریتم ساعتی/�
 
 describe('۱۲ دسامبر (عصر) — مسیر ژئو به موتور تحریریه‌ای وصل است', () => {
   test('bot.ts از موتور اینفوگرافیک + آرشیو + چرخه‌های تجمیعی استفاده می‌کند', () => {
-    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys)');
+    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)');
     expect(BOT_SRC).not.toContain('const infoPages = await renderInfographicPages');
     expect(BOT_SRC).toContain('state.infographicArchive = appendInfographicRecord');
     expect(BOT_SRC).toContain('await maybePublishCycleInfographic(state, summary)');

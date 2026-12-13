@@ -108,6 +108,13 @@ export async function generateAiInfographic(
   // ── پشتیبان OpenRouter Image API (همان کلید متن؛ مدل‌های تصویرساز ارزان) ──
   if (openRouterKey && openRouterKey.trim()) {
     const orModels = [
+      // مدل‌های رایگان OpenRouter — بدون شارژ؛ اگر کلید اعتبار ندارد این‌ها اول امتحان می‌شوند
+      'google/gemini-2.5-flash-image:free',
+      'google/gemini-3.1-flash-lite-image:free',
+      'google/gemini-3.1-flash-image:free',
+      'bytedance-seed/seedream-5.0-flash:free',
+      'black-forest-labs/flux.2-klein-4b:free',
+      'openai/gpt-image-2:free',
       'google/gemini-3.1-flash-lite-image', // Nano Banana 2 Lite — ارزان
       'google/gemini-3.1-flash-image', // Nano Banana 2
       'google/gemini-3-pro-image', // Nano Banana Pro — بهترین متن

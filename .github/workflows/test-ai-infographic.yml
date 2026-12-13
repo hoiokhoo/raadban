@@ -11,10 +11,6 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - name: List OpenRouter image models
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: bun scripts/list-openrouter-image-models.ts
       - name: Generate test infographic
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

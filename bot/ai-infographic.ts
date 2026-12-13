@@ -191,15 +191,19 @@ export async function generateAiInfographic(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** مدل‌های متنی رایجان OpenRouter برای ساخت SVG — ترتیبِ تلاش؛ مدل نامعتبر/بدپاسخ رد می‌شود.
- *  نخستین = همان پیش‌فرض زنجیرهٔ متن ربات (اثبات‌شده در همین ریپو)؛ بقیه پشتیبان‌اند. */
+ *  نخستین = همان پیش‌فرض زنجیرهٔ متن ربات (اثبات‌شده در همین ریپو)؛ بقیه پشتیبان‌اند.
+ *  تازه‌سازی ۱۴ دسامبر (بعدظهر): فهرست رایگان‌های OpenRouter با /api/v1/models زنده بررسی شد —
+ *  شش پشتیبانِ قبلی (glm-4.5-air، deepseek-v3، qwen3، llama-3.3، mistral، gemma-3) حذف شده بودند
+ *  و فقط ۱۱ مدل رایگان مانده بود؛ نردبان با همین‌ها بازسازی شد تا ۴۰۴های بی‌فایده نماند.
+ *  زنجیرهٔ generateAiInfographic فقط ۳تای نخست را می‌کوشد (سقف ~۳ دقیقه). */
 const SVG_FREE_TEXT_MODELS = [
-  'nvidia/nemotron-3-ultra-550b-a55b:free',
-  'z-ai/glm-4.5-air:free',
-  'deepseek/deepseek-chat-v3-0324:free',
-  'qwen/qwen3-235b-a22b:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'mistralai/mistral-small-3.1-24b-instruct:free',
-  'google/gemma-3-27b-it:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free', // ۱M — اثبات‌شده در همین ریپو
+  'nvidia/nemotron-3.5-lightning:free', // ۱M
+  'nvidia/nemotron-3.5-super-vl:free', // ۱M
+  'meta/muse-ember-1.1:free', // ۱M
+  'google/gemma-4-31b-it:free', // ۲۶۲k
+  'google/gemma-4-26b-a4b-it:free', // ۲۶۲k
+  'recursive/flint-v1.1:free', // ۲۶۲k
 ];
 
 /** فایل‌های فونت رندر SVG — وزیرمتن از node_modules (نصب‌شده در CI و لوکال) + نازنین کارت‌ها. */

@@ -59,6 +59,7 @@ ${text}`;
 export async function generateAiInfographic(
   prompt: string,
   keys: string[],
+  openRouterKey = '',
   timeoutMs = 95_000,
 ): Promise<AiInfographicImage | null> {
   const models = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview', 'gemini-2.0-flash-preview-image-generation'];
@@ -103,6 +104,72 @@ export async function generateAiInfographic(
         console.warn(`⚠️ تصویرساز ${model}: ${(err as Error)?.message || err}`);
       }
     }
+  }
+  // ── پشتیبان OpenRouter Image API (همان کلید متن؛ مدل‌های تصویرساز ارزان) ──
+  if (openRouterKey && openRouterKey.trim()) {
+    const orModels = [
+      'google/gemini-3.1-flash-lite-image', // Nano Banana 2 Lite — ارزان
+      'google/gemini-3.1-flash-image', // Nano Banana 2
+      'google/gemini-3-pro-image', // Nano Banana Pro — بهترین متن
+      'google/gemini-2.5-flash-image', // Nano Banana
+      'bytedance-seed/seedream-5.0-flash',
+      'black-forest-labs/flux-3-klein',
+      'openai/gpt-image-2.5-flare',
+    ];
+    for (const model of orModels) {
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/images', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${openRouterKey.trim()}`,
+            'Content-Type': 'application/json',
+            'HTTP-Referer': 'https://github.com/hoiokhoo/raadban',
+            'X-Title': 'Raadban Infographic',
+          },
+          body: JSON.stringify({
+            model,
+            prompt,
+            n: 1,
+            response_format: 'b64_json',
+            image_config: { aspect_ratio: '4:5', output_format: 'png' },
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          console.warn(`⚠️ OpenRouter ${model}: HTTP ${res.status} ${errText.slice(0, 160)}`);
+          continue;
+        }
+        const json = (await res.json()) as { data?: Array<{ b64_json?: string; url?: string; media_type?: string }> };
+        const d = json.data?.[0];
+        if (d?.b64_json) {
+          const png = Buffer.from(d.b64_json, 'base64');
+          if (png.length > 10_000) return { png, mime: d.media_type || 'image/png', model: `openrouter:${model}` };
+        }
+        if (d?.url) {
+          const ir = await fetch(d.url, { signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
+          if (ir?.ok) {
+            const png = Buffer.from(await ir.arrayBuffer());
+            if (png.length > 10_000) return { png, mime: d.media_type || 'image/png', model: `openrouter:${model}` };
+          }
+        }
+      } catch (err) {
+        console.warn(`⚠️ OpenRouter ${model}: ${(err as Error)?.message || err}`);
+      }
+    }
+  }
+  // ── آخرین پشتیبان: Pollinations (بدون کلید) — تصویرساز عمومی؛ متن فارسی ممکن است بی‌دقت باشد ──
+  try {
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1800))}?width=1024&height=1280&model=flux&nologo=true&seed=${Date.now() % 100000}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (res.ok) {
+      const png = Buffer.from(await res.arrayBuffer());
+      if (png.length > 20_000) return { png, mime: 'image/jpeg', model: 'pollinations:flux' };
+    } else {
+      console.warn(`⚠️ Pollinations: HTTP ${res.status}`);
+    }
+  } catch (err) {
+    console.warn(`⚠️ Pollinations: ${(err as Error)?.message || err}`);
   }
   return null;
 }

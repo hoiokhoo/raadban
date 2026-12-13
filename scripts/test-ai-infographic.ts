@@ -21,7 +21,7 @@ const sample = `🧭 تحلیل جامع عصرگاهی رصدبان — پنج�
 
 const prompt = buildInfographicPrompt('تحلیل جامع عصرگاهی', sample, 'اینفوگرافیک تحلیل');
 console.log('prompt chars:', prompt.length, 'keys:', keys.length);
-const img = await generateAiInfographic(prompt, keys);
+const img = await generateAiInfographic(prompt, keys, process.env.OPENROUTER_API_KEY || '');
 if (!img) {
   console.error('NULL — تصویرساز پاسخ نداد');
   process.exit(2);

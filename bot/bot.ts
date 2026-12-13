@@ -4762,7 +4762,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     // اینفوگرافیک برداری/نموداری خودِ برنامه حذف شد — خواستهٔ ۱۳ دسامبر.
     // تصویر اینفوگرافیک از متن تحلیل با مدل تصویرساز ساخته می‌شود؛ نه از قالب ثابت.
     const prompt = buildInfographicPrompt(`تحلیل جامع ${geoDaypart}`, finalBody, 'اینفوگرافیک تحلیل');
-    const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys);
+    const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey);
     if (aiImg) {
       const cap = splitPhotoCaption(
         `📊 اینفوگرافیک تحلیل جامع — ${geoDaypart}\n${tripleNow.weekdayFa} ${tripleNow.shamsi} • ${tripleNow.miladi}\n🖼 تولید تصویر: هوش مصنوعی — متن تحلیل در پیام جداگانه.`,
@@ -4922,7 +4922,7 @@ export async function maybePublishCycleInfographic(state: BotState, summary: Run
     ...spec.outlook.map((x) => `- ${x}`),
   ].join('\n');
   const prompt = buildInfographicPrompt(spec.masthead.headline, analysisText, CYCLE_LABEL[cycle]);
-  const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys);
+  const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey);
   if (!aiImg) {
     console.error(`❌ تصویرساز اینفوگرافیک ${CYCLE_LABEL[cycle]} ناموفق بود (${key}) — چرخهٔ بعد همان روز دوباره می‌سازد`);
     return;

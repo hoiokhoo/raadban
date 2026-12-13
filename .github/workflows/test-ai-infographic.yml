@@ -18,6 +18,7 @@ jobs:
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
         run: bun scripts/test-ai-svg.ts
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ai-infographic
           path: test-out/

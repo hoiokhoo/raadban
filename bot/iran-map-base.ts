@@ -10,7 +10,7 @@
  *  → مرز کشور از bot/iran-radar.ts (IRAN_RINGS) برای clip لایهٔ داده.
  * همهٔ توابع خالص و تست‌پذیرند؛ فقط هندسه و رشتهٔ SVG.
  */
-import { IRAN_RINGS } from './iran-radar';
+import { IRAN_RINGS, IRAN_SEAS } from './iran-radar';
 import { IRAN_PROVINCES } from './iran-provinces';
 
 // ---------- هندسهٔ بوم (وب‌مرکاتور) ----------
@@ -362,6 +362,19 @@ export function iranOutlineSvg(): string {
 export function iranMapClipPath(id = 'iranClip'): string {
   const d = IRAN_RINGS.map((r) => ringPath(r)).join(' ');
   return `<clipPath id="${id}"><path d="${d}"/></clipPath>`;
+}
+
+/** آب‌های پیرامون — خلیج فارس و دریای خزر؛ زیر خاک. خالص. */
+export function seasSvg(): string {
+  return IRAN_SEAS.map((ring) => {
+    const d = ring
+      .map(([lon, lat], i) => {
+        const [x, y] = mercProject(lon, lat);
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+    return `<path d="${d} Z" fill="#0f3a5c" stroke="#2f6fa8" stroke-width="1.3" stroke-opacity="0.5"/>`;
+  }).join('\n  ');
 }
 
 /** خطوط راهنمای جغرافیایی هر ۴ درجه — بسیار کم‌رنگ. خالص. */

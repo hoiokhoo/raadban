@@ -18,7 +18,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, seasSvg,
   capitalsSvg, placeCapitalLabels, placeCapitalLabelsMeasured, provinceNamesSvgMeasured, mercProject,
 } from './iran-map-base';
 import { buildIranGrid, classifyRadarSample, radarColor, num, type RadarCell, type RadarSample } from './iran-radar';
@@ -176,6 +176,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
   <text x="24" y="${HEADER_H - 70}" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#8ef0c0" text-anchor="start">${rtl(esc(clockText))}</text>
   ${legend}
   <g transform="translate(0, ${HEADER_H})">
+    ${seasSvg()}
     ${graticuleSvg()}
     ${provinceFillsSvg()}
     <g clip-path="url(#iranClip)">

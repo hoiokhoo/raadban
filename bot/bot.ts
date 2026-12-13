@@ -162,7 +162,8 @@ import { renderWeatherCardPng } from './weather-card';
 import { fetchTruthSocialArchive, type TruthPost } from './truth-social';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
 import { fetchForecastGif } from './forecast-gif';
-// fetchRadarGif (رادار خام RainViewer) دیگر ارسال نمی‌شود — تصحیح ۲ دسامبر ۲۰۲۶؛ ماژول سالم مانده
+import { fetchRadarGif } from './radar-gif'; // پشتیبان رادار واقعی RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
+import { buildInfographicPrompt, generateAiInfographic } from './ai-infographic';
 import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // renderBreakingGif/کارت‌های گیف فوری حذف استفاده شدند — ۷ دسامبر ۲۰۲۶: «دیگه هم نمیخواد
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
@@ -171,9 +172,9 @@ import { isIranFocusText, isSportsOnlyText, isEssentialTweetText, isRallySloganT
 import { parseAnalysisSections, renderAnalysisCardPages, type ParsedAnalysis } from './analysis-card'; // اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دسامبر هفتم
 import {
   CYCLE_LABEL, type CycleClock, type InfoCycle, type InfographicRecord, type MergeFilter, type MergedCorpus,
-  appendInfographicRecord, buildIssueCaption, buildIssueRecord, composeAggregateSpec, composeShiftSpec,
+  appendInfographicRecord, buildIssueRecord, composeAggregateSpec, composeShiftSpec,
   cycleHeadline, cycleKeyOf, dueInfographicCycle, jalaliMonthsOfCycle, keysToMarkOnPublish,
-  mergeRecordsForCycle, nextEditionOf, renderInfographicPages, reportIdOf, weekStartOffsetDays,
+  mergeRecordsForCycle, nextEditionOf, reportIdOf, weekStartOffsetDays,
 } from './infographic'; // موتور اینفوگرافیک تحریریه‌ای — پرامپت استاد ۱۲ دسامبر + چرخه‌های تجمیعی (هفتگی/ماهانه/فصلی/سالانه)
 import { renderUrgentTweetBannerPng, fetchAvatarDataUri, type UrgentTweetBannerInput, type UrgentTweetBannerItem } from './urgent-tweet-card'; // کارت فوری با آواتار + علامت هشدار — خواستهٔ ۱۰ دسامبر دومای
 import {
@@ -4758,31 +4759,32 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
       analysisTitle: parsedGeo.title,
       aiOutlook: outlookItemsOfParsed(parsedGeo),
     });
-    const infoPages = await renderInfographicPages(spec);
-    if (infoPages.length > 0) {
-      const cap = splitPhotoCaption(buildIssueCaption(spec, infoPages.length), 1024);
-      for (let pi = 0; pi < infoPages.length; pi++) {
-        const isFirstPage = pi === 0;
-        let pageOk = false;
-        for (const t of CFG.targets) {
-          const s = await sendBalePhotoBytes(CFG.token, t, infoPages[pi]!.png, `raadban-infographic-${pi + 1}.png`, isFirstPage ? cap.caption : undefined);
-          if (s.ok) pageOk = true;
-          else console.error(`❌ ارسال اینفوگرافیک جامع به ${t}: ${s.error}`);
-        }
-        if (pageOk) ok = true;
-        await sleep(600);
+    // اینفوگرافیک برداری/نموداری خودِ برنامه حذف شد — خواستهٔ ۱۳ دسامبر.
+    // تصویر اینفوگرافیک از متن تحلیل با مدل تصویرساز ساخته می‌شود؛ نه از قالب ثابت.
+    const prompt = buildInfographicPrompt(`تحلیل جامع ${geoDaypart}`, finalBody, 'اینفوگرافیک تحلیل');
+    const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys);
+    if (aiImg) {
+      const cap = splitPhotoCaption(
+        `📊 اینفوگرافیک تحلیل جامع — ${geoDaypart}\n${tripleNow.weekdayFa} ${tripleNow.shamsi} • ${tripleNow.miladi}\n🖼 تولید تصویر: هوش مصنوعی — متن تحلیل در پیام جداگانه.`,
+        1024,
+      );
+      let imgOk = false;
+      for (const t of CFG.targets) {
+        const s = await sendBalePhotoBytes(CFG.token, t, aiImg.png, 'raadban-infographic-ai.png', cap.caption, aiImg.mime);
+        if (s.ok) imgOk = true;
+        else console.error(`❌ ارسال اینفوگرافیک AI به ${t}: ${s.error}`);
       }
-      if (ok) {
+      if (imgOk) {
         state.infographicArchive = appendInfographicRecord(infoArchive, buildIssueRecord(spec, {
           key: `S-${dKey}`,
           at: new Date().toISOString(),
           dateKey: pNow.dateKey,
           jy: tripleNow.keys.j.y, jm: tripleNow.keys.j.m, jd: tripleNow.keys.j.d,
         }));
-        console.log(`📊 اینفوگرافیک تحریریه‌ای ${geoDaypart} ارسال و آرشیو شد — ${enToFaDigits(String(infoPages.length))} صفحهٔ عمودی (۴:۵) — شناسه: ${spec.masthead.reportId}`);
+        console.log(`🖼 اینفوگرافیک مولد (${aiImg.model}) تحلیل جامع ${geoDaypart} ارسال و آرشیو شد — ${aiImg.png.length} بایت`);
       }
     } else {
-      console.log('🎨 رندر اینفوگرافیک جامع ممکن نشد — متن تحلیل تنها می‌رود (پشتیبان صادقانه؛ اسلات علامت نمی‌خورد تا تلاش مجدد)');
+      console.log('🎨 تصویرساز اینفوگرافیک در دسترس نبود — متن تحلیل تنها می‌رود (بدون نمودار خودِ برنامه)');
     }
   }
   // متن تحلیل — لایهٔ تحلیلی؛ همیشه ارسال می‌شود (متن تحلیل از ۱۱ دسامبر مطلوبِ کاربر است)؛
@@ -4911,22 +4913,29 @@ export async function maybePublishCycleInfographic(state: BotState, summary: Run
     windowLabel: aggregateWindowLabelOf(corpus),
     months: months || undefined,
   });
-  const pages = await renderInfographicPages(spec);
-  if (pages.length === 0) {
-    console.error(`❌ رندر اینفوگرافیک ${CYCLE_LABEL[cycle]} شکست خورد (${key}) — چرخهٔ بعد همان روز دوباره می‌سازد`);
+  // اینفوگرافیک دوره — تصویر مولد از «نکات کلیدی + چشمانداز» همان گزارش؛ نه نمودار خودِ برنامه
+  const analysisText = [
+    `عنوان: ${spec.masthead.headline}`,
+    'نکات کلیدی:',
+    ...spec.keyPoints.map((x, i) => `${enToFaDigits(String(i + 1))}. ${x}`),
+    'چشم‌انداز:',
+    ...spec.outlook.map((x) => `- ${x}`),
+  ].join('\n');
+  const prompt = buildInfographicPrompt(spec.masthead.headline, analysisText, CYCLE_LABEL[cycle]);
+  const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys);
+  if (!aiImg) {
+    console.error(`❌ تصویرساز اینفوگرافیک ${CYCLE_LABEL[cycle]} ناموفق بود (${key}) — چرخهٔ بعد همان روز دوباره می‌سازد`);
     return;
   }
-  const cap = splitPhotoCaption(buildIssueCaption(spec, pages.length), 1024);
+  const cap = splitPhotoCaption(
+    `📊 اینفوگرافیک ${CYCLE_LABEL[cycle]} — ${spec.masthead.headline}\n${spec.masthead.dateLine} • تولید تصویر: هوش مصنوعی`,
+    1024,
+  );
   let sentOk = false;
-  for (let pi = 0; pi < pages.length; pi++) {
-    let pageOk = false;
-    for (const t of CFG.targets) {
-      const s = await sendBalePhotoBytes(CFG.token, t, pages[pi]!.png, `raadban-${cycle}-infographic-${pi + 1}.png`, pi === 0 ? cap.caption : undefined);
-      if (s.ok) pageOk = true;
-      else console.error(`❌ ارسال اینفوگرافیک ${CYCLE_LABEL[cycle]} به ${t}: ${s.error}`);
-    }
-    if (pageOk) sentOk = true;
-    await sleep(600);
+  for (const t of CFG.targets) {
+    const s = await sendBalePhotoBytes(CFG.token, t, aiImg.png, `raadban-${cycle}-infographic-ai.png`, cap.caption, aiImg.mime);
+    if (s.ok) sentOk = true;
+    else console.error(`❌ ارسال اینفوگرافیک ${CYCLE_LABEL[cycle]} به ${t}: ${s.error}`);
   }
   if (!sentOk) return; // بدون علامت — چرخهٔ بعد همان روز دوباره تلاش می‌کند
   // آرشیو + علامت کلیدها (چرخهٔ بزرگ، موعد کوچک‌ترها را می‌سوزاند)
@@ -4939,8 +4948,8 @@ export async function maybePublishCycleInfographic(state: BotState, summary: Run
   state.infographicCycles = { ...cycles };
   for (const [c, k] of keysToMarkOnPublish(cycle, clock)) state.infographicCycles[c] = k;
   summary.infoCycleSent = cycle;
-  summary.infoPages = pages.length;
-  console.log(`🖼 اینفوگرافیک ${CYCLE_LABEL[cycle]} «${spec.masthead.headline}» ارسال شد — ${enToFaDigits(String(pages.length))} صفحه از ${enToFaDigits(String(corpus.recordsN))} گزارش آرشیوی — شناسه: ${spec.masthead.reportId}`);
+  summary.infoPages = 1;
+  console.log(`🖼 اینفوگرافیک مولد ${CYCLE_LABEL[cycle]} «${spec.masthead.headline}» ارسال شد — ۱ تصویر از ${enToFaDigits(String(corpus.recordsN))} گزارش آرشیوی — شناسه: ${spec.masthead.reportId} — مدل: ${aiImg.model}`);
 }
 
 // ---------- اعلان‌های خودکار مدیر (خواستهٔ کاربر ۱۵ نوامبر ۲۰۲۶) ----------
@@ -5422,23 +5431,33 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         fc = await fetchForecastGif(rainDate).catch(() => null);
         if (fc) console.log('✅ گیف پیش‌بینی ۲۴ساعته در تلاش دوم ساخته شد (شکست گذرا)');
       }
+      // پشتیبان ۱۳ دسامبر: سهمیهٔ روزانهٔ Open-Meteo در IP مشترک رانرها تمام می‌شود و
+      // نقشهٔ رادار ۶ روز حذف شده بود. اگر مدل عددی نیامد، رادار واقعی RainViewer می‌آید —
+      // رادار حذف نمی‌شود؛ فقط منبع داده عوض می‌شود و کپشن صادقانه همان را می‌گوید.
+      let fcViaRadar = false;
+      if (!fc) {
+        fc = await fetchRadarGif(rainDate).catch(() => null);
+        fcViaRadar = !!fc;
+        if (fc) console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد');
+      }
       if (fc) {
         let fcOk = false;
+        const cap = fcViaRadar ? 'رادار بارشی ایران — پشتیبان RainViewer' : 'پیش‌بینی ساعتی بارش — داده: Open-Meteo';
         for (const t of CFG.targets) {
           // ممیزی ۲۷ نوامبر — «open meteo» از تصویر حذف شد (خواستهٔ کاربر برای تصاویر
           // هواشناسی)؛ ارجاع داده در کپشن زیر گیف می‌ماند (الزام منصفانهٔ اعتباردهی).
-          const s = await sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif', 'پیش‌بینی ساعتی بارش — داده: Open-Meteo');
+          const s = await sendBaleGifBytes(CFG.token, t, fc.gif, 'raadban-iran-forecast.gif', cap);
           if (!s.ok) { console.error(`❌ ارسال گیف پیش‌بینی ۲۴ساعته به ${t}: ${s.error || 'نامشخص'}`); continue; }
           fcOk = true;
         }
         if (fcOk) {
           daily.lastForecastMapKey = fcRainKey;
-          console.log(`✅ گیف پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی) ارسال شد — ${fc.width}×${fc.height}`);
+          console.log(`✅ گیف ${fcViaRadar ? 'رادار پشتیبان' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}`);
         } else {
           console.warn('⚠️ گیف پیش‌بینی به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
         }
       } else {
-        console.warn('⚠️ گیف پیش‌بینی ۲۴ساعته ساخته نشد (دادهٔ Open-Meteo نیامد) — کارت‌های شهرها مستقل رفته‌اند');
+        console.warn('⚠️ neither forecast nor radar GIF — کارت‌های شهرها مستقل رفته‌اند');
       }
       trimDailyState(daily);
     }

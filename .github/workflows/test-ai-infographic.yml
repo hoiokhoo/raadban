@@ -1,0 +1,23 @@
+name: test-ai-infographic
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Generate test infographic
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+        run: bun scripts/test-ai-infographic.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-infographic
+          path: test-out/
+          retention-days: 1

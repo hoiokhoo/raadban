@@ -21,7 +21,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H, MERC_BBOX, MARGIN,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, capitalsSvg, capitalsSvgMeasured,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, seasSvg, capitalsSvg, capitalsSvgMeasured,
 } from './iran-map-base';
 import { renderGifDensityFor, DENSITY_15X, DENSITY_1X } from './render-scale';
 
@@ -142,6 +142,7 @@ export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockF
   <text x="${MAP_W - 24}" y="${HEADER_H - 76}" font-family="${FONT_FA}" font-size="23" font-weight="700" fill="#ffdf8e" text-anchor="end">${rtl(esc(`ساعت ${clockFa}${fcTag ? ` — ${fcTag}` : ''}`))}</text>
   ${legend}
   <g transform="translate(0, ${HEADER_H})">
+    ${seasSvg()}
     ${graticuleSvg()}
     ${provinceFillsSvg()}
     <g clip-path="url(#iranClip)">

@@ -3,6 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { buildInfographicPrompt, plainAnalysisText } from '../bot/ai-infographic';
 
+mkdirSync('test-out', { recursive: true });
+
 const keys = [
   ...(process.env.GEMINI_API_KEYS || '').split(/[\n,]+/).map((s) => s.trim()).filter(Boolean),
   process.env.GEMINI_API_KEY || '',
@@ -40,7 +42,7 @@ for (const key of keys) {
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 8000, temperature: 0.4 }),
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 12000, temperature: 0.4 }),
     signal: AbortSignal.timeout(120_000),
   }).catch((e) => null);
   if (!res) continue;
@@ -50,6 +52,8 @@ for (const key of keys) {
   if (content) { console.log('OK key/model', model, 'chars', content.length); break; }
 }
 if (!content) { console.error('NULL'); process.exit(2); }
+writeFileSync(`test-out/ai-svg-raw.txt`, content);
+console.log(content.slice(0, 500));
 const m = content.match(/<svg[\s\S]*<\/svg>/i);
 if (!m) { console.error('NO SVG'); writeFileSync('test-out/ai-svg-raw.txt', content); process.exit(3); }
 let svg = m[0];

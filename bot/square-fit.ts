@@ -40,3 +40,26 @@ export function squarePageHeight(naturalH: number, targetH: number = SQUARE): nu
   if (!Number.isFinite(naturalH) || naturalH <= 0) return targetH;
   return Math.max(targetH, naturalH) === targetH ? targetH : naturalH;
 }
+
+// ── تازه‌سازی ۱۴ دسامبر — «تا حد ممکن فضای خالی از بین بره» ──
+// نقد کاربر روی بسته‌های توییت/اطلاعیه فروش: کشِ فاصله‌ها برای پُرکردن مربع در
+// محتوای کم، نوارهای خالی چندصدپیکسلی می‌سازد (۲ توییت کوتاه → ~۱۹۰px فاصله).
+// قانون جدید: فاصلهٔ تنفسی ثابت و کوچک؛ قد کارت تابع محتوا؛ کف قد (۶۴۰px) برای
+// پرهیز از نوارِ باریک ۱۰۸۰×~۳۹۰ که در پیش‌نمایش بله له می‌شود (خواستهٔ ۱۱ دسامبر) —
+// کف با «رشد قد ردیف‌ها» (متنِ وسط‌چینِ عمودی) پُر می‌شود نه با فاصلهٔ خالی.
+
+/** فاصلهٔ تنفسی ثابت میان ردیف‌ها — دیگر تابع کشیدن به مربع نیست. خالص. */
+export const SQUARE_GAP = 26;
+/** کف قد کارت (~۰.۶ مربع) — ضد نوارِ نازک؛ رشدش داخل ردیف‌ها می‌رود نه فاصله‌ها. خالص. */
+export const SQUARE_MIN_H = 640;
+
+/** فاصلهٔ میان‌ردیفی نهایی — ثابت ۲۶px؛ کشِ سابق به مربع حذف (گزارش ۱۴ دسامبر). خالص. */
+export function cappedGapExtra(_naturalH: number, _targetH: number = SQUARE): number {
+  return SQUARE_GAP;
+}
+
+/** قد نهایی کارت با کف ضدنوار: max(کف، طبیعی + ۲۶×تعداد فاصله‌ها). خالص. */
+export function cappedPageHeight(naturalH: number, gapCount = 1, targetH: number = SQUARE): number {
+  if (!Number.isFinite(naturalH) || naturalH <= 0) return SQUARE_MIN_H;
+  return Math.max(SQUARE_MIN_H, naturalH + SQUARE_GAP * Math.max(1, gapCount));
+}

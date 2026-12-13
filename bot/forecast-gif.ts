@@ -18,7 +18,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, seasSvg,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg,
   capitalsSvg, placeCapitalLabels, placeCapitalLabelsMeasured, provinceNamesSvgMeasured, mercProject,
 } from './iran-map-base';
 import { buildIranGrid, classifyRadarSample, radarColor, num, type RadarCell, type RadarSample } from './iran-radar';
@@ -164,7 +164,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
   const clockText = clockFa ? `ساعت ${clockFa}` : label;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W}" height="${TOTAL_H}" viewBox="0 0 ${MAP_W} ${TOTAL_H}">
   <defs>
-    ${iranMapClipPath()}
+    ${iranPlusSeasClipPath()}
     <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="6"/>
     </filter>
@@ -179,7 +179,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
     ${seasSvg()}
     ${graticuleSvg()}
     ${provinceFillsSvg()}
-    <g clip-path="url(#iranClip)">
+    <g clip-path="url(#iranSeaClip)">
       <g filter="url(#soft)">${makeForecastCellsSvg(cells)}</g>
     </g>
     ${provinceBordersSvg()}

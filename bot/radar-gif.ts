@@ -21,7 +21,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H, MERC_BBOX, MARGIN,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranMapClipPath, graticuleSvg, seasSvg, capitalsSvg, capitalsSvgMeasured,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg, capitalsSvg, capitalsSvgMeasured,
 } from './iran-map-base';
 import { renderGifDensityFor, DENSITY_15X, DENSITY_1X } from './render-scale';
 
@@ -29,6 +29,8 @@ export interface RadarGif {
   gif: Buffer;
   width: number;
   height: number;
+  /** همهٔ فریم‌ها بدون بارش در محدودهٔ ایران — آسمان صاف واقعی (کپشن فراخواننده می‌گوید) */
+  clearSky?: boolean;
 }
 
 // ---------- هندسهٔ سربرگ/پانوشت ----------
@@ -123,8 +125,12 @@ function rtl(s: string): string {
 const FONT_FA = "'B Nazanin', Vazirmatn, sans-serif";
 
 /** SVG کامل یک فریم رادار — تصویر ترکیب کاشی‌ها (data URL) زیر مرزها/مراکز استان.
- *  خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده (capitalsSvgMeasured). */
-export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockFa: string, fcTag: string, capsBlock?: string): string {
+ *  خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده (capitalsSvgMeasured).
+ *  ۱۴ دسامبر — دو اصلاح از گزارش کاربر: «دریای عمان داخل تصویر نیست!» و «کاملاً خالی از
+ *  ابر و بارندگی»: لایهٔ رادار روی خاک «و آب‌های پیرامون» کلیپ می‌شود (بارش دریایی دیده
+ *  می‌شود؛ خاک بیرون همچنان نه) و فریمی که دادهٔ بارش ندارد نشان «آسمان صاف» می‌گیرد تا
+ *  خالی‌بودن، خالی‌بودنِ صادقانه باشد نه شکستِ تصویر. */
+export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockFa: string, fcTag: string, capsBlock?: string, clearSky = false): string {
   const legendY = HEADER_H - 38;
   const chip = (x: number, color: string) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${color}"/>`;
   const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
@@ -134,18 +140,21 @@ export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockF
   ${txt(MAP_W - 280, 'برف')}${chip(MAP_W - 340, '#7db9f5')}
   <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc('پویش ۲ ساعت گذشته + پیش‌بینی ۳۰ دقیقه'))}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W}" height="${TOTAL_H}" viewBox="0 0 ${MAP_W} ${TOTAL_H}">
-  <defs>${iranMapClipPath()}</defs>
+  <defs>${iranPlusSeasClipPath()}</defs>
   <rect width="${MAP_W}" height="${TOTAL_H}" fill="#0a1c30"/>
   <rect width="${MAP_W}" height="${HEADER_H}" fill="#122f4f"/>
   <text x="${MAP_W - 24}" y="56" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('رادار بارشی ایران')}</text>
   <text x="${MAP_W - 24}" y="104" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
   <text x="${MAP_W - 24}" y="${HEADER_H - 76}" font-family="${FONT_FA}" font-size="23" font-weight="700" fill="#ffdf8e" text-anchor="end">${rtl(esc(`ساعت ${clockFa}${fcTag ? ` — ${fcTag}` : ''}`))}</text>
   ${legend}
+  ${clearSky ? `<rect x="${MAP_W / 2 - 330}" y="${HEADER_H + MAP_H / 2 - 44}" width="660" height="88" rx="20" fill="#0a1c30" stroke="#2f6fa8" stroke-width="2.5"/>
+  <text x="${MAP_W / 2}" y="${HEADER_H + MAP_H / 2}" font-family="${FONT_FA}" font-size="34" font-weight="700" fill="#8ef0c0" text-anchor="middle">${rtl('آسمان صاف — بارشی در محدودهٔ ایران نیست')}</text>
+  <text x="${MAP_W / 2}" y="${HEADER_H + MAP_H / 2 + 34}" font-family="${FONT_FA}" font-size="21" fill="#9fc3e8" text-anchor="middle">${rtl('دادهٔ رادار زنده — خالی‌بودن یعنی خالی‌بودن هوا')}</text>` : ''}
   <g transform="translate(0, ${HEADER_H})">
     ${seasSvg()}
     ${graticuleSvg()}
     ${provinceFillsSvg()}
-    <g clip-path="url(#iranClip)">
+    <g clip-path="url(#iranSeaClip)">
       <image x="${MARGIN}" y="${MARGIN}" width="${MAP_W - MARGIN * 2}" height="${MAP_H - MARGIN * 2}" preserveAspectRatio="none" href="${radarDataUrl}"/>
     </g>
     ${provinceBordersSvg()}
@@ -180,8 +189,10 @@ async function fetchBuf(url: string, timeoutMs: number): Promise<Buffer | null> 
   }
 }
 
-/** واکشی همهٔ کاشی‌های یک فریم و ترکیب+برش به تصویر جعبهٔ ایران — null روی شکست */
-async function fetchFrameComposite(host: string, frame: RvFrame, range: { x0: number; x1: number; y0: number; y1: number }, timeoutMs: number): Promise<Buffer | null> {
+/** واکشی همهٔ کاشی‌های یک فریم و ترکیب+برش به تصویر جعبهٔ ایران — null روی شکست.
+ *  ۱۴ دسامبر: آمار کانال آلفا هم برمی‌گرداند — حداکثرِ آلفا = ۰ یعنی فریم هیچ پیکسل
+ *  بارشی ندارد (آسمان صاف واقعی، نه شکست تصویر)؛ فراخواننده نشان صادقانه می‌گذارد. */
+async function fetchFrameComposite(host: string, frame: RvFrame, range: { x0: number; x1: number; y0: number; y1: number }, timeoutMs: number): Promise<{ buf: Buffer; hasPrecip: boolean } | null> {
   const cols = range.x1 - range.x0 + 1;
   const rows = range.y1 - range.y0 + 1;
   const compW = cols * TILE;
@@ -218,7 +229,14 @@ async function fetchFrameComposite(host: string, frame: RvFrame, range: { x0: nu
     const width = Math.min(compW - left, Math.round(lonToCompositePx(MERC_BBOX.maxLon, ZOOM, range.x0)) - left);
     const height = Math.min(compH - top, Math.round(latToCompositePx(MERC_BBOX.minLat, ZOOM, range.y0)) - top);
     if (width < 100 || height < 100) return null;
-    return await sharp(comp).extract({ left, top, width, height }).png().toBuffer();
+    const buf = await sharp(comp).extract({ left, top, width, height }).png().toBuffer();
+    try {
+      const stats = await sharp(buf).stats();
+      const alpha = stats.channels[3];
+      return { buf, hasPrecip: Boolean(alpha && alpha.max > 8) };
+    } catch {
+      return { buf, hasPrecip: true }; // آمار ناموفق — بدبین (نشان صاف نمی‌گذاریم)
+    }
   } catch {
     return null;
   }
@@ -243,15 +261,20 @@ export async function fetchRadarGif(date: TripleDate, timeoutMs = 15_000): Promi
     //    بزرگ‌ترین تراکمِ ممکن (۲× → ۱٫۵× → ۱×) تکرار می‌شود تا حجم گیف در سقف بماند؛
     //    واکشی شبکه فقط یک بار انجام می‌گیرد (کاشی‌ها در حافظه). ──
     const frameSvgs: string[] = [];
+    let precipFrames = 0;
+    let madeFrames = 0;
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i]!;
       const comp = await fetchFrameComposite(host, f, range, timeoutMs);
       if (!comp) continue;
-      const dataUrl = `data:image/png;base64,${comp.toString('base64')}`;
+      madeFrames++;
+      if (comp.hasPrecip) precipFrames++;
+      const dataUrl = `data:image/png;base64,${comp.buf.toString('base64')}`;
       const fcTag = nowcastTimes.has(f.time) ? 'پیش‌بینی ۳۰ دقیقه' : '';
-      frameSvgs.push(makeRadarFrameSvg(date, dataUrl, frameClockFa(f.time), fcTag, capsBlock));
+      frameSvgs.push(makeRadarFrameSvg(date, dataUrl, frameClockFa(f.time), fcTag, capsBlock, !comp.hasPrecip));
     }
     if (frameSvgs.length < 3) return null;
+    const clearSky = madeFrames > 0 && precipFrames === 0;
     const encodeAt = async (density: number): Promise<RadarGif | null> => {
       try {
         const encoder = GIFEncoder();
@@ -275,7 +298,7 @@ export async function fetchRadarGif(date: TripleDate, timeoutMs = 15_000): Promi
     const densities = [...new Set([renderGifDensityFor(MAP_W, TOTAL_H), DENSITY_15X, DENSITY_1X])];
     for (const density of densities) {
       const out = await encodeAt(density);
-      if (out) return out;
+      if (out) return { ...out, clearSky };
     }
     return null;
   } catch {

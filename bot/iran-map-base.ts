@@ -364,7 +364,17 @@ export function iranMapClipPath(id = 'iranClip'): string {
   return `<clipPath id="${id}"><path d="${d}"/></clipPath>`;
 }
 
-/** آب‌های پیرامون — خلیج فارس و دریای خزر؛ زیر خاک. خالص. */
+/** مسیر کلیپ «خاک + آب‌های پیرامون» — خواستهٔ ۱۴ دسامبر: کاربر رادار را «کاملاً خالی از
+ *  ابر و بارندگی» دید و «دریای عمان داخل تصویر نیست!» — لایهٔ بارشِ رادار/پیش‌بینی پیش‌تر
+ *  فقط روی خاک ایران کلیپ می‌شد؛ بارشِ روی خلیج فارس، دریای عمان و خزر نامرئی بود و آب‌های
+ *  جنوب‌شرق اصلاً رسم نمی‌شدند. حالا رادار روی آب‌های ایران هم دیده می‌شود — خاک بیرون
+ *  (عراق/عربستان/ترکیه/افغانستان) همچنان مرئی نیست («فقط ایران» + آب‌هایش). خالص. */
+export function iranPlusSeasClipPath(id = 'iranSeaClip'): string {
+  const d = [...IRAN_RINGS, ...IRAN_SEAS].map((r) => ringPath(r)).join(' ');
+  return `<clipPath id="${id}"><path d="${d}" fill-rule="evenodd"/></clipPath>`;
+}
+
+/** آب‌های پیرامون — خلیج فارس، دریای عمان (۱۴ دسامبر) و دریای خزر؛ زیر خاک. خالص. */
 export function seasSvg(): string {
   return IRAN_SEAS.map((ring) => {
     const d = ring

@@ -15,7 +15,7 @@
  * پله‌های بازگشت (bot.ts): این کارت → کارت متن‌دار (renderBreakingCardPng) → آلارم
  * ثابت → پیام متنی — هیچ فوری‌ای گم نمی‌شود. SVG راست‌به‌چپ خالص و تست‌پذیر → PNG با sharp.
  */
-import { SQUARE, squarePageHeight } from './square-fit';
+import { SQUARE, squarePageHeight, SQUARE_GAP, SQUARE_MIN_H } from './square-fit';
 import { renderDensityFor, BALE_DIM_SUM_MAX } from './render-scale';
 import { FONT_FA } from './card-font';
 import { type TripleDate } from './calendar';
@@ -57,18 +57,29 @@ const ROW_H = 122;
 /** کف قد ردیف هنگام فشردن (موردهای زیاد) */
 const ROW_H_MIN = 86;
 
-/** قد کارت فوری — همیشه مربع ۱۰۸۰ (تک و چندموردی)؛ سازگاری با فراخواننده‌ها/تست‌ها.
- *  موردِ خیلی زیاد (>۱۱) قد طبیعی می‌گیرد — مربع «تا حد ممکن». خالص. */
+/** قد کارت فوری — کف ۶۴۰px ضدنوار + قد طبیعی؛ ۱۴ دسامبر: کشش به مربع حذف شد
+ *  (فاصله‌های خالی چندصدپیکسلی گزارش شد)؛ ردیف‌ها تا سقف ۲۱۰px رشد می‌کنند تا کف پُر شود.
+ *  خالص. */
+export const URGENT_TWEET_MIN_H = SQUARE_MIN_H;
+/** سقف قد هر ردیف چندموردی هنگام رشد برای پر کردن کف — بزرگ‌تر از این، پوستر-مانند می‌شود. */
+const ROW_H_MAX = 210;
+
 export function urgentTweetBannerHeight(count: number): number {
   const n = Math.max(1, count);
   if (n <= 1) return URGENT_TWEET_SQUARE_H;
-  const avail = URGENT_TWEET_SQUARE_H - MAST_LITE_H - 24 - FOOTER_H;
-  if (n * ROW_H_MIN <= avail) return URGENT_TWEET_SQUARE_H;
-  return squarePageHeight(MAST_LITE_H + 24 + n * ROW_H_MIN + FOOTER_H, URGENT_TWEET_SQUARE_H);
+  const rowH = multiRowH(n);
+  return Math.max(URGENT_TWEET_MIN_H, MAST_LITE_H + 24 + SQUARE_GAP + n * rowH + SQUARE_GAP * (n - 1) + SQUARE_GAP + FOOTER_H);
 }
 
-/** قد ردیف چندموردی پس از فشردن عادلانه — با n ردیف داخل مربع جا شود اگر شد. خالص. */
+/** قد ردیف چندموردی — ۱۴ دسامبر: ~۱۲۲px طبیعی؛ موردهای زیاد فشردهٔ عادلانه (≥۸۶)؛
+ *  موردهای کم رشد می‌کنند تا کف ۶۴۰ با ردیف‌های «پُر» پر شود (نه فاصلهٔ خالی). خالص. */
 function multiRowH(n: number): number {
+  const availNatural = URGENT_TWEET_MIN_H - MAST_LITE_H - 24 - FOOTER_H - SQUARE_GAP * (n + 1);
+  if (availNatural > 0) {
+    const grown = Math.floor(availNatural / n);
+    if (grown > ROW_H) return ROW_H;
+    if (grown > ROW_H_MIN) return Math.min(grown, ROW_H);
+  }
   const avail = URGENT_TWEET_SQUARE_H - MAST_LITE_H - 24 - FOOTER_H;
   if (n * ROW_H <= avail) return ROW_H;
   return Math.max(ROW_H_MIN, Math.floor(avail / n));
@@ -147,9 +158,8 @@ export function makeUrgentTweetBannerSvg(input: UrgentTweetBannerInput): string 
   <text x="${cx}" y="${H - FOOTER_H - 52}" font-size="29" font-weight="700" fill="#8f1420" text-anchor="middle">${rtl('متن کامل در ادامهٔ پیام')}</text>`;
   } else {
     const rowH = multiRowH(count);
-    const rowsH = count * rowH;
-    const avail = H - MAST_LITE_H - 24 - FOOTER_H;
-    const gapExtra = Math.max(0, (avail - rowsH) / (count + 1));
+    const H = urgentTweetBannerHeight(count);
+    const gapExtra = SQUARE_GAP;
     body += `
   <rect x="${PAD}" y="34" width="64" height="52" rx="26" fill="#e5484d"/>
   <text x="${PAD + 32}" y="70" font-size="30" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('!')}</text>

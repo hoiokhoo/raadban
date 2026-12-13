@@ -28,7 +28,7 @@ import { faDigits } from './daily';
 import { isPriorityRelated } from './iran';
 import { type TripleDate } from './calendar';
 import { wrapFaFull, stripCardEmoji } from './news-card';
-import { SQUARE, squarePageHeight } from './square-fit';
+import { SQUARE, squarePageHeight, SQUARE_GAP, SQUARE_MIN_H } from './square-fit';
 import { renderDensityFor, BALE_DIM_SUM_MAX } from './render-scale';
 import { FONT_FA } from './card-font';
 import type { CardPng } from './news-card';
@@ -134,10 +134,14 @@ export function makeFullTextCardSvg(input: FullTextCardInput): string {
   if (!items || items.length === 0) return '';
   const title = (input.title || FULLTEXT_NEWS_TITLE).trim() || FULLTEXT_NEWS_TITLE;
   const heights = items.map((it) => fullTextRowHeight(it));
-  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — فاصلهٔ میان موارد کش می‌آید تا مربع پر شود
+  // ۱۴ دسامبر — «تا حد ممکن فضای خالی از بین بره» (گزارش کاربر روی کارت اطلاعیه فروش):
+  // کشِ فاصله‌ها به مربع حذف شد (صفحهٔ دوم اطلاعیه با ۳ ردیف کوتاه ~۹۵px فاصله می‌ساخت)؛
+  // فاصلهٔ ثابت ۲۶px + قد تابع محتوا + کف ۶۴۰px با رشد قد ردیف‌ها (متن وسط‌چین عمودی).
+  const gapCount = items.length + 1;
   const H0 = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
-  const H = squarePageHeight(H0, SQUARE);
-  const gapExtra = H > H0 ? (H - H0) / (items.length + 1) : 0;
+  const H = Math.max(SQUARE_MIN_H, H0 + SQUARE_GAP * gapCount);
+  const rowGrow = Math.max(0, (H - (H0 + SQUARE_GAP * gapCount)) / items.length);
+  const gapExtra = SQUARE_GAP;
 
   const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
   const dateLine = input.date ? `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}` : 'بدون بریدگی و خلاصه‌سازی';
@@ -152,7 +156,7 @@ export function makeFullTextCardSvg(input: FullTextCardInput): string {
   const rowsSvg = items
     .map((it, i) => {
       const yTop = y;
-      y += heights[i]! + gapExtra;
+      y += heights[i]! + gapExtra + rowGrow;
       // مورد جنگ/ایران‌مرتبط — همان تمایز کهربایی استاندارد (خواستهٔ ۲۵ نوامبر) روی پالت بنفش
       const hot = isPriorityRelated(`${it.name || ''} ${it.text || ''}`);
       const bg = hot
@@ -164,19 +168,20 @@ export function makeFullTextCardSvg(input: FullTextCardInput): string {
       const hasName = nameLine.length > 0;
       // متن کامل — بدون سقف خط (wrapFaFull)؛ ارتفاع ردیف همین‌ها است، هیچ بریدگی نیست
       const faLines = wrapFaFull(stripCardEmoji(it.text || ''), FT_CHARS_PER_LINE);
-      const firstY = yTop + (hasSource ? 40 : 18) + (hasName ? 44 : 0);
+      const dy = rowGrow / 2; // کف قد — متن ردیف بزرگ‌شده را وسط عمودی نگه می‌دارد
+      const firstY = yTop + dy + (hasSource ? 40 : 18) + (hasName ? 44 : 0);
       const srcSvg = hasSource
-        ? `<text x="${textRight}" y="${yTop + 36}" font-size="22" font-weight="700" fill="${hot ? '#a1762a' : '#6d5a8e'}" text-anchor="end">${rtl(esc(srcLine))}</text>`
+        ? `<text x="${textRight}" y="${yTop + dy + 36}" font-size="22" font-weight="700" fill="${hot ? '#a1762a' : '#6d5a8e'}" text-anchor="end">${rtl(esc(srcLine))}</text>`
         : '';
       const nameSvg = hasName
-        ? `<text x="${textRight}" y="${yTop + (hasSource ? FT_SOURCE_H : 6) + 32}" font-size="26" font-weight="700" fill="${hot ? '#8a5a12' : '#4c3575'}" text-anchor="end">${rtl(esc(nameLine))}</text>`
+        ? `<text x="${textRight}" y="${yTop + dy + (hasSource ? FT_SOURCE_H : 6) + 32}" font-size="26" font-weight="700" fill="${hot ? '#8a5a12' : '#4c3575'}" text-anchor="end">${rtl(esc(nameLine))}</text>`
         : '';
       const faSvg = faLines
         .map((ln, j) => `<text x="${textRight}" y="${firstY + (j + 1) * FT_LINE_H}" font-size="26"${hot ? ' font-weight="700"' : ''} fill="${hot ? '#8a5a12' : '#3b2a5e'}" text-anchor="end">${rtl(esc(ln))}</text>`)
         .join('\n');
       return `
-  <rect x="${PAD}" y="${yTop}" width="${W - PAD * 2}" height="${heights[i]! - 12}" rx="14" fill="${bg}"/>
-  ${hot ? `<rect x="${PAD + 8}" y="${yTop + 10}" width="5" height="${heights[i]! - 32}" rx="2.5" fill="#d9a441"/>` : ''}
+  <rect x="${PAD}" y="${yTop}" width="${W - PAD * 2}" height="${heights[i]! - 12 + rowGrow}" rx="14" fill="${bg}"/>
+  ${hot ? `<rect x="${PAD + 8}" y="${yTop + 10}" width="5" height="${heights[i]! - 32 + rowGrow}" rx="2.5" fill="#d9a441"/>` : ''}
   ${srcSvg}
   ${nameSvg}
   ${faSvg}`;

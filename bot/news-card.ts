@@ -41,7 +41,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { faDigits } from './daily';
 import { isPriorityRelated } from './iran';
-import { SQUARE, squarePageHeight } from './square-fit';
+import { SQUARE, squarePageHeight, SQUARE_GAP, SQUARE_MIN_H } from './square-fit';
 import { type TripleDate } from './calendar';
 import { renderDensityFor, renderGifDensityFor } from './render-scale';
 import { FONT_FA } from './card-font';
@@ -556,10 +556,14 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
   const heights = items.map((it) => tweetRowHeight(it.fa));
   const H0 = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
-  // مربع ۱۰۸۰ (خواستهٔ ۱۱ دسامبر) — قد طبیعی کوتاه‌تر با کشش فاصله‌ها مربع می‌شود؛
-  // ردیفِ تنها که از مربع بلندتر است قد خودش را می‌گیرد («تا حد ممکن»)
-  const H = squarePageHeight(H0, SQUARE);
-  const gapExtra = H > H0 ? (H - H0) / (items.length + 1) : 0;
+  // ۱۴ دسامبر — «تا حد ممکن فضای خالی از بین بره»: کشِ فاصله‌ها به مربع (نوارهای خالی
+  // چندصدپیکسلی میان ۲ توییت کوتاه) حذف شد. فاصلهٔ تنفسی ثابت ۲۶px؛ قد کارت تابع
+  // محتوا؛ کف ۶۴۰px برای پرهیز از نوارِ نازک (خواستهٔ ۱۱ دسامبر) — کف با رشد قد ردیف‌ها
+  // پُر می‌شود (متن وسط‌چین عمودی) نه با فاصلهٔ خالی. صفحات بلند مثل قبل قد خود دارند.
+  const gapCount = items.length + 1;
+  const H = Math.max(SQUARE_MIN_H, H0 + SQUARE_GAP * gapCount);
+  const rowGrow = Math.max(0, (H - (H0 + SQUARE_GAP * gapCount)) / items.length); // کف → داخل ردیف‌ها
+  const gapExtra = SQUARE_GAP;
 
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
@@ -571,7 +575,7 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   const rowsSvg = items
     .map((it, i) => {
       const yTop = y;
-      y += heights[i]! + gapExtra;
+      y += heights[i]! + gapExtra + rowGrow;
       // پالت «سبز کم‌رنگ» — خواستهٔ کاربر ۲۰ نوامبر (سوم): پس‌زمینهٔ بستهٔ توییت‌های عادی؛
       // توییت ایران‌مرتبط همان تمایز کهربایی را روی زمینهٔ روشن حفظ می‌کند (ردیف کهرباییِ کم‌رنگ)
       // توییت ایران/جنگ‌مرتبط — همان تمایز کهربایی روی زمینهٔ روشن (گسترش ۲۵ نوامبر: جنگ هم)
@@ -582,15 +586,16 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
       // نام فارسی توییت‌کننده — خط عنوان؛ نبود آن → «ترجمه فارسی» (سازگاری با دادهٔ قدیمی)
       const nameLine = (it.faName || 'ترجمه فارسی').replace(/\s+/g, ' ').trim();
       const nameLines = wrapFa(nameLine, 60, 1);
-      const nameY = yTop + TW_SOURCE_H + 30;
+      const dy = rowGrow / 2; // کف قد — متن ردیف بزرگ‌شده را وسط عمودی نگه می‌دارد
+      const nameY = yTop + dy + TW_SOURCE_H + 30;
       const faLines = wrapFa(stripCardEmoji(it.fa || ''), TW_CHARS_PER_LINE, TW_MAX_LINES);
       const faSvg = faLines
         .map((ln, j) => `<text x="${textRight}" y="${nameY + 34 + (j + 1) * TW_LINE_H}" font-size="26"${hot ? ' font-weight="700"' : ''} fill="${hot ? '#8a5a12' : '#22432f'}" text-anchor="end">${rtl(esc(ln))}</text>`)
         .join('\n');
       return `
-  <rect x="${PAD}" y="${yTop}" width="${W - PAD * 2}" height="${heights[i]! - 12}" rx="14" fill="${bg}"/>
-  ${hot ? `<rect x="${PAD + 8}" y="${yTop + 10}" width="5" height="${heights[i]! - 32}" rx="2.5" fill="#d9a441"/>` : ''}
-  <text x="${textRight}" y="${yTop + 38}" font-size="24" font-weight="700" fill="${hot ? '#a1762a' : '#4e7d61'}" text-anchor="end">${'\u202B'}${esc(it.source)}${it.verified ? '<tspan fill="#16a34a" font-weight="700"> ✓</tspan>' : ''}${'\u202C'}</text>
+  <rect x="${PAD}" y="${yTop}" width="${W - PAD * 2}" height="${heights[i]! - 12 + rowGrow}" rx="14" fill="${bg}"/>
+  ${hot ? `<rect x="${PAD + 8}" y="${yTop + 10}" width="5" height="${heights[i]! - 32 + rowGrow}" rx="2.5" fill="#d9a441"/>` : ''}
+  <text x="${textRight}" y="${yTop + dy + 38}" font-size="24" font-weight="700" fill="${hot ? '#a1762a' : '#4e7d61'}" text-anchor="end">${'\u202B'}${esc(it.source)}${it.verified ? '<tspan fill="#16a34a" font-weight="700"> ✓</tspan>' : ''}${'\u202C'}</text>
   <text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#1c5f38" text-anchor="end">${rtl(esc(nameLines[0] || nameLine))}</text>
   ${faSvg}`;
     })

@@ -5419,7 +5419,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
     //  (مدل پیش‌بینی ۲۴ ساعتهٔ متحرک + اسامی مراکز استان داخل حیطهٔ خودشان) همان این است.
     //  شکست گیف فقط خودش را می‌اندازد (کارت‌های شهرها قبلاً مستقل رفته‌اند).
     const fcRainKey = dueSlotKey(Date.now(), [dSettings.weatherHour], daily.lastForecastMapKey, pNow);
-    if (fcRainKey && anySent) {
+    if (fcRainKey) {
       const rainDate = tripleDateOf(pNow.dateKey, dSettings.timezone, dSettings.qamariBasis);
       // پیش‌بینی ۲۴ ساعته — مدل عددی Open-Meteo، ۲۵ فریم ساعتی (اسلات ضدتکرار خودش).
       // (۱۰ دسامبر) یک تلاش مجدد با ۵ ثانیه فاصله — شکست گذرا در ۹ دسامبر («دادهٔ

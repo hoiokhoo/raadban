@@ -60,7 +60,7 @@ export async function generateAiInfographic(
   prompt: string,
   keys: string[],
   openRouterKey = '',
-  timeoutMs = 95_000,
+  timeoutMs = 30_000,
 ): Promise<AiInfographicImage | null> {
   const models = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview', 'gemini-2.0-flash-preview-image-generation'];
   const cleanKeys = (keys || []).filter((k) => k && k.trim());
@@ -164,19 +164,6 @@ export async function generateAiInfographic(
         console.warn(`⚠️ OpenRouter ${model}: ${(err as Error)?.message || err}`);
       }
     }
-  }
-  // ── آخرین پشتیبان: Pollinations (بدون کلید) — تصویرساز عمومی؛ متن فارسی ممکن است بی‌دقت باشد ──
-  try {
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1800))}?width=1024&height=1280&model=flux&nologo=true&seed=${Date.now() % 100000}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (res.ok) {
-      const png = Buffer.from(await res.arrayBuffer());
-      if (png.length > 20_000) return { png, mime: 'image/jpeg', model: 'pollinations:flux' };
-    } else {
-      console.warn(`⚠️ Pollinations: HTTP ${res.status}`);
-    }
-  } catch (err) {
-    console.warn(`⚠️ Pollinations: ${(err as Error)?.message || err}`);
   }
   return null;
 }

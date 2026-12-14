@@ -741,5 +741,23 @@
   "region": "ایران",
   "priority": "عادی",
   "category": "iran"
+ },
+ {
+  "name": "NewsCord",
+  "platform": "rss",
+  "identifier": "https://newscord.org/feed.xml",
+  "url": "https://newscord.org",
+  "language": "fa",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "خبرگزاری بین المللی قدس",
+  "platform": "rss",
+  "identifier": "https://qodsna.com/?a=content.q.rss&lang=fa",
+  "url": "https://qodsna.com",
+  "language": "fa",
+  "region": "بین‌الملل",
+  "priority": "عادی"
  }
 ]

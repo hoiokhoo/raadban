@@ -242,6 +242,9 @@ export interface JuryRunResult<T> {
   model: string | null;
   /** حکم‌های تازه — برای ادغام در state.juryCache توسط فراخواننده */
   cacheUpdates: Array<{ text: string; s: number }>;
+  /** همهٔ مدل‌ها ۴۲۹ خوردند — سهمیهٔ رایگان OpenRouter برای امروز تمام است (۱۵ دسامبر):
+   *  فراخواننده باید داوری را تا فردا خاموش کند تا سهمِ تحلیل جامع ۲۲:۰۰ باقی بماند */
+  quotaDead?: boolean;
 }
 
 /** داوری هوشمند اهمیت — موارد مصونِ بدونِ حکمِ کش‌شده به یک مدل رایگان می‌روند؛
@@ -281,6 +284,7 @@ export async function runImportanceJury<T extends { text: string }>(
   const models = FREE_TEXT_MODEL_LADDER.slice(0, Math.max(1, opts.maxModels ?? 2));
   let fresh: Map<number, number> | null = null;
   let winner: string | null = null;
+  let quota429 = 0; // ۱۵ دسامبر — سهمیهٔ رایگانِ شبانه‌روز تمام شده؟ داوری امروز بی‌پایان نزند
   for (const model of models) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -296,6 +300,7 @@ export async function runImportanceJury<T extends { text: string }>(
       });
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
+        if (res.status === 429) quota429++; // سهمیه/محدودیت نرخ — ۴۲۹های پیاپی = سهمیهٔ روز تمام
         console.warn(`⚖️ داوری اهمیت ${model}: HTTP ${res.status} ${errText.slice(0, 120)}`);
         continue;
       }
@@ -314,6 +319,12 @@ export async function runImportanceJury<T extends { text: string }>(
     }
   }
   if (!fresh) {
+    if (quota429 >= models.length) {
+      // همهٔ مدل‌ها ۴۲۹ — سهمیهٔ رایگانِ OpenRouter برای امروز تمام است؛ داوری تا فردا
+      // بی‌اثر است (fail-open) و نباید هر ۱۰ دقیقه دوباره بزند (۱۵ دسامبر)
+      console.warn('⚖️ داوری اهمیت: سهمیهٔ رایگان OpenRouter امروز تمام شده — داوری تا فردا خاموش می‌شود (بدون حذف؛ سهمِ تحلیل ۲۲:۰۰ حفظ شود)');
+      return { ...noop, quotaDead: true };
+    }
     console.warn('⚖️ داوری اهمیت: همهٔ مدل‌ها شکست خوردند — بدون حذف (رفتار هشت گیت پیشین دست‌نخورده)');
     return noop;
   }

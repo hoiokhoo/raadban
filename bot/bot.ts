@@ -393,6 +393,10 @@ const CFG = {
   //    انتشار (در آرشیو تحلیل می‌ماند). جنگ/ایران (≥۹۵) و چندمنبعی مصون‌اند؛ شکست مدل
   //    = بدون حذف؛ بیش از ۶۰٪ حذف = حکم مردود. IMPORTANCE_JURY=0 خاموش می‌کند. ──
   importanceJury: process.env.IMPORTANCE_JURY !== '0',
+  // بودجهٔ روزانهٔ فراخوان‌های داوری (۱۵ دسامبر) — پیش‌فرض ۳۰؛ OpenRouter رایگان ~۵۰ درخواست/
+  // شبانه‌روز است و داوری هر-۱۰-دقیقه آن را خالی می‌کند؛ ۳۰ یعنی ~۲۰ تای باقی برای تحلیل ۲۲:۰۰
+  // و اینفوگرافیکش می‌ماند. JURY_DAILY_BUDGET=0 = بی‌سقف.
+  juryDailyBudget: Math.max(0, Math.min(200, Number(process.env.JURY_DAILY_BUDGET ?? 30) || 0)),
   importanceJuryMaxModels: Math.max(1, Math.min(5, Number(process.env.IMPORTANCE_JURY_MAX_MODELS ?? 2) || 2)),
   // سقف موارد هر کارت توییت‌های کلیدواژه‌ایِ همان چرخه («بلافاصله») — ۸ دسامبر حذف شد؛
   // بستهٔ ۲-۳ساعتهٔ توییت حذف شد (خواستهٔ ۳ دسامبر: فقط کلیدواژه‌ای‌ها، بلافاصله)
@@ -1058,6 +1062,10 @@ export interface BotState {
   analysisDigests?: AnalysisDigests;
   /** کلید آخرین اسلات سبد میوه/تره‌بار/گوشت («2026-12-15T15:00») — ضدتکرار روزانه */
   lastProduceKey?: string;
+  /** بودجهٔ روزانهٔ داوری هوشمند — { day: «2026-12-15», calls: N }؛ سقف JURY_DAILY_BUDGET
+   *  فراخوان در شبانه‌روز (۱۵ دسامبر): سهمیهٔ رایگانِ OpenRouter میان داوری/اینفوگرافیک/تحلیل
+   *  مشترک است — داوریِ بی‌پایانِ شبانه‌روزی سهمِ تحلیل جامع ۲۲:۰۰ را می‌خورد (۴۲۹ زندهٔ ۱۴ دسامبر) */
+  juryDay?: { day: string; calls: number; quotaDead?: boolean };
   /** نشانگر چرخش تأمین‌کنندگان مدل — یکی‌یکی (آینهٔ aiRotateCursor برای بقای پس از ری‌استارت) */
   aiCursor?: number;
   /** انبار ماندگار قیمت خودرو — پرتیراژها همیشه در گزارش بازار (خواستهٔ کاربر) */
@@ -1428,6 +1436,9 @@ export function loadState(path: string): BotState {
       periodTextKeys: raw.periodTextKeys && typeof raw.periodTextKeys === 'object' ? (raw.periodTextKeys as Partial<Record<InfoCycle, string>>) : {},
       analysisDigests: raw.analysisDigests && typeof raw.analysisDigests === 'object' ? (raw.analysisDigests as AnalysisDigests) : undefined,
       lastProduceKey: typeof raw.lastProduceKey === 'string' ? raw.lastProduceKey : undefined,
+      juryDay: raw.juryDay && typeof raw.juryDay === 'object' && typeof (raw.juryDay as { day?: unknown }).day === 'string'
+        ? { day: (raw.juryDay as { day: string }).day, calls: Number((raw.juryDay as { calls?: unknown }).calls) || 0, quotaDead: Boolean((raw.juryDay as { quotaDead?: unknown }).quotaDead) }
+        : undefined,
       aiCursor: typeof raw.aiCursor === 'number' ? raw.aiCursor : undefined,
       carStore: raw.carStore && typeof raw.carStore === 'object' ? (raw.carStore as CarStore) : undefined,
       saleAlertIds: raw.saleAlertIds && typeof raw.saleAlertIds === 'object' ? (raw.saleAlertIds as Record<string, number>) : undefined,
@@ -1549,6 +1560,7 @@ export function mergeSentState(
     periodTextKeys: st.periodTextKeys,
     analysisDigests: st.analysisDigests,
     lastProduceKey: st.lastProduceKey,
+    juryDay: st.juryDay,
     aiCursor: st.aiCursor,
     carStore: st.carStore,
     saleAlertIds: st.saleAlertIds,
@@ -7077,7 +7089,17 @@ async function main(): Promise<void> {
       //    مصون‌اند؛ شکست/سکوت مدل = بدون حذف؛ بیش از ۶۰٪ حذف = حکم مردود؛ حکم‌ها ۱۲ ساعت
       //    کش می‌شوند (خبر مانده در صف دوباره هزینهٔ مدل نمی‌دهد). حذف‌شده‌ها در آرشیو
       //    تحلیل می‌مانند — داوری «انتشار» است نه «سوخت تحلیل». ──
-      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0) {
+      const jpNow = tehranParts(Date.now());
+      const jDay = state.juryDay && state.juryDay.day === jpNow.dateKey ? state.juryDay : { day: jpNow.dateKey, calls: 0, quotaDead: false };
+      state.juryDay = jDay; // شمارندهٔ امروز — روز تازه صفر می‌شود
+      const juryBudgetLeft = (CFG.juryDailyBudget === 0 || jDay.calls < CFG.juryDailyBudget) && !jDay.quotaDead;
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && jDay.quotaDead) {
+        console.log('⚖️ داوری اهمیت: سهمیهٔ رایگان OpenRouter امروز تمام است — داوری تا فردا خاموش (فقط گیت‌های واژه‌ای/کش کار می‌کنند؛ سهم تحلیل ۲۲:۰۰ حفظ می‌شود)');
+      }
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && !juryBudgetLeft) {
+        console.log(`⚖️ داوری اهمیت: بودجهٔ روزانه (${enToFaDigits(String(CFG.juryDailyBudget))} فراخوان) تمام شده — این چرخه فقط گیت‌های واژه‌ای/کش کار می‌کنند؛ سهم تحلیل جامع ۲۲:۰۰ OpenRouter می‌ماند`);
+      }
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && juryBudgetLeft) {
         const jury = await runImportanceJury(newsBudget.send, {
           openRouterKey: CFG.openrouterKey,
           detScoreOf: (t) => importanceScore(t, { topics: learnedLive.topics }),
@@ -7086,6 +7108,10 @@ async function main(): Promise<void> {
           cache: state.juryCache,
           maxModels: CFG.importanceJuryMaxModels,
         });
+        // فراخوان زندهٔ مدل = مصرف سهمیهٔ رایگان OpenRouter (کش مصرف نمی‌کند) — بودجه می‌سوزد
+        if (jury.model && jury.model !== 'cache') state.juryDay = { day: jDay.day, calls: jDay.calls + 1, quotaDead: false };
+        // ۴۲۹ِ همهٔ مدل‌ها = سهمیهٔ امروز تمام — داوری تا فردا خاموش (حفظ سهم تحلیل ۲۲:۰۰)
+        if (jury.quotaDead) state.juryDay = { day: jDay.day, calls: jDay.calls, quotaDead: true };
         for (const { text, s } of jury.cacheUpdates) state.juryCache = juryCachePut(state.juryCache, text, s);
         if (jury.dropped.length > 0) {
           const droppedSet = new Set(jury.dropped);

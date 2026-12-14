@@ -236,3 +236,32 @@ describe('۱۵ دسامبر — سبد بازار: نرخنامهٔ میادین
     expect(buildProduceMessage([], [], { weekdayFa: 'x', shamsi: 'x', miladi: 'x', hhmm: 'x' })).toBeNull();
   });
 });
+
+describe('۱۵ دسامبر — بودجهٔ روزانهٔ داوری (حفظ سهم تحلیل ۲۲:۰۰ از OpenRouter رایگان)', () => {
+  test('زنجیرهٔ داوری ۴۲۹ کامل → quotaDead=true (خاموشی تا فردا)؛ پاسخ سالم → false', async () => {
+    const { runImportanceJury } = await import('../bot/importance-jury');
+    const item = { text: 'قیمت بازار شهرستان با افتتاح نمایشگاه استانی اعلام شد' };
+    const mk429 = () => new Response(JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }), { status: 429 });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => mk429()) as unknown as typeof fetch;
+    const dead = await runImportanceJury([item], {
+      openRouterKey: 'k',
+      detScoreOf: () => 60, // مرز خاکستری — داوری می‌گیرد
+      cache: {},
+      maxModels: 2,
+    });
+    globalThis.fetch = realFetch;
+    expect(dead.quotaDead).toBe(true);
+    expect(dead.dropped.length).toBe(0); // fail-open — حذفی بدون حکم نیست
+    globalThis.fetch = (async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"v":[{"n":1,"s":10}]}' } }] }), { status: 200 })) as unknown as typeof fetch;
+    const ok = await runImportanceJury([item], {
+      openRouterKey: 'k',
+      detScoreOf: () => 60,
+      cache: {},
+      maxModels: 1,
+    });
+    globalThis.fetch = realFetch;
+    expect(ok.quotaDead || false).toBe(false);
+    expect(ok.dropped.length).toBe(1); // حکم ۱۰ = بی‌اهمیت → حذف از انتشار
+  });
+});

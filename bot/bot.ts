@@ -22,6 +22,16 @@
  *  گیت ایران‌محوری (bot/iran-focus.ts) اخبار/توییت‌های بی‌ربط به ایران و محور مقاومت را
  *  در دروازهٔ ورودی حذف می‌کند و ورزشِ صرف هرگز منتشر نمی‌شود.
  *  ۱۰ دسامبر ۲۰۲۶: پنج بخش تحلیلی — عصرگاهی ۱۷:۰۰ اضافه شد (خواستهٔ «کلا پنج تحلیل»)؛
+ *  ۱۵ دسامبر ۲۰۲۶: تجمیع کامل — «کل تحلیلهای روزانه رو تجمیع کن بشه یه تحلیل جامع روزانه در
+ *  ساعت ۱۰ شب هر روز، بعد تحلیل هفتگی،ماهانه،فصلی،سالانه»: پنج‌گانهٔ ۰۵/۰۹/۱۳/۱۷/۲۱ جای
+ *  خود را به «یک» تحلیل جامع روزانهٔ ۲۲:۰۰ داد (پنجرهٔ رویدادها ۲۴ ساعت؛ خلاصهٔ سحرگاهیِ
+ *  ۰۵:۳۰ خبری است و می‌ماند)؛ تحلیل‌های هفتگی/ماهانه/فصلی/سالانه از ساعت ۲۰ تهرانِ
+ *  روزِ موعد (جمعه/۲۹ ماه شمسی/پایان فصل/۲۹ اسفند) متن + اینفوگرافیک می‌فرستند و سوختشان
+ *  سلسله‌مراتب خلاصه‌های روزانه/هفتگی/ماهانه است (bot/period-analysis.ts). هرس «دیتای
+ *  قدیمی» state در هر ذخیره (slimBotState) تا گیتهاب پر نشود؛ گیت ۱۱ فرهنگ/سرگرمیِ صرف
+ *  + چگالی مفهومی اهمیت‌سنجی (سقف تک‌مفهومیِ سست ۵۴)؛ سبد میوه/تره‌بار/گوشت هر روز ساعت
+ *  ۱۵:۰۰ یک پیام واحد از نرخنامهٔ رسمی میادین شهرداری تهران + اعلام گوشت/مرغ
+ *  (bot/produce-prices.ts).
  *
  * سه حالت کانال (CHANNEL_MODE):
  *  - bundle (استقرار): هر چرخه خبرهای تازهٔ کلیدواژه‌دار به صف می‌روند و در اسلات‌های
@@ -147,6 +157,7 @@ import {
   filterGeoGeopolitical,
   filterGeoPosts,
   geoDaypartLabel,
+  analysisSlotTitleLabel,
   geoItemsForMerge,
   geoReportableEventCount,
   geoSummaryOf,
@@ -175,8 +186,10 @@ import {
   CYCLE_LABEL, type CycleClock, type InfoCycle, type InfographicRecord, type MergeFilter, type MergedCorpus,
   appendInfographicRecord, buildIssueRecord, composeAggregateSpec, composeShiftSpec,
   cycleHeadline, cycleKeyOf, dueInfographicCycle, jalaliMonthsOfCycle, keysToMarkOnPublish,
-  mergeRecordsForCycle, nextEditionOf, reportIdOf, weekStartOffsetDays,
+  mergeRecordsForCycle, nextEditionOf, reportIdOf, weekStartOffsetDays, trimInfographicArchive,
 } from './infographic'; // موتور اینفوگرافیک تحریریه‌ای — پرامپت استاد ۱۲ دسامبر + چرخه‌های تجمیعی (هفتگی/ماهانه/فصلی/سالانه)
+import { DEFAULT_PERIOD_ANALYSIS_PROMPT, analysisCycleLabel, buildPeriodFuel, pruneAnalysisDigests, upsertAnalysisDigest, type AnalysisCycle, type AnalysisDigests, type DigestKind } from './period-analysis'; // تحلیل‌های دوره‌ای — خواستهٔ ۱۵ دسامبر
+import { buildProduceMessage, fetchProducePrices, isFreshJalali, pickHouseholdRows, type ProduceRow } from './produce-prices'; // سبد میوه/تره‌بار/گوشت — خواستهٔ ۱۵ دسامبر
 import { renderUrgentTweetBannerPng, fetchAvatarDataUri, type UrgentTweetBannerInput, type UrgentTweetBannerItem } from './urgent-tweet-card'; // کارت فوری با آواتار + علامت هشدار — خواستهٔ ۱۰ دسامبر دومای
 import {
   pickHadith,
@@ -374,7 +387,7 @@ const CFG = {
   //    خبر نیست، و سرریز سقف ۹۰۰ با splice خبرِ تازه را حذف می‌کرد. مورد کهنه‌تر از این
   //    TTL صادقانه از صف «انتشار» حذف می‌شود (در آرشیو روزانهٔ تحلیل می‌ماند). ۰ = خاموش. ──
   newsQueueTtlHours: Math.max(0, Math.min(48, Number(process.env.NEWS_QUEUE_TTL_HOURS ?? 12) || 0)),
-  // ── داوری هوشمند اهمیت (۱۴ دسامبر ش丙 — «برای حذف اخبارهای غیرمهم و کاهش انتشار اخبار
+  // ── داوری هوشمند اهمیت (۱۴ دسامبر — «برای حذف اخبارهای غیرمهم و کاهش انتشار اخبار
   //    بی اهمیت یه فکری کن» — bot/importance-jury.ts): مرز خاکستریِ ۵۵..۷۴ (واژه‌دارِ
   //    بی‌مضمون) به یک مدل متنیِ «رایگان» OpenRouter می‌رود و حکمِ بی‌اهمیت = حذف از
   //    انتشار (در آرشیو تحلیل می‌ماند). جنگ/ایران (≥۹۵) و چندمنبعی مصون‌اند؛ شکست مدل
@@ -414,11 +427,20 @@ const CFG = {
   // اسلات واحد ۱۵:۰۰ تهران (قیمت‌ها + نمودار دارایی‌ها با هم)
   digestSlots: parseSlots(process.env.DIGEST_HOURS, '8,14,20'),
   priceSlots: parseSlots(process.env.PRICE_HOURS, '15:00'),
+  // سبد میوه/تره‌بار/گوشت — همان اسلات گزارش بازار (خواستهٔ ۱۵ دسامبر: «در یه پیام»)؛
+  // پیام جدا از گزارش بازار چون فرمتش فهرست است نه نمودار؛ PRODUCE_HOURS='none' خاموشش می‌کند
+  produceSlots: parseSlots(process.env.PRODUCE_HOURS, '15:00'),
+  // کانال‌های تلگرامِ اعلام‌های گوشت/مرغ/تخم‌مرغ — پیش‌فرض: بورس‌نیوز (نرخنامه‌های میادین را
+  // بازنشر می‌کند؛ آزمون زندهٔ ۱۵ دسامبر)؛ PRODUCE_CHANNELS با ویرگول کانال‌های بیش‌تر
+  produceChannels: (process.env.PRODUCE_CHANNELS || 'BourseNews').split(/[,\s]+/).map((x) => x.trim().replace(/^@/, '')).filter(Boolean),
   // تحلیل جامع شبانه — هر شب ۲۲:۳۰ تهران (خواستهٔ کاربر ۱۳ نوامبر ۲۰۲۶)؛ قابل تغییر با NIGHTLY_HOURS
   nightlySlots: parseSlots(process.env.NIGHTLY_HOURS, '22:30'),
   // تحلیل ۸ساعتهٔ ژئوپلیتیک — بخش مجزای چپ و راست (خواستهٔ ۱۳ نوامبر؛ ۲۰ نوامبر: ۴→۸ساعته)؛
   // اسلات‌های ۰۶/۱۴/۲۲ تهران با عنوان صبحگاهی/ظهرگاهی/شبانگاهی (geoDaypartLabel)؛ قابل تغییر با GEO_HOURS
-  geoSlots: parseSlots(process.env.GEO_HOURS, '6,14,22'),
+  // تحلیل جامع روزانهٔ واحد — هر شب ۲۲:۰۰ تهران (خواستهٔ ۱۵ دسامبر: «کل تحلیلهای روزانه رو
+  // تجمیع کن بشه یه تحلیل جامع روزانه در ساعت ۱۰ شب»)؛ اسلات‌های میانی روز (۶/۱۴ و ...) با
+  // GEO_HOURS قابل بازگرداندن‌اند اما کل خواسته همین «یکی در شب» است — پنجرهٔ رویدادها ۲۴ ساعت.
+  geoSlots: parseSlots(process.env.GEO_HOURS, '22'),
   geoChannelsFile: process.env.BOT_GEO_CHANNELS_FILE || 'bot/geo-channels.json',
   // اعلان‌های مدیر (خواستهٔ کاربر ۱۵ نوامبر ۲۰۲۶): N چرخهٔ پیاپی شکست یا منبع خاموش چندروزه
   adminChat: process.env.BALE_ADMIN_CHAT?.trim() || '',
@@ -1028,6 +1050,14 @@ export interface BotState {
   infographicArchive?: InfographicRecord[];
   /** کلید چرخه‌های تجمیعی منتشرشده — { weekly: 'W-2026-12-18', … } ضدتکرار */
   infographicCycles?: Partial<Record<InfoCycle, string>>;
+  /** کلید ارسالِ «متن تحلیل دوره‌ای» — جدا از تصویرِ چرخه تا تلاش دوبارهٔ تصویر، متن تکراری
+   *  نسازد (خواستهٔ ۱۵ دسامبر: تحلیل هفتگی/ماهانه/فصلی/سالانه) */
+  periodTextKeys?: Partial<Record<InfoCycle, string>>;
+  /** خلاصه‌های سلسله‌مراتبی تحلیل‌ها — سوخت تحلیل‌های دوره‌ای (روزانه→هفتگی→ماهانه→…)؛
+   *  هرس سقف‌دار (خواستهٔ ۱۵ دسامبر + «دیتاهای قدیمی حذف شه») */
+  analysisDigests?: AnalysisDigests;
+  /** کلید آخرین اسلات سبد میوه/تره‌بار/گوشت («2026-12-15T15:00») — ضدتکرار روزانه */
+  lastProduceKey?: string;
   /** نشانگر چرخش تأمین‌کنندگان مدل — یکی‌یکی (آینهٔ aiRotateCursor برای بقای پس از ری‌استارت) */
   aiCursor?: number;
   /** انبار ماندگار قیمت خودرو — پرتیراژها همیشه در گزارش بازار (خواستهٔ کاربر) */
@@ -1395,6 +1425,9 @@ export function loadState(path: string): BotState {
       lastGeoKey: typeof raw.lastGeoKey === 'string' ? raw.lastGeoKey : undefined,
       infographicArchive: Array.isArray(raw.infographicArchive) ? (raw.infographicArchive as InfographicRecord[]) : [],
       infographicCycles: raw.infographicCycles && typeof raw.infographicCycles === 'object' ? (raw.infographicCycles as Partial<Record<InfoCycle, string>>) : {},
+      periodTextKeys: raw.periodTextKeys && typeof raw.periodTextKeys === 'object' ? (raw.periodTextKeys as Partial<Record<InfoCycle, string>>) : {},
+      analysisDigests: raw.analysisDigests && typeof raw.analysisDigests === 'object' ? (raw.analysisDigests as AnalysisDigests) : undefined,
+      lastProduceKey: typeof raw.lastProduceKey === 'string' ? raw.lastProduceKey : undefined,
       aiCursor: typeof raw.aiCursor === 'number' ? raw.aiCursor : undefined,
       carStore: raw.carStore && typeof raw.carStore === 'object' ? (raw.carStore as CarStore) : undefined,
       saleAlertIds: raw.saleAlertIds && typeof raw.saleAlertIds === 'object' ? (raw.saleAlertIds as Record<string, number>) : undefined,
@@ -1410,6 +1443,39 @@ export function loadState(path: string): BotState {
     console.error('❌ خواندن state ناموفق بود:', e instanceof Error ? e.message : e);
     return emptyState(); // آخرین سپر — ضدتکرار عنوان درون‌بازه همچنان کار می‌کند
   }
+}
+
+/** هرس «دیتای قدیمی» از state — خواستهٔ کاربر ۱۵ دسامبر ۲۰۲۶: «دیتاهای قدیمی رو حذف کن
+ *  گیتهاب پر نشه». state در شاخهٔ bot-state با تک‌کامیت force-push می‌نشیند (تاریخچه رشد
+ *  نمی‌کند) اما «حجمِ» فایل خودش را هر چرخه می‌راند — این هرسِ هوشمند اندازهٔ blob را نصف
+ *  می‌کند و حافظه‌های موروثی را به میزانِ واقعاً استفاده‌شده می‌بُرد. خالص و آزمون‌پذیر.
+ *  هم‌ارز ماندگاری: تحلیل شبانه ۶۰→۳۰ روز (خوراک «تاریخچه فراموش نشه» کافی است)، ساعتی
+ *  ۱۶→۱۴، احادیث/تصاویر استفاده‌شدهٔ صبح/شب ۴۵ (چرخش تازه)، آرشیو اینفوگرافیک با TTL خودش،
+ *  خلاصه‌های دوره‌ای با سقف سلسله‌مراتبی، geoSeenIds هفت روز + سقف ۴۰۰۰ (هرس windowGeoPosts
+ *  با اسلات واحد روزانه یک‌بار در روز اجرا می‌شود — این هرسِ هر-چرخه‌ای پشتیبان است). */
+export function slimBotState(st: BotState, nowMs = Date.now()): BotState {
+  const cut = <T extends { text?: string; summary?: string }>(arr: T[], keep: number): T[] =>
+    arr.slice(-keep).map((x) => ({ ...x, text: (x.text || '').slice(0, 1000), summary: x.summary }) as T);
+  return {
+    ...st,
+    nightlyAnalyses: Array.isArray(st.nightlyAnalyses) ? (cut(st.nightlyAnalyses, 30) as BotState['nightlyAnalyses']) : st.nightlyAnalyses,
+    hourlyAnalyses: Array.isArray(st.hourlyAnalyses) ? (cut(st.hourlyAnalyses, 14) as BotState['hourlyAnalyses']) : st.hourlyAnalyses,
+    infographicArchive: Array.isArray(st.infographicArchive) ? trimInfographicArchive(st.infographicArchive, nowMs) : st.infographicArchive,
+    analysisDigests: pruneAnalysisDigests(st.analysisDigests),
+    geoSeenIds: (() => {
+      const src = st.geoSeenIds || {};
+      const entries = Object.entries(src).filter(([, ts]) => typeof ts === 'number' && nowMs - ts < 7 * 86_400_000);
+      const kept = entries.sort((a, b) => b[1] - a[1]).slice(0, 4000);
+      return Object.fromEntries(kept);
+    })(),
+    daily: st.daily
+      ? {
+          ...st.daily,
+          usedHadiths: Object.fromEntries(Object.entries(st.daily.usedHadiths || {}).slice(-45)),
+          usedImages: Object.fromEntries(Object.entries(st.daily.usedImages || {}).slice(-45)),
+        }
+      : st.daily,
+  };
 }
 
 /** ثبت اتمیک state — نوشتن در فایل موقت + rename (یا هیچ‌چیز عوض نمی‌شود) + پشتیبان غلتان.
@@ -1480,6 +1546,9 @@ export function mergeSentState(
     lastGeoKey: st.lastGeoKey,
     infographicArchive: st.infographicArchive,
     infographicCycles: st.infographicCycles,
+    periodTextKeys: st.periodTextKeys,
+    analysisDigests: st.analysisDigests,
+    lastProduceKey: st.lastProduceKey,
     aiCursor: st.aiCursor,
     carStore: st.carStore,
     saleAlertIds: st.saleAlertIds,
@@ -3711,6 +3780,14 @@ export interface RunSummary {
   geoSent?: boolean;
   /** چرخهٔ تجمیعی اینفوگرافیک ارسال‌شده در همین اجرا — هفتگی/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر) */
   infoCycleSent?: InfoCycle;
+  /** متن تحلیل دوره‌ای ارسال‌شده (۱۵ دسامبر) — weekly/monthly/seasonal/annual */
+  periodAnalysisSent?: InfoCycle;
+  /** شمار پیام‌های متن تحلیل دوره‌ای */
+  periodAnalysisChunks?: number;
+  /** سبد میوه/تره‌بار/گوشت ارسال شد (۱۵ دسامبر) */
+  produceSent?: boolean;
+  /** شمار اقلام سبد */
+  produceItems?: number;
   /** شمار صفحات اینفوگرافیک تجمیعی ارسال‌شده */
   infoPages?: number;
   geoProvider?: string;
@@ -3743,6 +3820,8 @@ export interface RunSummary {
   intakeHistoryDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: ورزشِ صرف (۱۰ دسامبر) */
   intakeSportsDropped?: number;
+  /** موارد ردشدهٔ گیت ورودی: فرهنگ/هنر/سرگرمیِ صرف (۱۵ دسامبر — گیت ۱۱) */
+  intakeCultureDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: غیرمرتبط با ایران و محور مقاومت (۱۰ دسامبر) */
   intakeOffTopicDropped?: number;
   /** موارد ردشدهٔ گیت ورودی: کم‌اهمیت */
@@ -3767,6 +3846,7 @@ export function countIntakeDrop(summary: RunSummary, reason: string | undefined)
   if (reason.startsWith('تبلیغ')) summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + 1;
   else if (reason.startsWith('بازنشر توییت')) summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + 1;
   else if (reason.startsWith('ورزشی')) summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + 1;
+  else if (reason.startsWith('فرهنگی/سرگرمی')) summary.intakeCultureDropped = (summary.intakeCultureDropped || 0) + 1;
   else if (reason.startsWith('غیرمرتبط با ایران')) summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + 1;
   else if (reason.startsWith('ناسازگاری')) summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + 1;
   else summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + 1;
@@ -4275,7 +4355,52 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
     } else {
       console.warn(`⚠️ گزارش بازار: هیچ قلم قابل‌اعتمادی دریافت نشد (${md.failures.slice(0, 3).join('؛ ')}) — ارسال نمی‌شود (هیچ عدد ساختگی)`);
     }
-  }
+  } // پایان اسلات بازار — سبد بازار مستقل از همین اسلات می‌آید تا تلاش مجددِ سبد گیرِ علامتِ بازار نشود
+
+    // ── ۶) سبد میوه/تره‌بار/گوشت — همان اسلات بازار، پیام جداگانهٔ فهرستی (خواستهٔ ۱۵
+    //    دسامبر: «لیست قیمت میوه های تره بار و گوشت و... از معتبرترین منابع جمع آوری و
+    //    ارسال بشن در یه پیام»). منابع: نرخنامهٔ رسمی میادین شهرداری تهران (بازنشر ساخت‌یافتهٔ
+    //    ساروبان — فقط ردیف تازه ≤۲ روز) + اعلام‌های گوشت/مرغ/تخم‌مرغ از کانال‌های معتبر
+    //    (پیش‌فرض بورس‌نیوز، ≤۷ روز). بخش خالی حذف؛ «هر دو» خالی + شکست شبکه → بی‌علامت تا
+    //    چرخهٔ بعد همان روز دوباره؛ هر دو خالی + بدون خطا → علامت (سکوت صادقانهٔ روزِ بی‌داده). ──
+    const prKey = dueSlotKey(Date.now(), CFG.produceSlots, state.lastProduceKey);
+    if (prKey) {
+      const pr = await fetchProducePrices({ channels: CFG.produceChannels });
+      for (const e of pr.errors) console.warn(`⚠️ سبد بازار: ${e}`);
+      const pPr = tehranParts(Date.now());
+      const triplePr = tripleDateOf(pPr.dateKey, 'Asia/Tehran', 'umalqura');
+      const freshRows = pr.rows.filter((r) => isFreshJalali(r.jDate, triplePr.keys.j));
+      if (pr.rows.length > 0 && freshRows.length === 0) {
+        console.warn(`⚠️ سبد بازار: ${pr.rows.length} ردیف نرخنامه اما همه کهنه (تازه‌ترین ${pr.rows.map((r) => r.jDate).sort().pop()}) — بخش میوه/تره‌بار حذف می‌شود`);
+      }
+      const basket = pickHouseholdRows(freshRows, 14);
+      const produceMsg = buildProduceMessage(basket, pr.meats, {
+        weekdayFa: triplePr.weekdayFa, shamsi: triplePr.shamsi, miladi: triplePr.miladi, hhmm: enToFaDigits((prKey.split('T')[1] || pPr.hhmm)),
+      });
+      if (ctx.dryRun) {
+        console.log(`=== DRY_RUN — پیش‌نمایش سبد بازار (اسلات ${prKey} — ${basket.length} میوه/تره‌بار + ${pr.meats.length} گوشت/مرغ) ===`);
+        console.log(produceMsg || '(دادهٔ تازه‌ای نبود — پیامی نمی‌رود)');
+        console.log('=== پایان پیش‌نمایش ===');
+      } else if (produceMsg) {
+        let pOk = false;
+        for (const t of CFG.targets) {
+          const sent = await sendBaleMessage(CFG.token, t, produceMsg);
+          if (sent.ok) pOk = true;
+          else console.error(`❌ ارسال سبد بازار به ${t}: ${sent.error}`);
+        }
+        if (pOk) {
+          summary.produceSent = true;
+          summary.produceItems = basket.length + pr.meats.length;
+          state.lastProduceKey = prKey;
+          console.log(`🧺 سبد میوه/تره‌بار/گوشت ارسال شد — ${basket.length} قلم نرخنامهٔ میادین + ${pr.meats.length} اعلام گوشت/مرغ (${pr.errors.length} خطای منبع)`);
+        }
+      } else if (pr.errors.length === 0) {
+        state.lastProduceKey = prKey; // داده‌ای نبود و شبکه هم خطا نداد — سکوت صادقانهٔ امروز
+        console.log('🧺 سبد بازار: دادهٔ تازه‌ای نبود — پیامی نمی‌رود (اسلات علامت خورد)');
+      } else {
+        console.warn('⚠️ سبد بازار: داده نبود و منابع خطا دادند — چرخهٔ بعد همان روز دوباره تلاش می‌کند');
+      }
+    }
 }
 
 // ---------- تحلیل جامع شبانهٔ ۲۲:۳۰ — خواستهٔ کاربر ۱۳ نوامبر ۲۰۲۶ ----------
@@ -4483,7 +4608,9 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   // پنجرهٔ اسلات‌پایه + حاشیهٔ ۳۰ دقیقه (ممیزی ۵ دسامبر) — ضدتکرار شناسه با state.geoSeenIds.
   // قبلاً «۸٫۵ ساعت پیش» ثابت بود و شکاف ۱۲ساعتهٔ شبانهٔ اسلات‌های ۹/۱۳/۲۱ سوراخِ ۲۱:۰۰-۰۰:۳۰
   // می‌ساخت (دقیقاً پنجرهٔ اخبار جنگ) — پیام‌های آن بازه هیچ اسلاتی نمی‌گرفتند و گم می‌شدند.
-  const since = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey);
+  // پنجرهٔ ۲۴ساعته — تحلیل روزانهٔ واحد (خواستهٔ ۱۵ دسامبر): با اسلات تنها ۲۲، مرزِ اسلاتِ
+  // پیشین دیروزِ ۲۲:۰۰ است؛ maxHours=۲۵ تا سقفِ ۱۳ساعتهٔ پیشین پنجره را نصف نکند.
+  const since = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey, 30, 210, 25);
   const win = windowGeoPosts(posts, since, state.geoSeenIds || {});
   // پالایهٔ تبلیغ + پالایهٔ محتوای صرفاً دینی/مناسکتی (خواستهٔ کاربر ۲۰ نوامبر:
   // «اگر خبر مهمی نبود اصلا چیزی ارسال نشه که کانال شلوغ بشه» — قرائت قرآن/زیارت/دعا خبر نیست)
@@ -4505,7 +4632,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   const merged = mergeSimilarItems(geoItemsForMerge(filtered));
   // ── رویدادهای ۸ ساعت اخیر از آرشیو روزانه (خبر + توییت) — سوخت ۶۰٪ پیکرهٔ یکپارچه ──
   const catTitles = new Map<string, string>(loadBotConfig().categories.map((c) => [c.slug, c.title]));
-  const poolSince = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey, 0); // هم‌پنجرهٔ کانال‌ها — بی‌حاشیه (ممیزی ۵ دسامبر)
+  const poolSince = geoSlotWindowSinceMs(Date.now(), CFG.geoSlots, dKey, 0, 210, 25); // هم‌پنجرهٔ کانال‌ها — بی‌حاشیه (ممیزی ۵ دسامبر) — ۲۴ساعته (۱۵ دسامبر)
   const pool8 = (Array.isArray(state.dailyPool) ? state.dailyPool : [])
     .filter((it) => {
       const t = Date.parse(it.at || '');
@@ -4530,11 +4657,11 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     console.log(`🛡 گیت آرشیو روزانه: ${enToFaDigits(String(pool8.length - pool8Kept.length))} آیتم آلوده (تبلیغ ${enToFaDigits(String(pool8Gate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(pool8Gate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(pool8Gate.droppedHistory.length))}) از پیکرهٔ تحلیل جامع حذف شد`);
   }
   const combined = [...merged, ...pool8Kept].sort((a, b) => Date.parse(b.at || '') - Date.parse(a.at || ''));
-  console.log(`تحلیل جامع ۸ساعته: کانال‌ها ${posts.length} پیام خام → پنجره/ضدتکرار ${win.picked.length} → پس از فیلتر ${filtered.length} → تجمیع ${merged.length} رویداد؛ آرشیو ۸ساعت اخیر: ${pool8.length} — پیکرهٔ یکپارچه: ${combined.length}`);
+  console.log(`تحلیل جامع روزانه: کانال‌ها ${posts.length} پیام خام → پنجره/ضدتکرار ${win.picked.length} → پس از فیلتر ${filtered.length} → تجمیع ${merged.length} رویداد؛ آرشیو ۸ساعت اخیر: ${pool8.length} — پیکرهٔ یکپارچه: ${combined.length}`);
   const history = Array.isArray(state.geoAnalyses) ? state.geoAnalyses : [];
   const wm = buildGeoWeightedMemory(history, Date.now());
   if (ctx.dryRun) {
-    console.log(`=== DRY_RUN — پیش‌نمایش تحلیل جامع ۸ساعتهٔ یکپارچه (اسلات ${dKey} — ${geoDaypartLabel(dKey)}) ===`);
+    console.log(`=== DRY_RUN — پیش‌نمایش تحلیل جامع روزانهٔ یکپارچه (اسلات ${dKey} — ${analysisSlotTitleLabel(dKey)}) ===`);
     console.log(`کانال‌ها: ${channels.length} — رویداد کانالی: ${merged.length} — آرشیو ۸ساعته: ${pool8.length} — حافظهٔ ۲۴ساعت: ${wm.dayCount} / هفته: ${wm.weekCount}`);
     console.log('···');
     console.log(wm.day.slice(0, 600));
@@ -4567,13 +4694,14 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
       ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedGate.thresholdAdj))
       : CFG.newsImportanceThreshold;
     const queueGate = filterNewsIntake(merged, { threshold: effThreshold, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedGate.topics } });
-    if (queueGate.droppedAds.length + queueGate.droppedTweetRelay.length + queueGate.droppedHistory.length + queueGate.droppedSports.length + queueGate.droppedOffTopic.length + queueGate.droppedLowImportance.length > 0) {
-      console.log(`🛡 گیت ورودی صف خبری (ژئو): تبلیغ ${enToFaDigits(String(queueGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(queueGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(queueGate.droppedHistory.length))} / ورزشی ${enToFaDigits(String(queueGate.droppedSports.length))} / غیرمرتبط با ایران ${enToFaDigits(String(queueGate.droppedOffTopic.length))} / کم‌اهمیت ${enToFaDigits(String(queueGate.droppedLowImportance.length))} حذف شد`);
+    if (queueGate.droppedAds.length + queueGate.droppedTweetRelay.length + queueGate.droppedHistory.length + queueGate.droppedSports.length + queueGate.droppedCulture.length + queueGate.droppedOffTopic.length + queueGate.droppedLowImportance.length > 0) {
+      console.log(`🛡 گیت ورودی صف خبری (ژئو): تبلیغ ${enToFaDigits(String(queueGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(queueGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(queueGate.droppedHistory.length))} / ورزشی ${enToFaDigits(String(queueGate.droppedSports.length))} / فرهنگی/سرگرمی ${enToFaDigits(String(queueGate.droppedCulture.length))} / غیرمرتبط با ایران ${enToFaDigits(String(queueGate.droppedOffTopic.length))} / کم‌اهمیت ${enToFaDigits(String(queueGate.droppedLowImportance.length))} حذف شد`);
     }
     summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + queueGate.droppedAds.length;
     summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + queueGate.droppedTweetRelay.length;
     summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + queueGate.droppedHistory.length;
     summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + queueGate.droppedSports.length;
+    summary.intakeCultureDropped = (summary.intakeCultureDropped || 0) + queueGate.droppedCulture.length;
     summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + queueGate.droppedOffTopic.length;
     summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + queueGate.droppedLowImportance.length;
     // ── ممیزی ۲۷ نوامبر: سقف هاردکد ۱۶ → CFG.newsBundleMaxItems (تنظیم محیطی به این مسیر
@@ -4655,11 +4783,13 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   }
   const storyBlock = storyPromptBlock(loadStories(state.stories));
   // ── ورودی سه‌بخشی با وزن ۶۰/۳۰/۱۰ (خواستهٔ صریح کاربر ۲۰ نوامبر سوم) + بلوک داستان‌ها ──
+  const priorBlock = buildGeoMemoryBlock(history, 7, 320); // هفت روز تحلیل پیشین — تحلیل روزانه (۱۵ دسامبر)
+  const winHours = Math.max(1, Math.round((Date.now() - since) / 3600_000));
   const userMsg = [
     `تاریخ: ${weekday} ${p.dateFa} (${p.dateKey}) — ساعت ${p.hhmm}`,
     '',
-    'مرور ۲۴ ساعت گذشته (خلاصهٔ تحلیل‌های قبلی — تازه‌ترین اول؛ وزن ~۳۰٪):',
-    wm.day,
+    'مرور تحلیل‌های روزهای پیشین (خلاصهٔ تاریخ‌دار — تازه‌ترین اول؛ وزن ~۳۰٪):',
+    priorBlock,
     '',
     'چشم‌انداز یک‌هفته‌ای (فشرده — وزن ~۱۰٪):',
     wm.week,
@@ -4667,7 +4797,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
     'داستان‌های چندروزهٔ در جریان (شمارهٔ دنبالهٔ هر داستان تا همین اسلات — در تحلیل به تداوم/چرخش هرکدام اشاره کنید و شماره‌ها را دست ننویسید):',
     storyBlock,
     '',
-    `رویدادهای ۸ ساعت گذشته (${enToFaDigits(String(combined.length))} رویداد پس از تجمیع اولیهٔ سامانه — کانال‌های چپ و راست + خبرگزاری‌ها و توییت‌ها؛ وزن ~۶۰٪ — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`,
+    `رویدادهای ${enToFaDigits(String(winHours))} ساعت گذشته (${enToFaDigits(String(combined.length))} رویداد پس از تجمیع اولیهٔ سامانه — کانال‌های چپ و راست + خبرگزاری‌ها و توییت‌ها؛ وزن ~۶۰٪ — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`,
     corpus,
   ].join('\n');
 
@@ -4712,7 +4842,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
       console.warn(`🛡 قفل تیک به منبع (تحلیل جامع): ${g.dropped} مورد از ${g.total} حذف شد (بی‌خاستگاه/عدد بیگانه) — نمونه: ${g.droppedSamples.join(' | ')}`);
     }
   }
-  console.log(`تحلیل جامع ۸ساعته: ${text ? 'موفق' : 'ناموفق'} — ${((Date.now() - t0) / 1000).toFixed(1)}s${r.ok && !text ? ' (متن مدل اعتبارسنجی نشد — چرخهٔ بعد)' : ''}`);
+  console.log(`تحلیل جامع روزانه: ${text ? 'موفق' : 'ناموفق'} — ${((Date.now() - t0) / 1000).toFixed(1)}s${r.ok && !text ? ' (متن مدل اعتبارسنجی نشد — چرخهٔ بعد)' : ''}`);
   if (!text) {
     summary.aiFailed = true;
     if (r.error) console.error(`❌ زنجیرهٔ تحلیل جامع ناموفق: ${r.error}`);
@@ -4735,7 +4865,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   const memSummary = split.body.length >= 300 ? split.summary : '';
   // عنوان روزانهٔ بستهٔ سه‌تایی — خواستهٔ کاربر: صبحگاهی/ظهرگاهی/شبانگاهی (geoDaypartLabel)
   // (۶ دسامبر) بنر «📖 در جریان» — شمارهٔ دنبالهٔ داستان‌های چندروزه زیر سربرگ می‌نشیند
-  const headerLines = [`🧭 <b>تحلیل جامع ${geoDaypartLabel(dKey)} رصدبان</b> — ${esc(weekday)} ${esc(p.dateFa)}`];
+  const headerLines = [`🧭 <b>تحلیل جامع ${analysisSlotTitleLabel(dKey)} رصدبان</b> — ${esc(weekday)} ${esc(p.dateFa)}`];
   if (geoStory.banner) headerLines.push(esc(geoStory.banner));
   const header = headerLines.join('\n');
   // مورد ایران‌مرتبط بولد — خواستهٔ کاربر ۲۰ نوامبر: «اخبار مرتبط با ایران ... بولدتر»
@@ -4754,7 +4884,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   //    چیزی از بیرونِ داده نمی‌آید. رکورد فشرده پس از ارسال موفق آرشیو می‌شود — سوختِ
   //    «هفته‌ای که گذشت»/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر: «همشون ذخیره بشن»).
   //    متن تحلیل جداگانه می‌رود: گرافیک = نگاه یک‌نگاهی کل بازه، متن = لایهٔ تحلیلی. ──
-  const geoDaypart = geoDaypartLabel(dKey);
+  const geoDaypart = analysisSlotTitleLabel(dKey); // «روزانه» برای اسلات ۲۲:۰۰ — خواستهٔ ۱۵ دسامبر
   let ok = false;
   if (!ctx.dryRun) {
     const parsedGeo = parseAnalysisSections(finalBody);
@@ -4856,11 +4986,23 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
   // ── بستهٔ شبانگاهی = پایان روز تحلیلی — آرشیو روزانه مصرف می‌شود (میراث تحلیل شبانهٔ ۲۲:۳۰
   //    که در این بسته ادغام شد؛ رویدادهای پس از ۲۲ امروز آرشیو فردا می‌شوند) ──
   const slotHour = Number((dKey.split('T')[1] || '').split(':')[0]);
-  if (slotHour >= 17 && Array.isArray(state.dailyPool) && state.dailyPool.length > 0) {
+  if (slotHour >= 21) {
+    // خلاصهٔ روزانه → سوخت تحلیل هفتگی/ماهانهٔ دوره‌ای (خواستهٔ ۱۵ دسامبر) — پیش از پاک‌شدن
+    // آرشیو؛ پانوشت 🧷 مدل یا خلاصهٔ ساختاری خودِ تحلیل (هیچ هزینهٔ مدل اضافه)
+    const dayDigest = (memSummary || '').trim() || geoSummaryOf(finalBody);
+    if (dayDigest) {
+      state.analysisDigests = upsertAnalysisDigest(state.analysisDigests, 'D', p.dateKey, dayDigest);
+      console.log(`🧩 خلاصهٔ روزانهٔ تحلیل در سلسله‌مراتب ذخیره شد (${p.dateKey}) — سوخت تحلیل هفتگی/ماهانه`);
+    }
+    if (Array.isArray(state.dailyPool) && state.dailyPool.length > 0) {
+      console.log(`آرشیو روزانهٔ تحلیل مصرف شد (${enToFaDigits(String(state.dailyPool.length))} رویداد) — بستهٔ شبانگاهی پایانِ روز تحلیلی است`);
+      state.dailyPool = [];
+    }
+  } else if (slotHour >= 17 && Array.isArray(state.dailyPool) && state.dailyPool.length > 0) {
     console.log(`آرشیو روزانهٔ تحلیل مصرف شد (${enToFaDigits(String(state.dailyPool.length))} رویداد) — بستهٔ شبانگاهی پایانِ روز تحلیلی است`);
     state.dailyPool = [];
   }
-  console.log(`🧭 تحلیل جامع ${geoDaypartLabel(dKey)} (۸ساعته — وزن ۶۰/۳۰/۱۰) ارسال و ذخیره شد (${dKey}) — ${combined.length} رویداد (${merged.length} کانالی + ${pool8.length} آرشیو)، حافظه: ۲۴ساعت ${wm.dayCount} / هفته ${wm.weekCount}، ${chunks.length} پیام`);
+  console.log(`🧭 تحلیل جامع ${analysisSlotTitleLabel(dKey)} (روزانه — پنجرهٔ ${enToFaDigits(String(winHours))} ساعته) ارسال و ذخیره شد (${dKey}) — ${combined.length} رویداد (${merged.length} کانالی + ${pool8.length} آرشیو)، حافظه: ۲۴ساعت ${wm.dayCount} / هفته ${wm.weekCount}، ${chunks.length} پیام`);
 }
 // ---------- اینفوگرافیک‌های تجمیعی — هفتگی/ماهانه/فصلی/سالانه (خواستهٔ ۱۲ دسامبر ۲۰۲۶) ----------
 // «در پایان هر هفته، عصر جمعه، تحلیل جامع هفتگی با عنوان "هفته‌ای که گذشت"؛ در پایان هر
@@ -4888,6 +5030,78 @@ export function aggregateWindowLabelOf(corpus: MergedCorpus): string {
   const noYear = (s: string) => s.replace(/\s[\u06F0-\u06F9]{4}$/, '').trim();
   if (corpus.firstDateKey === corpus.lastDateKey) return `${a.weekdayFa} ${a.shamsi}`;
   return `${a.weekdayFa} ${noYear(a.shamsi)} تا ${b.weekdayFa} ${b.shamsi}`;
+}
+
+/** متن تحلیل دوره‌ای — هفتگی/ماهانه/فصلی/سالانه (خواستهٔ ۱۵ دسامبر). سوخت: خلاصه‌های
+ *  سلسله‌مراتبی تحلیل‌ها (روزانه/هفتگی/ماهانه) + رویدادهای شاخص دوره از آرشیو اینفوگرافیک.
+ *  خروجی: پیام متنی «تحلیل جامع دوره‌ای» + خلاصهٔ دوره در مخزن (سوخت دوره‌های بزرگ‌تر).
+ *  شکست هر مرحله = false بدون علامت — چرخه‌های بعد همان روز دوباره تلاش می‌کنند. */
+export async function runPeriodAnalysis(
+  state: BotState,
+  summary: RunSummary,
+  cycle: Exclude<InfoCycle, 'shift'>,
+  key: string,
+  clock: CycleClock,
+  corpus: MergedCorpus,
+): Promise<boolean> {
+  const label = analysisCycleLabel(cycle);
+  const fuel = buildPeriodFuel(state.analysisDigests, cycle as AnalysisCycle);
+  // رویدادهای شاخص دوره — از آرشیو (پیش‌تر منتشر و راستی‌آزمایی شده‌اند)
+  const storyLines = corpus.stories.slice(0, 18).map((st, i) => `${enToFaDigits(String(i + 1))}. ${(st.text || '').replace(/\s+/g, ' ').trim().slice(0, 150)}`);
+  const statsLine = [
+    `گزارش‌های آرشیوی دوره: ${enToFaDigits(String(corpus.recordsN))} — رویداد منتشرشده: ${enToFaDigits(String(corpus.kept))} — چندمنبعی تأییدشده: ${enToFaDigits(String(corpus.verifiedN))}`,
+    corpus.dayTotals.length > 1 ? `ریتم روزانه (تعداد رویداد مهم هر روز): ${corpus.dayTotals.map(([d, n]) => `${enToFaDigits(String(d))}=${enToFaDigits(String(n))}`).join('، ')}` : '',
+  ].filter(Boolean).join('\n');
+  const userMsg = [
+    `تاریخ: ${clock.weekdayFa} ${clock.dateKey} — تحلیل ${label} رصدبان (${CYCLE_LABEL[cycle]} — بازهٔ ${aggregateWindowLabelOf(corpus) || label})`,
+    '',
+    'خلاصه‌های تحلیلی دوره‌های کوچک‌ترِ همین بازه (سوخت اصلی — هر سطر یک روز/هفته/ماه):',
+    fuel.lines.length > 0 ? fuel.lines.join('\n') : '(خلاصه‌ای از دوره‌های کوچک‌تر ذخیره نشده است — بر رویدادهای آرشیوی تکیه کن)',
+    '',
+    'رویدادهای شاخصِ آرشیوی دوره (پیش‌تر در کانال منتشر و راستی‌آزمایی شده):',
+    storyLines.join('\n') || '(رویداد آرشیوی در بازه نیست)',
+    '',
+    statsLine,
+  ].join('\n');
+  // زنجیرهٔ مدل متن — همان زنجیرهٔ تحلیل‌های روزانه
+  const r = await chainCall(DEFAULT_PERIOD_ANALYSIS_PROMPT, userMsg, { maxTokens: 8000 });
+  let text = r.ok && r.content ? validateGeoText(r.content, 5600) : null;
+  if (!text) {
+    console.warn(`⚠️ زنجیرهٔ متنِ تحلیل ${label} پاسخ معتبر نداد (${r.error || 'اعتبارسنجی'} ) — چرخهٔ بعد همان روز دوباره تلاش می‌کند`);
+    return false;
+  }
+  const sanitized = sanitizeDigestRepetition(text, {});
+  if (sanitized.loop || !sanitized.text) {
+    console.warn(`⚠️ متن تحلیل ${label} حلقهٔ تکرار داشت — چرخهٔ بعد دوباره تلاش می‌کند`);
+    return false;
+  }
+  text = sanitized.text!;
+  const split = splitGeoFooter(text);
+  const finalBody = split.body.length >= 300 ? split.body : text.trim();
+  const header = `🧭 <b>تحلیل جامع ${label} رصدبان</b> — ${esc(clock.weekdayFa)} — ${aggregateWindowLabelOf(corpus) ? esc(aggregateWindowLabelOf(corpus)) : ''}`;
+  const chunks = chunkHourlyMessage(`${header}\n\n${highlightPriorityItemsHtml(finalBody)}`, 3300);
+  let ok = false;
+  for (let ci = 0; ci < chunks.length; ci++) {
+    for (const t of CFG.targets) {
+      const sent = await sendBaleMessage(CFG.token, t, chunks[ci]!);
+      if (sent.ok) ok = true;
+      else console.error(`❌ ارسال تحلیل ${label} به ${t}: ${sent.error}`);
+    }
+    await sleep(600);
+  }
+  if (!ok) {
+    console.warn(`⚠️ ارسال تحلیل ${label} ناموفق — علامت نمی‌خورد؛ چرخهٔ بعد همان روز دوباره تلاش می‌کند`);
+    return false;
+  }
+  summary.periodAnalysisSent = cycle;
+  summary.periodAnalysisChunks = chunks.length;
+  // خلاصهٔ دوره → مخزن سلسله‌مراتبی (سوخت دوره بزرگ‌تر) + هرس سقف‌دار
+  const digest = (split.summary || '').trim() || geoSummaryOf(finalBody);
+  const kindMap: Record<Exclude<InfoCycle, 'shift'>, DigestKind> = { weekly: 'W', monthly: 'M', seasonal: 'Q', annual: 'Y' };
+  if (digest) state.analysisDigests = upsertAnalysisDigest(state.analysisDigests, kindMap[cycle], key, digest);
+  state.analysisDigests = pruneAnalysisDigests(state.analysisDigests);
+  console.log(`🧭 تحلیل جامع ${label} ارسال و ذخیره شد (${key}) — سوخت: ${enToFaDigits(String(fuel.lines.length))} خلاصهٔ دوره‌ای + ${enToFaDigits(String(storyLines.length))} رویداد آرشیوی، ${chunks.length} پیام — خلاصه در مخزن سلسله‌مراتبی نشست`);
+  return true;
 }
 
 /** چرخهٔ تجمیعی موعد — از آرشیو می‌سازد، ارسال می‌کند، آرشیو و علامت می‌خورَد. */
@@ -4918,6 +5132,14 @@ export async function maybePublishCycleInfographic(state: BotState, summary: Run
   if (corpus.recordsN === 0 || corpus.stories.length === 0) {
     console.log(`🖼 اینفوگرافیک ${CYCLE_LABEL[cycle]} موعد است (${key}) ولی آرشیو بازه خالی است — چرخهٔ بعد همان روز دوباره تلاش می‌کند`);
     return;
+  }
+  // ── متن تحلیل دوره‌ای (خواستهٔ ۱۵ دسامبر: «بعد تحلیل هفتگی، ماهانه، فصلی،سالانه») — پیش از
+  //    تصویر؛ نشانِ جدا (periodTextKeys) تا تلاش‌های دوبارهٔ تصویرِ همان روز متنِ تکراری نسازد.
+  //    سوخت: خلاصه‌های سلسله‌مراتبی (state.analysisDigests) + رویدادهای شاخص دوره از آرشیو. ──
+  const periodKeys = state.periodTextKeys || {};
+  if (cycle !== 'shift' && periodKeys[cycle] !== key) {
+    const textOk = await runPeriodAnalysis(state, summary, cycle, key, clock, corpus);
+    if (textOk) state.periodTextKeys = { ...periodKeys, [cycle]: key };
   }
   const spec = composeAggregateSpec({
     masthead: {
@@ -5653,7 +5875,7 @@ async function main(): Promise<void> {
       state.sentTitles = m.sentTitles;
       state.sentTitleTexts = m.sentTitleTexts;
       state.sentMsgTexts = m.sentMsgTexts;
-      saveState(CFG.stateFile, state);
+      saveState(CFG.stateFile, slimBotState(state));
     } catch (e) {
       console.warn('⚠️ ذخیرهٔ دورهٔ‌ای state ناموفق (چرخه ادامه می‌یابد؛ ذخیرهٔ نهایی در finally):', e instanceof Error ? e.message : String(e));
     }
@@ -5738,15 +5960,16 @@ async function main(): Promise<void> {
     { importance: false, iranFocus: gateWarNight ? 'exempt-war-night' : true },
   );
   const gateHard = gateGroups.droppedAds.length + gateGroups.droppedTweetRelay.length + gateGroups.droppedHistory.length
-    + gateGroups.droppedSports.length + gateGroups.droppedOffTopic.length;
+    + gateGroups.droppedSports.length + gateGroups.droppedCulture.length + gateGroups.droppedOffTopic.length;
   if (gateHard > 0) {
-    console.log(`🛡 گیت دروازهٔ ورودی: ${enToFaDigits(String(gateGroups.droppedAds.length))} تبلیغ، ${enToFaDigits(String(gateGroups.droppedTweetRelay.length))} بازنشر توییت، ${enToFaDigits(String(gateGroups.droppedHistory.length))} ناساز تاریخی، ${enToFaDigits(String(gateGroups.droppedSports.length))} ورزشی، ${enToFaDigits(String(gateGroups.droppedOffTopic.length))} غیرمرتبط با ایران — پیش از ترجمه/آرشیو/مدل حذف و مصرف شد (وارد برنامه نمی‌شوند)`);
+    console.log(`🛡 گیت دروازهٔ ورودی: ${enToFaDigits(String(gateGroups.droppedAds.length))} تبلیغ، ${enToFaDigits(String(gateGroups.droppedTweetRelay.length))} بازنشر توییت، ${enToFaDigits(String(gateGroups.droppedHistory.length))} ناساز تاریخی، ${enToFaDigits(String(gateGroups.droppedSports.length))} ورزشی، ${enToFaDigits(String(gateGroups.droppedCulture.length))} فرهنگی/سرگرمی، ${enToFaDigits(String(gateGroups.droppedOffTopic.length))} غیرمرتبط با ایران — پیش از ترجمه/آرشیو/مدل حذف و مصرف شد (وارد برنامه نمی‌شوند)`);
     summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + gateGroups.droppedAds.length;
     summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + gateGroups.droppedTweetRelay.length;
     summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + gateGroups.droppedHistory.length;
     summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + gateGroups.droppedSports.length;
+    summary.intakeCultureDropped = (summary.intakeCultureDropped || 0) + gateGroups.droppedCulture.length;
     summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + gateGroups.droppedOffTopic.length;
-    for (const d of [...gateGroups.droppedAds, ...gateGroups.droppedTweetRelay, ...gateGroups.droppedHistory, ...gateGroups.droppedSports, ...gateGroups.droppedOffTopic]) {
+    for (const d of [...gateGroups.droppedAds, ...gateGroups.droppedTweetRelay, ...gateGroups.droppedHistory, ...gateGroups.droppedSports, ...gateGroups.droppedCulture, ...gateGroups.droppedOffTopic]) {
       for (const m of d.g.members) { sentIds.push(m.id); sentTitles.push(m.titleKey); }
     }
     groups.length = 0;
@@ -7288,7 +7511,7 @@ async function main(): Promise<void> {
     merged.aiCursor = getAiCursor(); // چرخش یکی‌یکی تأمین‌کنندگان — بقای نشانگر پس از ری‌استارت
     merged.lastRunAt = new Date().toISOString();
     merged.lastRun = { ...summary };
-    saveState(CFG.stateFile, merged);
+    saveState(CFG.stateFile, slimBotState(merged));
 
     console.log('=== خلاصهٔ چرخه ===');
     console.log(JSON.stringify(summary, null, 2));

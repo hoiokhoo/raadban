@@ -104,7 +104,7 @@ describe('intakeVerdict — گیت‌های سخت ایران‌محوری در 
   });
 
   test('iranFocus=false گیت را خاموش می‌کند (ابزار/تست)', () => {
-    expect(intakeVerdict('بورس نیویورک رشد کرد', { iranFocus: false }).ok).toBe(true);
+    expect(intakeVerdict('موشک‌باران شهرهای اوکراین ادامه یافت و خسارات گسترده گزارش شد', { iranFocus: false }).ok).toBe(true); // جنگ ≥۹۵ — فقط گیت ایران است که خاموش می‌شود (متنِ پیشینِ «بورس نیویورک» اکنون با سقف تک‌مفهومیِ سست ۱۵ دسامبر زیر آستانه می‌رود)
   });
 
   test('سپر کلیدواژه دیگر خبر کم‌اهمیتِ کلیدواژه‌دار را نجات نمی‌دهد (۱۰ دسامبر)', () => {
@@ -163,7 +163,7 @@ describe('پیکربندی ورک‌فلو — تخلیهٔ ۱۰دقیقه‌ا�
     expect(wf).toContain("NEWS_SLOT_MINUTES: '10'");
   });
   test('GEO_HOURS پنج اسلات تحلیلی: ۹/۱۳/۱۷/۲۱ + سحرگاهی ۰۵ (خلاصهٔ سحرگاهی)', () => {
-    expect(wf).toContain("GEO_HOURS: '9,13,17,21'");
+    expect(wf).toContain("GEO_HOURS: '22'");
   });
   test('پرامپت ۱۰ دسامبر در مخزن مستند است', () => {
     expect(readFileSync(resolve(__dirname, '../docs/dec10-iran-focus-prompt.md'), 'utf-8')).toContain('گیت ایران‌محوری');

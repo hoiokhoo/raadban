@@ -41,7 +41,7 @@
 
 /** ارقام فارسی (۰-۹) و عربی (٠-٩) به لاتین — پایهٔ همهٔ الگوهای عددی این ماژول. خالص. */
 import { isTopicKeywordText, isUrgentNightlyText } from './breaking'; // خواستهٔ ۳ دسامبر — خبر کلیدواژه‌دار هرگز حذف نمی‌شود
-import { isIranFocusText, isSportsOnlyText, isRallySloganText } from './iran-focus'; // خواستهٔ ۱۰ دسامبر — گیت ایران‌محوری + ورزش‌زدایی + تجمع/شعاری
+import { isIranFocusText, isSportsOnlyText, isRallySloganText, isCultureOnlyText } from './iran-focus'; // خواستهٔ ۱۰ دسامبر — گیت ایران‌محوری + ورزش‌زدایی + تجمع/شعاری + فرهنگ‌زدایی (۱۵ دسامبر)
 
 export function digitsToLatin(s: string): string {
   return (s || '').replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (d) => {
@@ -152,6 +152,11 @@ const SCORE_IRAN_RE = /ایران(?![\s\u200c]?(?:خودرو|مال|تور|خا�
  *  بی‌صدا حذف می‌شدند (نمونهٔ زندهٔ صف: سودهای Nvidia/CoreWeave از بلومبرگ، مدال آزادی
  *  جولیانی از AP). کلیدواژه‌های کلانِ تازه این شکاف را می‌بندد. */
 const SCORE_MACRO_RE = /دلار|طلا|بورس|تورم|نفت|گاز|اوپک|صرافی|شاخص بورس|بازار سرمایه|قیمت|سهام|سود سهام|اوراق|سند بدهی|فدرال[\s\u200c]*رزرو|بانک مرکزی|رمزارز|بیت[\s\u200c]*کوین|ارز دیجیتال|هوش مصنوعی|تراشه|نیمه[\s\u200c]*رسانا|ورشکستگی|ادغام|اکتساب|دیوان عالی|محکمه|دادگاه|کنگره|سناتور|کابینه|استیضاح|انتخابات|رأی[\s\u200c]*گیری|کاخ سفید|پنتاگون|وزیر دفاع|ایالات متحده|ترامپ|بیدن|گمرک|تعرفه/;
+/** کلانِ «سخت» — نهاد/رویدادِ نهادی‌اند؛ «به‌تنهایی» هم خبرِ جدی‌اند (ممیزی ۲۷ نوامبر:
+ *  سود Nvidia/فدرال رزرو/دیوان عالی/کاخ سفید با پایهٔ ۴۰ حذف می‌شدند). خواستهٔ ۱۵ دسامبر
+ *  («الگوریتم هوشمندتر از لغات و مفاهیم») این‌ها را از کلانِ «سست» جدا می‌کند تا سقف
+ *  تک‌مفهومی فقط سرِ خبرِ بی‌بُندِ استانیِ «قیمت‌دار» باشد، نه سرِ خبر نهادی مهم. */
+const SCORE_MACRO_STRONG_RE = /سود(?:های|\s)?[\s\u200c]*سهام|اوراق|سند(?:های)?[\s\u200c]*بدهی|سندهای|فدرال[\s\u200c]*رزرو|بانک مرکزی|اوپک|ورشکستگی|ادغام|اکتساب|دیوان عالی|محکمه|دادگاه|کنگره|سناتور|کابینه|استیضاح|انتخابات|رأی[\s\u200c]*گیری|کاخ سفید|پنتاگون|وزیر دفاع|ایالات متحده|ترامپ|بیدن|گمرک|تعرفه|جنگ تجاری|قطعنامه|مذاکره هسته‌ای|تحریم جدید/;
 const SCORE_DIPLO_RE = /مذاکره|گفت[\s\u200c]*و[\s\u200c]*گو|دیپلماسی|قطعنامه|توافق|قرارداد|وزیر خارجه|نشست خبری|بیانیه|سفیر|شورای امنیت|سازمان ملل|مجمع عمومی|اجلاس|سران|تنش/;
 const SCORE_DISASTER_RE = /زلزله|زمین[\s\u200c]*لرزه|سیل|آتش[\s\u200c]*سوزی|سانحه|تصادف|فوران|خشکسالی/;
 
@@ -222,7 +227,13 @@ function learnedBoostOf(text: string, learned?: { topics?: LearnedTopic[] } | nu
  *  «اخبار بی‌اهمیت رو دیگه منتشر نکن». تابع خالص.
  * (۶ دسامبر) پارامتر `learned` — وزن‌های آموخته از بازخورد واقعی کاربران: «بعد از»
  * سقفِ کم‌اهمیت اعمال می‌شود (داستانِ محبوبِ کاربران حقِ شکستن سقف را دارد) و روی
- * پایهٔ جنگ+ایران (=۱۰۰) فقط مثبت می‌شود — یادگیری هرگز اولویت حیاتی را نمی‌شکند. */
+ * پایهٔ جنگ+ایران (=۱۰۰) فقط مثبت می‌شود — یادگیری هرگز اولویت حیاتی را نمی‌شکند.
+ * (۱۵ دسامبر — «الگوریتم هوشمندتر از لغات و مفاهیم») چگالیِ مفهومی جای تک‌کلیدواژه‌ای:
+ *  پیش از این «یک» واژهٔ ماکرو (مثلاً «قیمت» در متنِ تشریفاتیِ استانی) امتیاز +۲۰ و عبور
+ *  از آستانهٔ ۵۵ می‌ساخت — همان نشتِ «اخبار بی‌اهمیت» که کاربر شکایت دارد. حالا سیگنال‌های
+ *  مفهومی «شمرده» می‌شوند: یک خانوادهٔ مفهومیِ تنها (بدون جنگ/ایران/عدد سنگین/وزن آموخته)
+ *  سقفِ ۵۴ می‌گیرد (تک‌کلیدواژه = سیگنالِ ضعیف)؛ دو خانوادهٔ مستقل یا بیشتر = امتیاز کامل.
+ *  خبر سالمِ واقعی تقریباً همیشه چندمفهومی است (دیپلماسی+ماکرو، بلایا+ماکرو، …). */
 export function importanceScore(text: string, learned?: { topics?: LearnedTopic[] } | null): number {
   const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
   if (!t.trim()) return 0;
@@ -232,16 +243,36 @@ export function importanceScore(text: string, learned?: { topics?: LearnedTopic[
     const up = learnedBoostOf(t, learned);
     return Math.max(0, Math.min(100, Math.round(100 + Math.max(0, up)))); // جنگ + ایران — مهم‌ترین؛ وزن منفی هرگز بر آن نمی‌نشیند
   }
+  // ── چگالی مفهومی — شمارِ خانواده‌های مستقلِ مفهومی (خواستهٔ ۱۵ دسامبر) ──
+  const macroHit = SCORE_MACRO_RE.test(t);
+  const diploHit = SCORE_DIPLO_RE.test(t);
+  const disasterHit = SCORE_DISASTER_RE.test(t);
+  const conceptHits = [macroHit, diploHit, disasterHit].filter(Boolean).length;
+  const heavyNumber = /\d{2,}\s*(?:مگاوات|میلیارد تومان|میلیون دلار|میلیارد دلار|هزار نفری)/.test(joinDigitRuns(t));
+  const learnedBoost = learnedBoostOf(t, learned);
   let score = war || iran ? 95 : 40; // پایه: خبر متوسط؛ جنگ/ایران ممتاز
-  if (SCORE_MACRO_RE.test(t)) score += 20;
-  if (SCORE_DIPLO_RE.test(t)) score += 14;
-  if (SCORE_DISASTER_RE.test(t)) score += 16;
+  if (macroHit) score += 20;
+  if (diploHit) score += 14;
+  if (disasterHit) score += 16;
   if (SCORE_LOW_RE.test(t)) score = Math.min(score - 27, LOW_STORY_SCORE_CAP); // سقف کم‌اهمیت — زیر آستانهٔ انتشار
   if (/(?:نماینده مجلس|استاندار|فرماندار|شورای شهر).{0,60}(?:گفت|اظهار داشت|تصریح)/.test(t)) score -= 10;
-  if (/\d{2,}\s*(?:مگاوات|میلیارد تومان|میلیون دلار|میلیارد دلار|هزار نفری)/.test(joinDigitRuns(t))) score += 8; // عدد سنگین = واقعیت مهم
-  score += learnedBoostOf(t, learned); // وزن آموخته از بازخورد کاربران — بعد از سقف LOW
+  if (heavyNumber) score += 8; // عدد سنگین = واقعیت مهم
+  score += learnedBoost; // وزن آموخته از بازخورد کاربران — بعد از سقف LOW
+  // تک‌مفهومیِ «سست» — سیگنال ضعیف: «قیمت/بورس» تنها در متنِ بی‌بُندِ استانی یا تشریفاتی
+  // زیر آستانهٔ انتشار می‌ماند (خواستهٔ ۱۵ دسامبر). معاف‌ها: جنگ/ایران، عدد سنگین، وزن
+  // آموخته، دومفهومی‌شدن، و کلانِ «سخت» (نهاد/رویداد نهادی — خبر جدیِ تنها هم).
+  const strongMacro = SCORE_MACRO_STRONG_RE.test(t);
+  // معاف‌ها: جنگ/ایران، عدد سنگین، وزن آموخته، کلانِ «سخت» و «بلایا» — بلایای طبیعی
+  // خودش «رویداد» است نه روایت/تشریفات؛ زمین‌لرزهٔ ۶٫۸ ریشتریِ مجروح‌دارِ تنها-مفهومی خبر است.
+  if (!strongMacro && !disasterHit && conceptHits <= 1 && !war && !iran && !heavyNumber && learnedBoost <= 0 && score > SINGLE_CONCEPT_SCORE_CAP) {
+    score = SINGLE_CONCEPT_SCORE_CAP;
+  }
   return Math.max(0, Math.min(100, Math.round(score)));
 }
+
+/** سقف خبرِ تک‌مفهومی — عمداً زیر آستانهٔ انتشار ۵۵ (خواستهٔ ۱۵ دسامبر:
+ *  «برای حذف اخبار غیرمهم الگوریتم هوشمندتری از لغات و مفاهیم بزار»). */
+export const SINGLE_CONCEPT_SCORE_CAP = 54;
 
 export interface ImportanceFilterOpts {
   /** آستانهٔ حذف — امتیاز کمتر از این = کم‌اهمیت (پیش‌فرض ۵۵) */
@@ -491,6 +522,10 @@ export function intakeVerdict(text: string, opts: IntakeOpts = {}): IntakeVerdic
   //    iranFocus='exempt-war-night' و فقط در پنجرهٔ ۰۰-۰۶ (مقدار را caller برمی‌گزیند). ──
   if (opts.iranFocus !== false) {
     if (isSportsOnlyText(text)) return { ok: false, reason: 'ورزشی (غیرمرتبط با خط ایران‌محور)', score };
+    // ── گیت ۱۱ — فرهنگ/هنر/سرگرمیِ صرف (خواستهٔ ۱۵ دسامبر: «اخبار ورزشی، فرهنگی و ...
+    //    غیر مهم اصلا ارسال نشن») — هم‌الگوی گیت ورزشی: رویداد سنگین (حمله/آتش‌سوزی در
+    //    سالن…) در متن = خبر واقعی و می‌ماند؛ «سینما/کنسرت/سریال/مد» با خودشان خبر نیستند. ──
+    if (isCultureOnlyText(text)) return { ok: false, reason: 'فرهنگی/سرگرمی (خبرِ کانال تحلیلی نیست)', score };
     // ── گیت ۸ — تجمع/شعاری (خواستهٔ ۱۰ دسامبر پنجم: «اخبار غیر مهم مثلا درباره تجمعات،
     //    یا اخبار شعاری رو کلا حذف کن») — گیت سخت حتی با کلیدواژهٔ ایران؛ رویداد سنگین
     //    (کشته/انفجار/…) در متن، خبر واقعی می‌سازد و می‌گذرد (در خودِ گیت). ──
@@ -515,6 +550,8 @@ export interface IntakeFilterResult<T> {
   droppedHistory: T[];
   /** گیت ۵ (۱۰ دسامبر) — ورزشِ صرف، حتی ایرانی */
   droppedSports: T[];
+  /** گیت ۱۱ (۱۵ دسامبر) — فرهنگ/هنر/سرگرمیِ صرف */
+  droppedCulture: T[];
   /** گیت ۶ (۱۰ دسامبر) — غیرمرتبط با ایران و محور مقاومت */
   droppedOffTopic: T[];
   /** گیت ۸ (۱۰ دسامبر) — تجمع/شعاری */
@@ -528,7 +565,7 @@ export function filterNewsIntake<T extends { text: string }>(
   items: T[],
   opts: IntakeOpts & { minKeep?: number } = {},
 ): IntakeFilterResult<T> {
-  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedSports: [], droppedOffTopic: [], droppedRally: [], droppedLowImportance: [] };
+  const out: IntakeFilterResult<T> = { kept: [], droppedAds: [], droppedTweetRelay: [], droppedHistory: [], droppedSports: [], droppedCulture: [], droppedOffTopic: [], droppedRally: [], droppedLowImportance: [] };
   const survivors: T[] = [];
   for (const it of items || []) {
     const v = intakeVerdict(it.text, { importance: false, learned: opts.learned, iranFocus: opts.iranFocus });
@@ -536,6 +573,7 @@ export function filterNewsIntake<T extends { text: string }>(
       if (v.reason?.startsWith('تبلیغ')) out.droppedAds.push(it);
       else if (v.reason?.startsWith('بازنشر توییت')) out.droppedTweetRelay.push(it);
       else if (v.reason?.startsWith('ورزشی')) out.droppedSports.push(it);
+      else if (v.reason?.startsWith('فرهنگی/سرگرمی')) out.droppedCulture.push(it);
       else if (v.reason?.startsWith('تجمع/شعاری')) out.droppedRally.push(it);
       else if (v.reason?.startsWith('غیرمرتبط با ایران')) out.droppedOffTopic.push(it);
       else out.droppedHistory.push(it);

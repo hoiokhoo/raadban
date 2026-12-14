@@ -51,7 +51,7 @@ export interface CycleClock {
 }
 
 /** ساعت شروع موعد — از عصر (خواستهٔ کاربر: «عصر جمعه») */
-export const CYCLE_DUE_HOUR = 17;
+export const CYCLE_DUE_HOUR = 20; // شامگاهی (خواستهٔ ۱۵ دسامبر: تحلیل‌های دوره‌ای هم‌راستای اسلات شب) — پنجرهٔ تلاش تا پایان روز
 
 /** آیا امروز آخرین روز فصل است؟ — فردا ماهِ فصل بعد یا سال جدید. خالص. */
 export function isSeasonEndDay(jTomorrow: CalYMD): boolean {

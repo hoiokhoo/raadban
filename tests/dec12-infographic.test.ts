@@ -62,7 +62,7 @@ describe('۱۲ دسامبر — امتیاز اینفوگرافیک: اهمیت 
     expect(base).toBe(100); // جنگ+ایران = ۱۰۰ → پاداش اضافه نمی‌شود (سقف)
     const solo = digestEventScore({ text: mild, at: atAfter(40) });
     const multi = digestEventScore({ text: mild, at: atAfter(40), sources: ['الف', 'ب', 'ج'], verified: true });
-    expect(solo).toBe(60);
+    expect(solo).toBe(54); // تک‌مفهومیِ «سستِ» کلان (بورسِ تنها) — سقف ۱۵ دسامبر (۵۴)؛ پاداش چندمنبعی روی همین می‌نشیند
     expect(multi).toBeGreaterThan(solo);
     expect(multi).toBeLessThanOrEqual(100);
   });

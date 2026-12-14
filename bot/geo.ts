@@ -194,6 +194,15 @@ export function geoWindowSinceMs(nowMs: number, slotsCsv: string | readonly (str
  *  «کلا پنج تحلیل سحرگاهی - صبحگاهی - ظهرگاهی - عصرگاهی و شامگاهی» —
  *  ۰۵:۰۰ سحرگاهی / ۰۹:۰۰ صبحگاهی / ۱۳:۰۰ ظهرگاهی / ۱۷:۰۰ عصرگاهی / ۲۱:۰۰ شامگاهی (GEO_HOURS).
  *  ساعت‌های میانی به نزدیک‌ترین بخش می‌روند (نمونهٔ ۲۲:۳۰ → شامگاهی). خالص تست‌پذیر. */
+/** عنوان تحلیل از کلید اسلات — خواستهٔ ۱۵ دسامبر: «کل تحلیلهای روزانه رو تجمیع کن بشه یه
+ *  تحلیل جامع روزانه در ساعت ۱۰ شب». اسلاتِ ۲۱:۰۰ به بعد = بستهٔ پایانِ روز = «روزانه»؛
+ *  اسلات‌های میانی روز (اگر با GEO_HOURS برگردانده شوند) همان لیبل بخشِ روز را می‌گیرند. */
+export function analysisSlotTitleLabel(slotKey: string): string {
+  const hh = Number((String(slotKey || '').split('T')[1] || '').split(':')[0]);
+  if (Number.isInteger(hh) && hh >= 21) return 'روزانه';
+  return geoDaypartLabel(slotKey);
+}
+
 export function geoDaypartLabel(slotKey: string): 'سحرگاهی' | 'صبحگاهی' | 'ظهرگاهی' | 'عصرگاهی' | 'شامگاهی' {
   const hh = Number((slotKey.split('T')[1] || '').split(':')[0]);
   if (hh >= 4 && hh < 8) return 'سحرگاهی';

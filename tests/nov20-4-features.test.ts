@@ -170,7 +170,7 @@ describe('خاموشی صریح اسلات‌ها و حافظهٔ وزنی (خو
     const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
     expect(yml).toContain("DIGEST_HOURS: 'none'");
     expect(yml).toContain("NIGHTLY_HOURS: 'none'");
-    expect(yml).toContain("GEO_HOURS: '9,13,17,21'"); // صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (سحرگاهی ۰۵ = خلاصهٔ سحرگاهی)
+    expect(yml).toContain("GEO_HOURS: '22'"); // صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (سحرگاهی ۰۵ = خلاصهٔ سحرگاهی)
   });
 
   test('نقد زمان‌بندی — بازار و نمودار فقط یکبار در روز ساعت ۱۵ (خواستهٔ ۲۳ نوامبر)؛ صبح ۰۵:۴۵؛ هواشناسی ۲۱:۳۰', () => {

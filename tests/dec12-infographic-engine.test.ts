@@ -79,7 +79,7 @@ const shiftSpec = () => composeShiftSpec({
 // ---------- ساعتِ زمان‌بندی نمونه ----------
 
 /** جمعهٔ ۲۰ آذر ۱۴۰۵ (۱۱ دسامبر ۲۰۲۶) ساعت ۱۷ تهران */
-function clockFriday(hour = 17): CycleClock {
+function clockFriday(hour = 20): CycleClock { // ۲۰:۰۰ — CYCLE_DUE_HOUR جدید (۱۵ دسامبر)
   return {
     tehranHour: hour,
     dateKey: '2026-12-11',
@@ -121,18 +121,18 @@ describe('۱۲ دسامبر (عصر) — شناسهٔ گزارش و کپشن ک�
 
 describe('۱۲ دسامبر (عصر) — زمان‌بندی چرخه‌های تجمیعی', () => {
   test('هفتگی — جمعه از ساعت ۱۷؛ زیر ۱۷ موعد نیست؛ کلید = کلید روز جمعه', () => {
-    expect(dueInfographicCycle(clockFriday(16), {})).toBeNull();
-    expect(dueInfographicCycle(clockFriday(17), {})).toBe('weekly');
+    expect(dueInfographicCycle(clockFriday(19), {})).toBeNull(); // پیش از ساعت موعد (۲۰)
+    expect(dueInfographicCycle(clockFriday(20), {})).toBe('weekly');
     expect(cycleKeyOf('weekly', clockFriday())).toBe('W-2026-12-11');
     // منتشرشده → دیگر مورد نیست
-    expect(dueInfographicCycle(clockFriday(18), { weekly: 'W-2026-12-11' })).toBeNull();
+    expect(dueInfographicCycle(clockFriday(21), { weekly: 'W-2026-12-11' })).toBeNull();
     // غیرجمعه → موعد نیست
     expect(dueInfographicCycle({ ...clockFriday(), weekdayFa: 'شنبه', j: { y: 1405, m: 9, d: 14 } }, {})).toBeNull();
   });
 
   test('ماهانه — روز ۲۹ هر ماه شمسی؛ اولویت بر هفتگی', () => {
     // آذر ۲۹ — فردا آذر ۳۰ (پایان فصل نیست) → فقط موعد ماهانه
-    const c: CycleClock = { tehranHour: 18, dateKey: '2026-12-20', weekdayFa: 'یکشنبه', j: { y: 1405, m: 9, d: 29 }, jTomorrow: { y: 1405, m: 9, d: 30 } };
+    const c: CycleClock = { tehranHour: 20, dateKey: '2026-12-20', weekdayFa: 'یکشنبه', j: { y: 1405, m: 9, d: 29 }, jTomorrow: { y: 1405, m: 9, d: 30 } };
     expect(dueInfographicCycle(c, {})).toBe('monthly');
     expect(cycleKeyOf('monthly', c)).toBe('M-1405-9');
     // ۲۹ِ جمعه: ماهانه برنده — سوزاندن موعد هفتگی هم‌روز
@@ -143,7 +143,7 @@ describe('۱۲ دسامبر (عصر) — زمان‌بندی چرخه‌های �
   });
 
   test('فصلی — آخرین روز فصل (فردا ماه فصل بعد)', () => {
-    const c: CycleClock = { tehranHour: 18, dateKey: '2026-06-21', weekdayFa: 'شنبه', j: { y: 1405, m: 3, d: 31 }, jTomorrow: { y: 1405, m: 4, d: 1 } };
+    const c: CycleClock = { tehranHour: 20, dateKey: '2026-06-21', weekdayFa: 'شنبه', j: { y: 1405, m: 3, d: 31 }, jTomorrow: { y: 1405, m: 4, d: 1 } };
     expect(isSeasonEndDay(c.jTomorrow)).toBe(true);
     expect(dueInfographicCycle(c, {})).toBe('seasonal');
     expect(cycleKeyOf('seasonal', c)).toBe('Q-1405-1');
@@ -152,7 +152,7 @@ describe('۱۲ دسامبر (عصر) — زمان‌بندی چرخه‌های �
   });
 
   test('سالانه — ۲۹ اسفند؛ موعد فصلی/ماهانه/هفتگی همان روز را می‌سوزاند', () => {
-    const c: CycleClock = { tehranHour: 18, dateKey: '2027-03-20', weekdayFa: 'جمعه', j: { y: 1405, m: 12, d: 29 }, jTomorrow: { y: 1406, m: 1, d: 1 } };
+    const c: CycleClock = { tehranHour: 20, dateKey: '2027-03-20', weekdayFa: 'جمعه', j: { y: 1405, m: 12, d: 29 }, jTomorrow: { y: 1406, m: 1, d: 1 } };
     expect(dueInfographicCycle(c, {})).toBe('annual');
     const marks = keysToMarkOnPublish('annual', c);
     expect(marks).toContainEqual(['annual', 'Y-1405']);

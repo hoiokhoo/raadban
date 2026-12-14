@@ -172,7 +172,7 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
 
 describe('پنج بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (۱۰ دسامبر)', () => {
   test('اسلات‌های ورک‌فلو', () => {
-    expect(YML).toContain("GEO_HOURS: '9,13,17,21'");
+    expect(YML).toContain("GEO_HOURS: '22'");
     expect(YML).toContain("DAWN_SUMMARY_HHMM: '05:00'");
     expect(YML).toContain('(۰۵ سحرگاهی/۰۹ صبحگاهی/۱۳ ظهرگاهی/۱۷ عصرگاهی/۲۱ شامگاهی)');
   });

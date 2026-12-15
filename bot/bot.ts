@@ -176,6 +176,7 @@ import { dominantKindOf, renderWeatherGif } from './weather-gif';
 import { fetchForecastGif } from './forecast-gif';
 import { fetchRadarGif } from './radar-gif'; // پشتیبان رادار واقعی RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
 import { buildInfographicPrompt, generateAiInfographic } from './ai-infographic';
+import { eitaaChatIds, eitaaGetMe, eitaaMirrorStats, eitaaToken, isEitaaMirrorArmed, mirrorEitaaFile, mirrorEitaaPhotoUrl, mirrorEitaaText } from './eitaa'; // آینهٔ ایتا (eitaayar.ir) — خواستهٔ ۱۶ دسامبر ۲۰۲۶: «همزمان کل اخبار و... ای که به بله ارسال میشه به ایتا هم ارسال بشه»
 import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
 // renderBreakingGif/کارت‌های گیف فوری حذف استفاده شدند — ۷ دسامبر ۲۰۲۶: «دیگه هم نمیخواد
 // آلارم متحرک داشته باشه»؛ هر مسیر فوری فقط PNG ثابت دارد (رندرها در ماژول‌ها مانده‌اند).
@@ -2264,6 +2265,7 @@ async function sendBreakingMediaToAll(bytes: Uint8Array, filename: string, capTe
     if (s.ok) ok = true;
     else console.error(`❌ ارسال کارت فوری به ${t}: ${s.error}`);
   }
+  if (ok) await mirrorEitaaFile(bytes, filename, capText, mime || 'image/png'); // آینهٔ ایتا — همان محتوا همان لحظه به ایتا
   return ok;
 }
 
@@ -2302,15 +2304,18 @@ async function sendBreakingNow(source: string, faText: string, faName?: string, 
         if (s.ok) { anyOk = true; if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest); }
         else console.error(`❌ ارسال آلارم فوری ثابت به ${t}: ${s.error}`);
       }
+      if (anyOk) { await mirrorEitaaFile(alarm.png, 'raadban-breaking-alarm.png', cap.caption); if (cap.rest) await mirrorEitaaText(cap.rest); } // آینهٔ ایتا
     }
   }
   if (anyOk) return true;
   // هیچ تصویری نشد — پیام متنی کامل (خبر فوری هرگز گم نمی‌شود)
+  const urgentBody = `🚨 <b>فوری</b> — ${esc(source)}\n${faName ? `<b>${esc(faName)}:</b> ` : ''}${esc(text)}`;
   for (const t of CFG.targets) {
-    const s = await sendBaleMessage(CFG.token, t, `🚨 <b>فوری</b> — ${esc(source)}\n${faName ? `<b>${esc(faName)}:</b> ` : ''}${esc(text)}`);
+    const s = await sendBaleMessage(CFG.token, t, urgentBody);
     if (s.ok) anyOk = true;
     else console.error(`❌ ارسال فوری متنی به ${t}: ${s.error}`);
   }
+  if (anyOk) await mirrorEitaaText(urgentBody); // آینهٔ ایتا
   return anyOk;
 }
 
@@ -2357,6 +2362,7 @@ async function sendUrgentAvatarBanner(items: UrgentTweetBannerItem[], captionLin
       if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest);
     } else console.error(`❌ ارسال کارت فوری آواتار‌دار به ${t}: ${s.error}`);
   }
+  if (anyOk) { await mirrorEitaaFile(banner.png, 'raadban-urgent.png', cap.caption); if (cap.rest) await mirrorEitaaText(cap.rest); } // آینهٔ ایتا
   return anyOk;
 }
 
@@ -2411,6 +2417,7 @@ async function sendBreakingBatchNow(items: BreakingBatchSendItem[]): Promise<boo
         if (s.ok) { anyOk = true; if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest); }
         else console.error(`❌ ارسال آلارم بستهٔ فوری به ${t}: ${s.error}`);
       }
+      if (anyOk) { await mirrorEitaaFile(alarm.png, 'raadban-breaking-alarm.png', cap.caption); if (cap.rest) await mirrorEitaaText(cap.rest); } // آینهٔ ایتا
     }
   }
   if (anyOk) return true;
@@ -2424,6 +2431,7 @@ async function sendBreakingBatchNow(items: BreakingBatchSendItem[]): Promise<boo
     if (s.ok) anyOk = true;
     else console.error(`❌ ارسال بستهٔ فوری متنی به ${t}: ${s.error}`);
   }
+  if (anyOk) await mirrorEitaaText(body); // آینهٔ ایتا
   return anyOk;
 }
 
@@ -2479,6 +2487,7 @@ async function sendWarBatchNow(items: BreakingBatchSendItem[], opts?: { storyBan
         if (s.ok) { anyOk = true; if (cap.rest) await sendBaleMessage(CFG.token, t, cap.rest); }
         else console.error(`❌ ارسال آلارم اخبار فوری شبانگاهی به ${t}: ${s.error}`);
       }
+      if (anyOk) { await mirrorEitaaFile(alarm.png, 'raadban-war-alarm.png', cap.caption); if (cap.rest) await mirrorEitaaText(cap.rest); } // آینهٔ ایتا
     }
   }
   if (anyOk) return true;
@@ -2493,6 +2502,7 @@ async function sendWarBatchNow(items: BreakingBatchSendItem[], opts?: { storyBan
     if (s.ok) anyOk = true;
     else console.error(`❌ ارسال بستهٔ اخبار فوری شبانگاهی متنی به ${t}: ${s.error}`);
   }
+  if (anyOk) await mirrorEitaaText(body); // آینهٔ ایتا
   return anyOk;
 }
 
@@ -4041,6 +4051,7 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
               if (s.ok) ok = true;
               else console.error(`❌ ارسال اینفوگرافیک سحرگاهی به ${t}: ${s.error}`);
             }
+            if (ok) await mirrorEitaaFile(dawnCards[pi]!.png, `raadban-dawn-${pi + 1}.png`, isLastPage ? dawnCap.caption : undefined); // آینهٔ ایتا
             await sleep(600);
           }
           cardOk = ok;
@@ -4055,6 +4066,7 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
         if (s.ok) ok = true;
         else console.error(`❌ ارسال خلاصهٔ سحرگاهی به ${t} ناموفق: ${s.error}`);
       }
+      if (ok) await mirrorEitaaText(full); // آینهٔ ایتا
     }
   } else {
     // پشتیبان صادقانه: مدل ننشست — بست متنی کامل همهٔ موارد شب با همان عنوان (هیچ خبری از قلم نمی‌افتد)
@@ -4071,6 +4083,7 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
         if (s.ok) ok = true;
         else console.error(`❌ ارسال بست سحرگاهی به ${t} ناموفق: ${s.error}`);
       }
+      if (ok) await mirrorEitaaText(head + chunks[ci]!); // آینهٔ ایتا
       await sleep(600);
     }
   }
@@ -4095,6 +4108,7 @@ export async function runDawnSummary(ctx: DawnCtx): Promise<void> {
         if (s.ok) chunkOk = true;
         else console.error(`❌ ارسال سرریز سحرگاهی به ${t} ناموفق: ${s.error}`);
       }
+      if (chunkOk) await mirrorEitaaText(head + overChunks[ci]!); // آینهٔ ایتا
       if (!chunkOk) overOk = false;
       await sleep(600);
     }
@@ -4161,6 +4175,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
         if (s.ok) ok = true;
         else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
       }
+      if (ok) await mirrorEitaaText(full); // آینهٔ ایتا
       if (ok) {
         summary.digestSent = true;
         state.lastDigestKey = dKey;
@@ -4248,7 +4263,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
             if (s.ok) { pageOk = true; viaCard = true; }
             else console.error(`❌ ارسال کارت بازار ${mci + 1} به ${t}: ${s.error}`);
           }
-          if (pageOk) ok = true;
+          if (pageOk) { ok = true; await mirrorEitaaFile(card.png, `raadban-market-${mci + 1}.png`); } // آینهٔ ایتا
           await sleep(700);
         }
         if (!ok) console.warn('⚠️ ارسال کارت بازار به هیچ مقصدی موفق نشد — پیام متنی جایگزین می‌شود');
@@ -4262,6 +4277,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
           if (s.ok) ok = true;
           else console.error(`❌ ارسال گزارش بازار به ${t} ناموفق: ${s.error}`);
         }
+        if (ok) await mirrorEitaaText(msg); // آینهٔ ایتا
       }
       if (ok) {
         summary.priceSent = true;
@@ -4291,7 +4307,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
               if (s.ok) aPageOk = true;
               else console.error(`❌ ارسال کارت دارایی‌ها ${aci + 1} به ${t}: ${s.error}`);
             }
-            if (aPageOk) aOk = true;
+            if (aPageOk) { aOk = true; await mirrorEitaaFile(aCard.png, `raadban-assets-${aci + 1}.png`); } // آینهٔ ایتا
             await sleep(700);
           }
           if (aOk) console.log(`کارت دارایی‌ها و تورم ارسال شد — ${aCards.length} صفحهٔ مربعی (تورم/مسکن: ${macroOk}/۳ ردیف)`);
@@ -4306,6 +4322,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
               if (s.ok) aOk = true;
               else console.error(`❌ ارسال پیام دارایی‌ها به ${t}: ${s.error}`);
             }
+            if (aOk) await mirrorEitaaText(aMsg); // آینهٔ ایتا
           }
         }
       }
@@ -4351,6 +4368,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
                   if (s.ok) chartOk = true;
                   else console.error(`❌ ارسال نمودار دارایی‌ها به ${t}: ${s.error}`);
                 }
+                if (chartOk) await mirrorEitaaFile(chartPng.png, 'raadban-assets-chart.png'); // آینهٔ ایتا
                 if (chartOk) console.log(`✅ نمودار روند دارایی‌ها ارسال شد — ${panels.length} دارایی، ${chartPng.width}×${chartPng.height}`);
                 else console.warn('⚠️ نمودار دارایی‌ها به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
               } else {
@@ -4400,6 +4418,7 @@ export async function runDigestAndMarketSlots(ctx: SlotsCtx): Promise<void> {
           if (sent.ok) pOk = true;
           else console.error(`❌ ارسال سبد بازار به ${t}: ${sent.error}`);
         }
+        if (pOk) await mirrorEitaaText(produceMsg); // آینهٔ ایتا — سبد میوه/تره‌بار/گوشت همان لحظه به ایتا
         if (pOk) {
           summary.produceSent = true;
           summary.produceItems = basket.length + pr.meats.length;
@@ -4544,6 +4563,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
       if (s.ok) ok = true;
       else console.error(`❌ ارسال تحلیل شبانه به ${t} ناموفق: ${s.error}`);
     }
+    if (ok) await mirrorEitaaText(c); // آینهٔ ایتا
     await sleep(600);
   }
   if (!ok) {
@@ -4936,6 +4956,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
         if (s.ok) imgOk = true;
         else console.error(`❌ ارسال اینفوگرافیک AI به ${t}: ${s.error}`);
       }
+      if (imgOk) await mirrorEitaaFile(aiImg.png, 'raadban-infographic-ai.png', cap.caption, aiImg.mime); // آینهٔ ایتا
       if (imgOk) {
         state.infographicArchive = appendInfographicRecord(infoArchive, buildIssueRecord(spec, {
           key: `S-${dKey}`,
@@ -4959,6 +4980,7 @@ export async function runGeoAnalysis(ctx: GeoCtx): Promise<void> {
       if (s.ok) ok = true;
       else console.error(`❌ ارسال تحلیل جامع به ${t} ناموفق: ${s.error}`);
     }
+    if (ok) await mirrorEitaaText(chunks[ci]!); // آینهٔ ایتا
     await sleep(600);
   }
   if (!ok) {
@@ -5099,6 +5121,7 @@ export async function runPeriodAnalysis(
       if (sent.ok) ok = true;
       else console.error(`❌ ارسال تحلیل ${label} به ${t}: ${sent.error}`);
     }
+    if (ok) await mirrorEitaaText(chunks[ci]!); // آینهٔ ایتا
     await sleep(600);
   }
   if (!ok) {
@@ -5191,6 +5214,7 @@ export async function maybePublishCycleInfographic(state: BotState, summary: Run
     if (s.ok) sentOk = true;
     else console.error(`❌ ارسال اینفوگرافیک ${CYCLE_LABEL[cycle]} به ${t}: ${s.error}`);
   }
+  if (sentOk) await mirrorEitaaFile(aiImg.png, `raadban-${cycle}-infographic-ai.png`, cap.caption, aiImg.mime); // آینهٔ ایتا
   if (!sentOk) return; // بدون علامت — چرخهٔ بعد همان روز دوباره تلاش می‌کند
   // آرشیو + علامت کلیدها (چرخهٔ بزرگ، موعد کوچک‌ترها را می‌سوزاند)
   state.infographicArchive = appendInfographicRecord(archive, buildIssueRecord(spec, {
@@ -5434,6 +5458,7 @@ export async function runSaleAlerts(state: BotState, summary: RunSummary): Promi
               if (s.ok) { saleCardOk = true; sentOk = true; }
               else console.error(`❌ ارسال کارت اطلاعیه فروش به ${t}: ${s.error}`);
             }
+            if (saleCardOk) await mirrorEitaaFile(salePages.pages[pi]!.png, `raadban-sale-${fnameBase}-${pi + 1}.png`, pi === 0 ? cap : undefined); // آینهٔ ایتا
             await sleep(700);
           }
         }
@@ -5447,6 +5472,7 @@ export async function runSaleAlerts(state: BotState, summary: RunSummary): Promi
         if (s.ok) sentOk = true;
         else console.error(`❌ ارسال اطلاعیه فروش به ${t} ناموفق: ${s.error}`);
       }
+      if (sentOk) await mirrorEitaaText(msg); // آینهٔ ایتا
     }
     if (sentOk) {
       state.saleAlertIds[p.dataPost] = Date.now(); // فقط حالا «دیده‌شده» است — چرخهٔ دیگر تکرارش نمی‌کند
@@ -5535,6 +5561,10 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       ok = true;
     }
     if (ok) {
+      // آینهٔ ایتا — عکس پیام روزانه با کپشن (دانلود سپس آپلود)؛ بی‌عکس/شکست عکس → متن کامل
+      const dCap = splitPhotoCaption(msg.text, 1024);
+      if (msg.photoUrl) { await mirrorEitaaPhotoUrl(msg.photoUrl, dCap.caption); if (dCap.rest) await mirrorEitaaText(dCap.rest); }
+      else await mirrorEitaaText(msg.text);
       if (kind === 'morning') daily.lastMorningKey = dKey;
       else daily.lastEveningKey = dKey;
       daily.usedHadiths[pick.hadith.id] = { id: pick.hadith.id, dateKey: pNow.dateKey, kind };
@@ -5608,6 +5638,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
           ok = true;
           viaCard = true; // فقط حالا که عکس واقعاً رسید — ثبت صادقانه
         }
+        if (ok) await mirrorEitaaFile(card.png, 'raadban-weather.png'); // آینهٔ ایتا
         if (!ok) console.warn(`⚠️ ارسال کارت هواشناسی ${c.name} به هیچ مقصدی موفق نشد (${lastErr}) — پیام متنی کامل جایگزین می‌شود`);
       } else {
         console.warn(`⚠️ رندر کارت هواشناسی ${c.name} ناموفق بود — پیام متنی کامل ارسال می‌شود (صادقانه)`);
@@ -5618,6 +5649,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
           if (!s.ok) { lastErr = s.error || 'نامشخص'; console.error(`❌ ارسال پیش‌بینی ساعتی ${c.name} به ${t}: ${lastErr}`); continue; }
           ok = true;
         }
+        if (ok) await mirrorEitaaText(msg.text); // آینهٔ ایتا
       }
       if (ok) {
         cityKeys[c.name] = wKey;
@@ -5651,6 +5683,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
           gifOk = true;
         }
         if (gifOk) {
+          await mirrorEitaaFile(gif.gif, 'raadban-weather.gif', undefined, 'image/gif'); // آینهٔ ایتا
           daily.lastWeatherGifKey = gifKey;
           console.log(`✅ گیف وضعیت غالب فردا ارسال شد — ${dom.label} (${cities[0].name})`);
         } else {
@@ -5716,6 +5749,7 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
           fcOk = true;
         }
         if (fcOk) {
+          await mirrorEitaaFile(fc.gif, 'raadban-iran-forecast.gif', cap, 'image/gif'); // آینهٔ ایتا
           daily.lastForecastMapKey = fcRainKey;
           console.log(`✅ گیف ${fcViaRadar ? 'رادار پشتیبان' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}`);
         } else {
@@ -5736,6 +5770,11 @@ async function main(): Promise<void> {
     tweetsFetched: 0, tweetsSent: 0, tweetAccountsTried: 0,
   };
   console.log('=== رصدبان‌بات — چرخهٔ ریل‌تایم (~۱۰ دقیقه) آغاز شد ===');
+  // آینهٔ ایتا (خواستهٔ ۱۶ دسامبر ۲۰۲۶): «همزمان کل اخبار و... ای که به بله ارسال میشه به ایتا هم ارسال بشه» —
+  // توکن از سکرت Actions (EITAA_TOKEN)؛ مقصد (EITAA_CHAT_ID یا eitaaChatId در bot/bot-config.json)
+  // از پنل ایتایار → بخش «کانال‌ها» (شناسه عددی یا username بدون @) برمی‌آید.
+  if (isEitaaMirrorArmed()) console.log('🪞 آینهٔ ایتا مسلح است — هر ارسال موفق بله همان لحظه به ایتا هم می‌رود');
+  else console.warn('💡 آینهٔ ایتا هنوز مسلح نیست — EITAA_TOKEN/EITAA_CHAT_ID ست نشده؛ محتوا فقط به بله می‌رود');
 
   // گارد زمان‌بندی — ممیزی ۲۵ نوامبر: کل اسلات‌ها (۱۵:۰۰ بازار، ۰۶/۱۴/۲۲ تحلیل،
   // ۰۵:۴۵/۲۱:۰۰ روزانه، ۲۱:۳۰ هواشناسی) به وقت دیوارِ تهران ارزیابی می‌شوند و تنها
@@ -5756,6 +5795,18 @@ async function main(): Promise<void> {
       console.log(`بات: @${u || 'نامشخص'}`);
     } else {
       console.error(`❌ getMe ناموفق: ${me.error}`);
+    }
+    // آینهٔ ایتا — سلامت توکن ایتایار و مقصدها در همان حالت کشف (خواستهٔ ۱۶ دسامبر)
+    {
+      const eTok = eitaaToken();
+      if (eTok) {
+        const em = await eitaaGetMe(eTok);
+        console.log(em.ok ? '🪞 ایتا: توکن ایتایار سالم است (getMe موفق)' : `🪞 ایتا: توکن ایتایار خطا داد — ${em.error}`);
+        const eChats = eitaaChatIds();
+        console.log(eChats.length > 0
+          ? `🪞 ایتا: مقصدهای آینه — ${eChats.join('، ')}`
+          : '🪞 ایتا: مقصد آینه (EITAA_CHAT_ID) تنظیم نشده — از پنل ایتایار بخش «کانال‌ها» شناسهٔ کانال را در سکرت EITAA_CHAT_ID (یا eitaaChatId در bot/bot-config.json) بگذارید');
+      }
     }
     await diagnoseChain();
     const chats = await discoverChats(CFG.token);
@@ -6190,6 +6241,8 @@ async function main(): Promise<void> {
     else await runNightlyAnalysis({ state, summary, dryRun: CFG.dryRun });
 
     // ۶) ثبت state در finally مشترک انجام می‌شود (سپر ۲۱ نوامبر) — اینجا فقط خلاصه
+    const eSt = eitaaMirrorStats();
+    if (eSt.sent > 0 || eSt.failed > 0) console.log(`🪞 آینهٔ ایتا: ${enToFaDigits(String(eSt.sent))} ارسال موفق${eSt.failed ? `، ${enToFaDigits(String(eSt.failed))} ناموفق` : ''}${eSt.offByFails ? ' — به‌دلیل شکست پیاپی تا پایان همین اجرا خاموش' : ''}`);
     console.log('=== خلاصهٔ چرخه (حالت تحلیل جامع) ===');
     console.log(JSON.stringify(summary, null, 2));
     return;
@@ -6399,6 +6452,10 @@ async function main(): Promise<void> {
       const r = await sendToTarget(token, t, text, imageUrl);
       if (r.ok) anyOk = true;
       else console.error(`❌ ارسال به ${t}${route ? ` (دستهٔ ${catTitles.get(cat) || cat})` : ''} ناموفق: ${r.error}`);
+    }
+    if (anyOk) { // آینهٔ ایتا — هر خبرِ دسته‌ای همان لحظه به ایتا هم (یک‌بار، نه به‌ازای هر مقصد)
+      if (imageUrl) await mirrorEitaaPhotoUrl(imageUrl, splitPhotoCaption(text, 1024).caption || undefined);
+      else await mirrorEitaaText(text);
     }
     if (!anyOk && targets.length > 0) console.error('❌ ارسال پیام ناموفق: هیچ مقصدی موفق نشد');
     if (anyOk) summary.perCategory = { ...(summary.perCategory || {}), [cat]: (summary.perCategory?.[cat] || 0) + 1 };
@@ -6663,6 +6720,7 @@ async function main(): Promise<void> {
         for (const t of CFG.targets) {
           const r = await sendBaleMessage(CFG.token, t, msg);
           if (r.ok) {
+            await mirrorEitaaText(msg); // آینهٔ ایتا
             sentIds.push(`tw-${c.dedupHandle.toLowerCase()}-${c.tweet.id}`);
             sentTitleTexts.push(normalizeTitle(fa).slice(0, 160));
             markMsg(fa);
@@ -6903,6 +6961,7 @@ async function main(): Promise<void> {
               if (snd.ok) kwOk = true;
               else console.error(`❌ ارسال کارت توییت کلیدواژه‌ای ${enToFaDigits(String(pi + 1))} به ${t}: ${snd.error}`);
             }
+            if (kwOk) await mirrorEitaaFile(kwPages[pi]!.png, `raadban-kw-tweets-${pi + 1}.png`); // آینهٔ ایتا
             await sleep(700);
           }
         }
@@ -6983,6 +7042,7 @@ async function main(): Promise<void> {
           if (s.ok) flushOk = true;
           else console.error(`❌ ارسال توییت‌های ماندهٔ شب به ${t} ناموفق: ${s.error}`);
         }
+        if (flushOk) await mirrorEitaaText(head + flushChunks[ci]!); // آینهٔ ایتا
         await sleep(600);
       }
       if (flushOk) {
@@ -7347,6 +7407,7 @@ async function main(): Promise<void> {
             if (r2.ok) phOk = true;
             else console.error(`❌ ارسال عکس خود خبر به ${t} ناموفق: ${r2.error} — مورد به کارت خبری می‌رود (هیچ خبری گم نمی‌شود)`);
           }
+          if (phOk) await mirrorEitaaPhotoUrl(ph.imageUrl, cap); // آینهٔ ایتا
           if (phOk) {
             ok = true;
             newsPhotosSent++;
@@ -7411,6 +7472,7 @@ async function main(): Promise<void> {
               if (s2.ok) { newsCardSent = true; pageAnyOk = true; ok = true; }
               else console.error(`❌ ارسال کارت خبری ${enToFaDigits(String(pi + 1))} به ${t}: ${s2.error}`);
             }
+            if (pageAnyOk) await mirrorEitaaFile(cardPage.png, `raadban-news-${pi + 1}.png`); // آینهٔ ایتا
             if (pageAnyOk) {
               newsCardsCount++;
               for (const row of pageRows[pi]!) if (typeof (row as { crIdx?: number }).crIdx === 'number') deliveredIdx.add(cardRaw[(row as { crIdx: number }).crIdx]!.matchIdx);
@@ -7539,6 +7601,8 @@ async function main(): Promise<void> {
     merged.lastRun = { ...summary };
     saveState(CFG.stateFile, slimBotState(merged));
 
+    const eSt2 = eitaaMirrorStats();
+    if (eSt2.sent > 0 || eSt2.failed > 0) console.log(`🪞 آینهٔ ایتا: ${enToFaDigits(String(eSt2.sent))} ارسال موفق${eSt2.failed ? `، ${enToFaDigits(String(eSt2.failed))} ناموفق` : ''}${eSt2.offByFails ? ' — به‌دلیل شکست پیاپی تا پایان همین اجرا خاموش' : ''}`);
     console.log('=== خلاصهٔ چرخه ===');
     console.log(JSON.stringify(summary, null, 2));
   }

@@ -759,5 +759,50 @@
   "language": "fa",
   "region": "بین‌الملل",
   "priority": "عادی"
+ },
+ {
+  "name": "ایلنا",
+  "platform": "rss",
+  "identifier": "https://ilna.news/rss",
+  "url": "https://ilna.news",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "Military Times",
+  "platform": "rss",
+  "identifier": "https://militarytimes.com/feed",
+  "url": "https://militarytimes.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "ASHARQ AL-AWSAT English",
+  "platform": "rss",
+  "identifier": "https://english.aawsat.com/feed",
+  "url": "https://english.aawsat.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "NBC News",
+  "platform": "rss",
+  "identifier": "https://nbcnews.com/feed",
+  "url": "https://nbcnews.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "Gulf News",
+  "platform": "rss",
+  "identifier": "https://gulfnews.com/feed",
+  "url": "https://gulfnews.com",
+  "language": "ar",
+  "region": "بین‌الملل",
+  "priority": "عادی"
  }
 ]

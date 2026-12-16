@@ -804,5 +804,32 @@
   "language": "ar",
   "region": "بین‌الملل",
   "priority": "عادی"
+ },
+ {
+  "name": "CBS News",
+  "platform": "rss",
+  "identifier": "https://www.cbsnews.com/latest/rss/main/",
+  "url": "https://cbsnews.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "Arab News",
+  "platform": "rss",
+  "identifier": "https://arabnews.com/rss",
+  "url": "https://arabnews.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
+ },
+ {
+  "name": "تابناک",
+  "platform": "rss",
+  "identifier": "https://www.tabnak.ir/fa/rss",
+  "url": "https://tabnak.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
  }
 ]

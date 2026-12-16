@@ -132,7 +132,10 @@ describe('امنیت — رمزنگاری', () => {
   test('دستکاری متن رمزشده شکست خوردن بدهد (نه مقدار غلط)', () => {
     const enc = encrypt('my-secret');
     const [iv, tag, data] = enc.split(':');
-    expect(decrypt(`${iv}:${tag}:${data.slice(0, -2)}ff`)).toBeNull();
+    // تضمین تفاوت با متن اصلی — اگر بایت آخر تصادفاً «ff» بود، دستکاری بی‌اثر و تست شکننده می‌شد
+    const last2 = data.slice(-2);
+    const alt2 = last2 === 'ff' ? '00' : 'ff';
+    expect(decrypt(`${iv}:${tag}:${data.slice(0, -2)}${alt2}`)).toBeNull();
   });
   test('ماسک کلید', () => {
     expect(maskKey('sk-abc123defghijk-xyz')).not.toContain('abc123defghijk');

@@ -412,7 +412,9 @@ describe('۶ دسامبر — touchStories: تطبیق + شماره‌گذاری
   test('بدون داستان زنده / بدون تطبیق → بنر خالی، بی‌اثر', () => {
     const empty: BotState = { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {} };
     expect(touchStories(empty, ['هر متنی']).banner).toBe('');
-    const st: BotState = { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {}, stories: [mkStory()] };
+    // داستان «زنده» (updatedAt تازه) — تاریخ ثابت ۶ دسامبر پس از ۱۰ روز بی‌اشائه هرس می‌شود (تست قدیمی بمب زمانی بود)
+    const freshIso = new Date().toISOString();
+    const st: BotState = { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {}, stories: [mkStory({ createdAt: freshIso, updatedAt: freshIso })] };
     expect(touchStories(st, ['خبر ورزشی دربارهٔ فوتبال']).banner).toBe('');
     expect(st.stories![0]!.seq).toBe(2); // بدون bump
   });

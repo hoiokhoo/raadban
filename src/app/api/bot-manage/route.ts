@@ -213,9 +213,17 @@ export async function POST(req: NextRequest) {
       const pat = await getGhPat();
       if (!pat) return fail('برای همگام‌سازی، توکن گیت‌هاب را ذخیره کنید', 422);
       const rows = await db.botCategory.findMany({ orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }] });
+      // کلیدهای بی‌ربطِ فایل (مثل eitaaChatId — مقصد آینهٔ ایتا از ۱۶ دسامبر ۲۰۲۶) حفظ می‌شوند
+      const existing = await readRepoFileWithFallback('bot/bot-config.json');
+      let preserved: Record<string, unknown> = {};
+      try { preserved = existing ? (JSON.parse(existing.content) as Record<string, unknown>) : {}; } catch { /* تهی */ }
+      delete preserved.categories;
+      delete preserved.note;
+      delete preserved.updatedAt;
       const config = {
+        ...preserved,
         categories: rows.map((r) => ({ slug: r.slug, title: r.title })),
-        note: 'این فایل توسط اپلیکیشن رصدبان مدیریت می‌شود — ویرایش دستی در چرخهٔ بعدی همگام‌سازی بازنویسی می‌شود. دستهٔ عمومی مقصد پیش‌فرض است (چت شخصی + کانال اصلی).',
+        note: 'این فایل توسط اپلیکیشن رصدبان مدیریت می‌شود — دسته‌ها با همگام‌سازی اپ بازنویسی می‌شوند؛ کلیدهای دیگر (مثل eitaaChatId — مقصد آینهٔ ایتا) باقی می‌مانند. دستهٔ عمومی مقصد پیش‌فرض است (چت شخصی + کانال اصلی).',
         updatedAt: new Date().toISOString(),
       };
       const r = await putRepoFile('bot/bot-config.json', JSON.stringify(config, null, 1), 'همگام‌سازی دسته‌های خبری ربات از اپلیکیشن', pat);

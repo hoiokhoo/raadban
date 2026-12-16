@@ -83,6 +83,8 @@ describe('۱۶ دسامبر — پیکربندی توکن/مقصد', () => {
   });
 
   test('مسلح = توکن + دست‌کم یک مقصد؛ خالی = غیرمسلح', () => {
+    // ایزوله از فایل پیکربندی ریپو — فقط env (فایل واقعی از ۱۷ دسامبر rasaddban دارد)
+    process.env.BOT_CONFIG_FILE = 'tests/tmp-nonexistent-eitaa-config.json';
     process.env.EITAA_TOKEN = 'bot1:x';
     process.env.EITAA_CHAT_IDS = 'ch1';
     expect(isEitaaMirrorArmed()).toBe(true);
@@ -90,6 +92,19 @@ describe('۱۶ دسامبر — پیکربندی توکن/مقصد', () => {
     expect(isEitaaMirrorArmed()).toBe(false);
     process.env.EITAA_TOKEN = '';
     expect(isEitaaMirrorArmed()).toBe(false);
+  });
+
+  test('مقصد از فایل bot-config.json (eitaaChatId) وقتی سکرت نیست — ۱۷ دسامبر', () => {
+    delete process.env.EITAA_CHAT_IDS;
+    delete process.env.EITAA_CHAT_ID;
+    delete process.env.BOT_CONFIG_FILE;
+    // فایل واقعی ریپو مقصد rasaddban (username کانال ایتا بدون @) را دارد
+    expect(eitaaChatIds()).toEqual(['rasaddban']);
+    process.env.EITAA_TOKEN = 'bot1:x';
+    expect(isEitaaMirrorArmed()).toBe(true);
+    // سکرت محیطی اولویت دارد بر فایل
+    process.env.EITAA_CHAT_ID = 'secret_chan';
+    expect(eitaaChatIds()).toEqual(['secret_chan']);
   });
 });
 

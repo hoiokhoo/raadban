@@ -831,5 +831,14 @@
   "language": "fa",
   "region": "ایران",
   "priority": "عادی"
+ },
+ {
+  "name": "CBN.com",
+  "platform": "rss",
+  "identifier": "https://cbn.com/rss.xml",
+  "url": "https://cbn.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
  }
 ]

@@ -19,7 +19,7 @@ import { describe, test, expect } from 'bun:test';
 import {
   FORECAST_GRID_LADDER, gridSpacingPx, makeForecastCellsSvg, blobRadius,
 } from '../bot/forecast-gif';
-import { buildIranGrid, classifyRadarSample } from '../bot/iran-radar';
+import { buildIranGrid, classifyRadarSample, type RadarCell } from '../bot/iran-radar';
 import { forecastMapAction } from '../bot/bot';
 
 // ── ۱ — نردبان تفکیک ─────────────────────────────────────────────────
@@ -72,7 +72,7 @@ describe('۲۰ دسامبر — پوشش پیوسته در هر تفکیک', () 
       lat: 35.7, lon: 51.4,
       cur: { precipitation: 0.4, rain: 0.4, snowfall: 0, cloudCover: 10 },
       fc: null,
-    } as never as import('../bot/forecast-gif').RadarCell;
+    } as RadarCell;
     const level = classifyRadarSample(cell.cur).level; // ۰٫۴mm/h = سبک
     for (const step of [0.4, 0.8, 1.2]) {
       const svg = makeForecastCellsSvg([cell], step);
@@ -90,7 +90,7 @@ describe('۲۰ دسامبر — پوشش پیوسته در هر تفکیک', () 
       lat: 35.7, lon: 51.4,
       cur: { precipitation: 0, rain: 0, snowfall: 0, cloudCover: 90 },
       fc: null,
-    } as never as import('../bot/forecast-gif').RadarCell;
+    } as RadarCell;
     const fine = makeForecastCellsSvg([cell], 0.4);
     const coarse = makeForecastCellsSvg([cell], 1.2);
     const w = (s: string) => Number(s.match(/width="(\d+(?:\.\d+)?)" height/)![1]);

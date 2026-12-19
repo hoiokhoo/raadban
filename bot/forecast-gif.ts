@@ -17,7 +17,7 @@
 import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
-  MAP_W, MAP_H,
+  MAP_W, MAP_H, MERC_BBOX, MARGIN,
   provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg,
   capitalsSvg, placeCapitalLabels, placeCapitalLabelsMeasured, provinceNamesSvgMeasured, mercProject,
 } from './iran-map-base';
@@ -28,6 +28,8 @@ export interface ForecastGif {
   gif: Buffer;
   width: number;
   height: number;
+  /** گام گریدِ برندهٔ نردبان (۲۰ دسامبر) — برای لاگ/تست؛ پشتیبان رادار آن را ندارد */
+  gridStep?: number;
 }
 
 // ---------- هندسه ----------
@@ -49,6 +51,28 @@ export const FORECAST_STEPS: readonly number[] = Array.from({ length: 25 }, (_, 
  *  تا پوشش همیشه پیوسته بماند. */
 export function blobRadius(level: 0 | 1 | 2): number {
   return [28, 34, 40][level]!;
+}
+
+/** پله‌های تفکیک گرید — خواستهٔ ۲۰ دسامبر ۲۰۲۶: «رادار بارشی هیچی نمایش نمیده!»
+ * ریشه: Open-Meteo درخواست چندنقطه‌ای را «به‌ازای هر نقطه» می‌شمارد (وزن = max(vars/10, …) ×
+ * locations)؛ گرید ۰٫۴° = ۹۷۴ نقطه ≈ ۳۹۰ فراخوانیِ سهمیه — روی IP مشترک رانر (که دیگران
+ * آن را در میانهٔ روز UTC پر کرده‌اند) ۴۲۹ «سهمیهٔ روزانه تمام شد» می‌شود و گیف اصلی
+ * بی‌صدا می‌افتد و رادار پشتیبانِ RainViewer (بدون پوشش زمینی ایران = نقشهٔ خالی) می‌رود.
+ * درمان: نردبان تفکیک — ۰٫۴° (~۳۹۰ فراخوانی) → ۰٫۸° (~۹۶) → ۱٫۲° (~۴۴، هم‌قدِ درخواست‌های
+ * شهری که همان شب جواب می‌گیرند). هر پله فقط یک درخواست HTTP باقی می‌ماند و شانس عبور
+ * از سهمیهٔ باقی‌ماندهٔ IP چند برابر می‌شود؛ رندر لکه‌ها با فاصلهٔ گرید مقیاس می‌شود تا
+ * پوشش پیوسته بماند (نرمی نهایی کار فیلتر تار است). خالص و تست‌پذیر. */
+export const FORECAST_GRID_LADDER: readonly number[] = [0.4, 0.8, 1.2];
+
+/** فاصلهٔ گرید به پیکسل بوم — بدترین محور (شمالی‌ترین عرض — مرکاتور شمال را می‌کشد).
+ *  ضلعِ لکه ≥ این فاصله ⇒ هم‌پوشانی پیوسته در هر تفکیکی. خالص. */
+export function gridSpacingPx(stepDeg: number): number {
+  const deg = Math.max(0.25, Math.min(1.5, stepDeg));
+  const pxLon = (MAP_W - MARGIN * 2) / (MERC_BBOX.maxLon - MERC_BBOX.minLon);
+  const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const ySpan = mercY(MERC_BBOX.maxLat) - mercY(MERC_BBOX.minLat);
+  const pxLatTop = ((mercY(MERC_BBOX.maxLat) - mercY(MERC_BBOX.maxLat - 1)) / ySpan) * (MAP_H - MARGIN * 2);
+  return Math.ceil(deg * Math.max(pxLon, pxLatTop));
 }
 
 // ---------- واکشی ساعتی چندنقطه‌ای — خالصِ ساختِ نشانی ----------
@@ -101,18 +125,21 @@ export function parseForecastFrames(json: unknown, grid: Array<{ lat: number; lo
  *  نکتهٔ هم‌مقیاسی ۴ دسامبر (خواستهٔ «نرم‌تر»): کدر بودن هر لایه روی «گروه» نشسته
  *  نه هر مربع — آلفای گروه بعد از مسطح‌شدن اعمال می‌شود و هم‌پوشانی مربع‌های
  *  همسایه هیچ کدرشدنِ پلکانی/شطرنجی نمی‌سازد؛ میدان ابری پیوسته و یکدست درمی‌آید.
- *  خالص. */
-export function makeForecastCellsSvg(cells: RadarCell[]): string {
+ *  gridStepDeg (۲۰ دسامبر): ضلع لکه‌ها با فاصلهٔ گرید مقیاس می‌شود — تفکیک درشت‌ترِ نردبان
+ *  پوشش پیوسته می‌ماند (ضلع ≥ فاصله). خالص. */
+export function makeForecastCellsSvg(cells: RadarCell[], gridStepDeg = 0.4): string {
   const clouds: string[] = [];
   const rainSnow: string[] = [];
+  const spacing = gridSpacingPx(gridStepDeg);
   for (const c of cells) {
     const [x, y] = mercProject(c.lon, c.lat);
     const cur = classifyRadarSample(c.cur);
     if (cur.kind === 'cloud') {
-      clouds.push(`<rect x="${(x - 17).toFixed(1)}" y="${(y - 17).toFixed(1)}" width="34" height="34" rx="10" fill="#8ea6bd"/>`);
+      const cs = Math.max(34, spacing);
+      clouds.push(`<rect x="${(x - cs / 2).toFixed(1)}" y="${(y - cs / 2).toFixed(1)}" width="${cs}" height="${cs}" rx="10" fill="#8ea6bd"/>`);
     } else if (cur.kind === 'rain' || cur.kind === 'snow') {
       const fill = radarColor(cur.kind, cur.level);
-      const s = blobRadius(cur.level);
+      const s = Math.max(blobRadius(cur.level), spacing);
       rainSnow.push(`<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" rx="${Math.round(s * 0.32)}" fill="${fill}"/>`);
     }
   }
@@ -149,8 +176,10 @@ export function frameClockFromTimes(times: string[] | undefined, t: number): str
  *  (capitalsSvgMeasured) — در نبودش همان چینش تخمینی. provBlock اختیاری: لایهٔ نام
  *  استان‌ها درون قلمرو خویش (provinceNamesSvgMeasured).
  *  ساعت (خواستهٔ ۴ دسامبر: «ساعت رو بزرگ‌تر کن و بیار سمت چپ») — ساعتِ فریم
- *  بزرگ (فونت ۴۰ ≈ عنوان) در سمت چپ سربرگ؛ برچسب گام زمانی همان‌جا زیرش. */
-export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string, provBlock?: string): string {
+ *  بزرگ (فونت ۴۰ ≈ عنوان) در سمت چپ سربرگ؛ برچسب گام زمانی همان‌جا زیرش.
+ *  gridStepDeg (۲۰ دسامبر): به makeForecastCellsSvg می‌رود تا ضلع لکه با فاصلهٔ گرید
+ *  مقیاس شود (نردبان تفکیک). */
+export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string, provBlock?: string, gridStepDeg = 0.4): string {
   const legendY = HEADER_H - 38;
   const chip = (x: number, color: string) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${color}"/>`;
   const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
@@ -180,7 +209,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
     ${graticuleSvg()}
     ${provinceFillsSvg()}
     <g clip-path="url(#iranSeaClip)">
-      <g filter="url(#soft)">${makeForecastCellsSvg(cells)}</g>
+      <g filter="url(#soft)">${makeForecastCellsSvg(cells, gridStepDeg)}</g>
     </g>
     ${provinceBordersSvg()}
     ${iranOutlineSvg()}
@@ -203,34 +232,49 @@ export const FORECAST_FRAME_DELAY_MS = 550;
  *  «امروز» را قفل کند و شروع دور بعدی ناگهانی نباشد. */
 export const FORECAST_LAST_DELAY_MS = 1300;
 
-/** گیف پیش‌بینی ۲۴ساعته — شکست هر مرحله → null صادقانه. */
+/** گیف پیش‌بینی ۲۴ساعته — شکست هر مرحله → null صادقانه.
+ *  ۲۰ دسامبر — نردبان تفکیک: هر پله گریدِ ریزتر را با همان کیفیت امتحان می‌کند و اگر
+ *  Open-Meteo به‌خاطر سهمیهٔ IP ۴۲۹ داد، پلهٔ درشت‌تر (سبک‌تر برای سهمیه) می‌رود؛ رندر
+ *  با همان گریدِ برنده مقیاس می‌شود. شکست هر پله در لاگ دیده می‌شود (دیگر بی‌صدا نیست). */
 export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Promise<ForecastGif | null> {
   try {
-    // گرید ریزتر (خواستهٔ ۴ دسامبر: «هر پیکسل رو کوچیک‌تر کن تا نقشهٔ هواشناسی
-    // نرم‌تر بشه») — گام ۰٫۷°→۰٫۴°: ~۳ برابر نقطهٔ داده (لکه‌های کوچک‌ترِ بیشتر =
-    // میدان نرم‌تر و دقیق‌تر همان مدل عددی). فاصلهٔ واکشی هم‌چنان تکه‌های ۳۵۰نقطه‌ای
-    // با مکث ۲۵۰ms — مهربان با سرویس عمومی.
-    const grid = buildIranGrid(0.4);
-    if (grid.length < 20) return null;
-    const perChunk = 350;
-    const points: Array<{ lat: number; lon: number }> = grid;
-    const arr: unknown[] = [];
-    const timesRef: { v?: string[] } = {};
-    for (let off = 0; off < points.length; off += perChunk) {
-      const part = points.slice(off, off + perChunk);
-      const url = buildOpenMeteoHourlyUrl(part.map((g) => g.lat), part.map((g) => g.lon));
-      const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
-      if (!res.ok) return null;
-      const json = await res.json();
-      const list = Array.isArray(json) ? json : [json];
-      arr.push(...list);
-      if (!timesRef.v) {
-        const t0 = (list[0] as { hourly?: { time?: string[] } })?.hourly?.time;
-        if (Array.isArray(t0)) timesRef.v = t0;
+    let frames: RadarCell[][] = [];
+    let gridStep = 0.4;
+    let times: string[] | undefined;
+    for (const step of FORECAST_GRID_LADDER) {
+      const grid = buildIranGrid(step);
+      if (grid.length < 20) continue;
+      // فاصلهٔ واکشی هم‌چنان تکه‌های ۳۵۰نقطه‌ای با مکث ۲۵۰ms — مهربان با سرویس عمومی.
+      const perChunk = 350;
+      const arr: unknown[] = [];
+      let timesRef: { v?: string[] } = {};
+      let failed = false;
+      for (let off = 0; off < grid.length; off += perChunk) {
+        const part = grid.slice(off, off + perChunk);
+        const url = buildOpenMeteoHourlyUrl(part.map((g) => g.lat), part.map((g) => g.lon));
+        const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
+        if (!res.ok) {
+          console.warn(`⚠️ Open-Meteo گیف بارش (گرید ${step}°): HTTP ${res.status}${res.status === 429 ? ' — سهمیهٔ IP تمام' : ''} — پلهٔ درشت‌تر/پشتیبان`);
+          failed = true;
+          break;
+        }
+        const json = await res.json();
+        const list = Array.isArray(json) ? json : [json];
+        arr.push(...list);
+        if (!timesRef.v) {
+          const t0 = (list[0] as { hourly?: { time?: string[] } })?.hourly?.time;
+          if (Array.isArray(t0)) timesRef.v = t0;
+        }
+        await new Promise((r) => setTimeout(r, 250));
       }
-      await new Promise((r) => setTimeout(r, 250));
+      if (failed) continue;
+      const f = parseForecastFrames(arr, grid);
+      if (f.length < 3) continue;
+      frames = f;
+      gridStep = step;
+      times = timesRef.v;
+      break;
     }
-    const frames = parseForecastFrames(arr, points);
     if (frames.length < 3) return null;
     const sharp = (await import('sharp')).default;
     const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
@@ -248,7 +292,7 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
       const cells = frames[i];
       if (!cells || cells.length < 10) continue;
       const t = FORECAST_STEPS[i]!;
-      frameSvgs.push(makeForecastFrameSvg(date, cells, frameClockFromTimes(timesRef.v, t), stepLabelFa(t), capsBlock, provBlock));
+      frameSvgs.push(makeForecastFrameSvg(date, cells, frameClockFromTimes(times, t), stepLabelFa(t), capsBlock, provBlock, gridStep));
     }
     if (frameSvgs.length < 3) return null;
     const encodeAt = async (density: number): Promise<ForecastGif | null> => {
@@ -277,7 +321,7 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
     const densities = [...new Set([startDensity, DENSITY_15X, DENSITY_1X])];
     for (const density of densities) {
       const out = await encodeAt(density);
-      if (out) return out;
+      if (out) return { ...out, gridStep };
     }
     return null;
   } catch {

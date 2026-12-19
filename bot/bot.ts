@@ -1155,6 +1155,11 @@ export interface DailyBotState {
   /** کلید آخرین ارسال گیف پیش‌بینی ۲۴ساعتهٔ بارش — نقشهٔ رادار هواشناسی که کاربر می‌خواهد
    *  (بازگشت ۲ دسامبر: «نقشه ای که رادار هواشناسی رو نشون میداد حذف کردی») — ضدتکرار مستقل */
   lastForecastMapKey?: string;
+  /** کلید ارسالِ یک‌بارهٔ رادار پشتیبان RainViewer در همین اسلات (۲۰ دسامبر): گیف
+   *  «رادار بارشی» خالی می‌ماند وقتی سهمیهٔ Open-Meteo در IP رانر تمام است؛ پشتیبان فقط
+   *  یک‌بار در شب می‌رود و اسلات اصلی باز می‌ماند تا چرخه‌های بعدی (رانر/IP تازه) پیش‌بینی
+   *  عددی واقعی را برسانند — ضداسپمِ «هر ۱۰ دقیقه یک رادار خالی». */
+  lastRadarFallbackKey?: string;
   /** احادیث استفاده‌شده — هرگز هرس نمی‌شود؛ ضدتکرار مطلق حتی پس از ری‌استارت (کامیت ریپو) */
   usedHadiths: Record<string, HadithUsage>;
   /** نشانگر چرخش چهارده معصوم ۰..۱۳ — انتخاب متعادل */
@@ -1304,6 +1309,19 @@ export function trimDailyState(d: DailyBotState): void {
     const sorted = keys.sort((a, b) => (d.usedImages[a]?.dateKey || '').localeCompare(d.usedImages[b]?.dateKey || ''));
     for (const k of sorted.slice(0, keys.length - DAILY_IMAGES_CAP)) delete d.usedImages[k];
   }
+}
+
+/** تصمیم اسلات نقشهٔ بارش (۲۰ دسامبر — «رادار بارشی هیچی نمایش نمیده!») — خالص:
+ *  - 'none'          اسلات هنوز نرسیده/بسته شده — کاری نکن
+ *  - 'primary'       پیش‌بینی عددی ساخته شده — ارسال و «بستن» اسلات
+ *  - 'fallback'      عددی نیامده و پشتیبان امشب هنوز نرفته — رادار RainViewer یک‌بار
+ *  - 'skip-fallback' پشتیبان امشب رفته — چیزی نفرست؛ اسلات باز می‌ماند تا چرخهٔ بعد
+ *                    (رانر/IP تازه) پیش‌بینی عددی را برساند
+ *  خالص تست‌پذیر — رفتارِ «یک پشتیبان در شب + اسلاتِ باز» همین‌جا قفل می‌شود. */
+export function forecastMapAction(slotKey: string | null, haveForecast: boolean, lastRadarFallback: string | undefined): 'none' | 'primary' | 'fallback' | 'skip-fallback' {
+  if (!slotKey) return 'none';
+  if (haveForecast) return 'primary';
+  return lastRadarFallback === slotKey ? 'skip-fallback' : 'fallback';
 }
 
 /** اجزای زمان یک منطقهٔ زمانی دلخواه — نسخهٔ پارامتری tehranParts */
@@ -5721,16 +5739,25 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       // پشتیبان ۱۳ دسامبر: سهمیهٔ روزانهٔ Open-Meteo در IP مشترک رانرها تمام می‌شود و
       // نقشهٔ رادار ۶ روز حذف شده بود. اگر مدل عددی نیامد، رادار واقعی RainViewer می‌آید —
       // رادار حذف نمی‌شود؛ فقط منبع داده عوض می‌شود و کپشن صادقانه همان را می‌گوید.
+      // ۲۰ دسامبر — «رادار بارشی هیچی نمایش نمیده!»: پشتیبانِ RainViewer روی خاک ایران
+      // پوشش راداری تقریباً ندارد = نقشهٔ خالی؛ و چون اسلات را «انجام‌شده» علامت می‌زد،
+      // دیگر هیچ تلاشی برای گیف واقعی در همان شب نمی‌ماند. اکنون: پشتیبان فقط «یک‌بار»
+      // در شب می‌رود (lastRadarFallbackKey) و اسلات اصلی باز می‌ماند — هر چرخهٔ ~۱۰دقیقه‌ای
+      // رانر (و IP) تازه‌ای دارد، پس پیش‌بینی عددیِ اصلی تقریباً همیشه همان شب می‌رسد.
       let fcViaRadar = false;
       let fcRadarClearSky = false;
       if (!fc) {
-        // تایپ جدا برای رادار — RadarGif (با clearSky) به متغیر ForecastGif نمی‌نشیند
-        const rf = await fetchRadarGif(rainDate).catch(() => null);
-        fcViaRadar = !!rf;
-        fcRadarClearSky = Boolean(rf?.clearSky);
-        if (rf) {
-          fc = rf;
-          console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد');
+        if (forecastMapAction(fcRainKey, false, daily.lastRadarFallbackKey) === 'skip-fallback') {
+          console.log('ℹ️ رادار پشتیبان امشب رفته — پیش‌بینی عددی در همین چرخه دوباره تلاش می‌کند (اسلات باز است، رانر/IP تازه)');
+        } else {
+          // تایپ جدا برای رادار — RadarGif (با clearSky) به متغیر ForecastGif نمی‌نشیند
+          const rf = await fetchRadarGif(rainDate).catch(() => null);
+          fcViaRadar = !!rf;
+          fcRadarClearSky = Boolean(rf?.clearSky);
+          if (rf) {
+            fc = rf;
+            console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد (فقط همین یک‌بار امشب)');
+          }
         }
       }
       if (fc) {
@@ -5738,8 +5765,10 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         // ۱۴ دسامبر — آسمان صاف صادقانه: همهٔ فریم‌های رادار بدون بارش → کپشن می‌گوید؛
         // کاربر رادار را «خالی» دید و شکست تصویر پنداشت — خالی‌بودنِ هوا می‌ماند اما خود-
         // توضیح می‌شود. پیش‌بینی عددی همچنان بارش خود را نشان می‌دهد.
+        // ۲۰ دسامبر — کپشن پشتیبان محدودیتِ پوشش را صادقانه می‌گوید تا «خالی» با شکست
+        // تصویر اشتباه نشود.
         const cap = fcViaRadar
-          ? (fcRadarClearSky ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)' : 'رادار بارشی ایران — پشتیبان RainViewer')
+          ? (fcRadarClearSky ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)' : 'رادار بارشی ایران — پشتیبان RainViewer\nپوشش راداری خاک ایران در این منبع محدود است؛ پیش‌بینی ساعتی همان شب دوباره می‌آید')
           : 'پیش‌بینی ساعتی بارش — داده: Open-Meteo';
         for (const t of CFG.targets) {
           // ممیزی ۲۷ نوامبر — «open meteo» از تصویر حذف شد (خواستهٔ کاربر برای تصاویر
@@ -5750,13 +5779,16 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         }
         if (fcOk) {
           await mirrorEitaaFile(fc.gif, 'raadban-iran-forecast.gif', cap, 'image/gif'); // آینهٔ ایتا
-          daily.lastForecastMapKey = fcRainKey;
-          console.log(`✅ گیف ${fcViaRadar ? 'رادار پشتیبان' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}`);
+          // ۲۰ دسامبر: فقط موفقیتِ «پیش‌بینی عددی» اسلات را می‌بندد؛ پشتیبان کلید خودش را
+          // می‌گیرد (یک‌بار در شب) و اسلات باز می‌ماند تا گیف اصلی برسد.
+          if (fcViaRadar) daily.lastRadarFallbackKey = fcRainKey;
+          else daily.lastForecastMapKey = fcRainKey;
+          console.log(`✅ گیف ${fcViaRadar ? 'رادار پشتیبان' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}${!fcViaRadar && fc.gridStep ? ` (گرید ${fc.gridStep}°)` : ''}`);
         } else {
           console.warn('⚠️ گیف پیش‌بینی به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
         }
       } else {
-        console.warn('⚠️ neither forecast nor radar GIF — کارت‌های شهرها مستقل رفته‌اند');
+        console.warn('⚠️ neither forecast nor radar GIF — کارت‌های شهرها مستقل رفته‌اند؛ اسلات باز می‌ماند و چرخهٔ بعد (رانر/IP تازه) دوباره تلاش می‌کند');
       }
       trimDailyState(daily);
     }

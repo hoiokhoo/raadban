@@ -840,5 +840,14 @@
   "language": "en",
   "region": "بین‌الملل",
   "priority": "عادی"
+ },
+ {
+  "name": "DNE Africa",
+  "platform": "rss",
+  "identifier": "https://africa.dailynewsegypt.com/feed/",
+  "url": "https://africa.dailynewsegypt.com",
+  "language": "en",
+  "region": "بین‌الملل",
+  "priority": "عادی"
  }
 ]

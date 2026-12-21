@@ -36,11 +36,30 @@ import {
   enToFaDigits,
   baleApi,
   parseFeed,
+  parseTelegramPage,
+  fetchTweetTimeline,
+  readTweetAccounts,
+  chainCall,
   type BotSource,
   type BotItem,
 } from './bot';
 import { mergeSimilarItems, tokensFa, strongAnchors, isDuplicateText, type HourlyItem } from './hourly';
 import { importanceScore, jaccardSimilarity } from './news-intake';
+import {
+  lineKeyOf,
+  conceptOf,
+  lexicalSimOf,
+  newNewsLine,
+  recordLineMember,
+  lineShortlist,
+  trimLines,
+  topNewsLines,
+  buildLineMatchPrompt,
+  parseLineMatch,
+  buildNewsLinesSection,
+  type NewsLine,
+  type LineMember,
+} from './newsline';
 
 // ---------- پیکربندی از محیط (دکمه‌ها در docs/dec8-research-prompt.md) ----------
 
@@ -83,6 +102,17 @@ export const RESEARCH_CFG = {
   provenanceOnly: process.env.RESEARCH_PROVENANCE_ONLY === '1',
   /** سقف منابعِ بررسی‌شده در هر اجرا — فقط برای آزمایش محلی (۰ = همه) */
   maxFetchSources: envInt('RESEARCH_MAX_FETCH_SOURCES', 0, 0, 500),
+  // ── خط خبری مفهومی (خواستهٔ ۲۲ دسامبر) — RESEARCH_NEWSLINE=0 خاموش می‌کند ──
+  newsline: process.env.RESEARCH_NEWSLINE !== '0',
+  /** سقف فراخوانی مدل تطبیق مفهومی در هر اجرا — سد هزینه */
+  newslineAiCap: envInt('RESEARCH_NEWSLINE_AI_CAP', 4, 0, 20),
+  /** آستانهٔ اهمیت داستان برای ورود به داوری مفهومی (خطوط فقط برای خبرهای مهم می‌سازیم) */
+  newslineImportanceMin: envInt('RESEARCH_NEWSLINE_IMPORTANCE_MIN', 40, 0, 100),
+  /** پنجرهٔ اتصال عضوهای تازه به خط (ساعت) — بازتر از پنجرهٔ ردیابی */
+  newslineJoinWindowHours: envInt('RESEARCH_NEWSLINE_JOIN_WINDOW_HOURS', 96, 6, 480),
+  // ── کشف منابع سوشال (خواستهٔ ۲۲ دسامبر: توییتر/تروث‌سوشال/کانال‌های تلگرامی) ──
+  /** سقف کاوش سوشال در روز (کانال تلگرام/حساب ایکس/تروث) */
+  socialProbes: envInt('RESEARCH_SOCIAL_PROBES', 8, 0, 30),
 };
 
 // ---------- مدل دادهٔ پایدار (research.json روی شاخهٔ research-state) ----------
@@ -115,6 +145,10 @@ export interface ResearchStory {
   scoredAt?: string;
   /** منابعی که در کارنامهٔ این داستان حساب شده‌اند — دنباله‌روهای تازه فقط یک‌بار می‌شمارند */
   scoredSources?: string[];
+  /** کلید خط خبری مفهومی که این داستان عضو آن است (خواستهٔ ۲۲ دسامبر) */
+  lineOf?: string;
+  /** آخرین تلاش داوری مفهومی — پسخوردِ ≥۶ ساعت بین تلاش‌ها */
+  lineTriedAt?: string;
 }
 
 /** کارنامهٔ یک منبع در نقش «گوینده/دنباله‌رو» */
@@ -135,6 +169,10 @@ export interface SourceScore {
 export interface Candidate {
   name: string;
   domain: string | null;
+  /** پلتفرم منبع — rss (پیش‌فرض/دامنه‌محور) یا سوشال: telegram/twitter/truthsocial */
+  platform?: 'rss' | 'telegram' | 'twitter' | 'truthsocial';
+  /** شناسهٔ سوشال (تلگرام: نام کانال؛ ایکس/تروث: هندل بدون @) — برای دامنه‌ای‌ها null */
+  handle?: string | null;
   language: string;
   region?: string;
   feedUrl: string | null;
@@ -166,6 +204,8 @@ export interface StatsDay {
 export interface ResearchState {
   version: 1;
   stories: Record<string, ResearchStory>;
+  /** خطوط خبری مفهومی — «مفهوم یکسان با ویرایش» (خواستهٔ ۲۲ دسامبر) */
+  lines: Record<string, NewsLine>;
   scores: Record<string, SourceScore>;
   candidates: Record<string, Candidate>;
   promotedLog: Array<{ at: string; name: string; domain: string | null; evidence: string }>;
@@ -177,7 +217,7 @@ export interface ResearchState {
 }
 
 export function emptyResearchState(): ResearchState {
-  return { version: 1, stories: {}, scores: {}, candidates: {}, promotedLog: [], statsHistory: [], metaCursor: 0 };
+  return { version: 1, stories: {}, lines: {}, scores: {}, candidates: {}, promotedLog: [], statsHistory: [], metaCursor: 0 };
 }
 
 // ---------- ثبت ارجاعی — «به نقل از…» (خالص) ----------
@@ -457,7 +497,64 @@ export function reassignFirstSource(
   scores[newFirst].lastFirstAt = nowIso;
 }
 
-// ---------- کلید داستان + یافتن داستانِ موجود (خالص) ----------
+// ---------- ارجاع‌یابی سوشال — کانال تلگرام / حساب ایکس / تروث‌سوشال (خالص) ----------
+
+/** ارجاع سوشالِ کاویده از متن خبر — خواستهٔ ۲۲ دسامبر: سرشاخه‌های توییتر/تروث‌سوشال/
+ *  کانال‌های تلگرامی از دل خودِ اخبار و پیوندهایشان استخراج شوند */
+export interface SocialRef {
+  platform: 'telegram' | 'twitter' | 'truthsocial';
+  /** شناسهٔ پاک — کانال تلگرام / هندل ایکس و تروث بدون @ */
+  handle: string;
+  /** مسیر یافتن: پیوند مستقیم یا اشارهٔ متنی */
+  via: 'link' | 'mention';
+}
+
+/** مسیرهای غیرکانالی t.me — پیشوندِ s (پیش‌نمایش)، joinchat، share و… هرگز کانال نیستند */
+const TG_LINK_PATH_BLOCK = new Set(['s', 'joinchat', 'share', 'addstickers', 'addemoji', 'login', 'proxy', 'socks', 'vpn', 'iv', 'addtheme']);
+/** مسیرهای غیرحسابی x/twitter — intent/hashtag/search و… حساب نیستند */
+const TW_LINK_PATH_BLOCK = new Set(['i', 'intent', 'search', 'hashtag', 'explore', 'share', 'home', 'login', 'signup', 'settings', 'messages', 'compose', 'notifications']);
+
+const TG_LINK_RE = /(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)\/([A-Za-z0-9_]{3,32})\b/g;
+const TW_LINK_RE = /(?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/([A-Za-z0-9_]{2,15})\b/g;
+const TS_LINK_RE = /(?:https?:\/\/)?(?:www\.)?truthsocial\.com\/(?:users\/)?@?([A-Za-z0-9_.-]{2,30})\b/g;
+
+/** اشاره‌های متنی: «@X در تلگرام» → تلگرام؛ «کانال تلگرامی @X» → تلگرام؛ «@X در توییتر/ایکس»
+ *  → ایکس؛ «@X در تروث‌سوشال» → تروث. هندلِ لاتین لازم است (خالص) */
+const TG_MENTION_RE = /@([A-Za-z][A-Za-z0-9_]{2,14})[\s\u200c]*(?:در|تو)?[\s\u200c]*(?:تلگرام)/g;
+const TG_MENTION_RE2 = /کانال[\s\u200c]*تلگرام[\s\u200c]*ی?[\s\u200c]*@?([A-Za-z][A-Za-z0-9_]{2,14})/g;
+const TW_MENTION_RE = /@([A-Za-z][A-Za-z0-9_]{2,14})[\s\u200c]*(?:در|تو)?[\s\u200c]*(?:توییتر|توئیتر|ایکس|twitter)/gi;
+const TS_MENTION_RE = /@([A-Za-z][A-Za-z0-9_]{2,14})[\s\u200c]*(?:در|تو)?[\s\u200c]*(?:تروث[\s\u200c]*سوشال|truth[\s]*social)/gi;
+
+/** استخراج همهٔ ارجاع‌های سوشال از متن — پیوندها + اشاره‌های متنیِ بدون‌ابهام؛
+ *  اشاره‌های @ لاتینِ بدون زمینه (تلگرام/ایکس) نادیده می‌مانند (نویز). خالص. */
+export function extractSocialRefs(text: string): SocialRef[] {
+  const out: SocialRef[] = [];
+  const seen = new Set<string>();
+  const push = (platform: SocialRef['platform'], handle: string, via: SocialRef['via']) => {
+    const h = (handle || '').toLowerCase();
+    if (!h) return;
+    const k = `${platform}:${h}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ platform, handle: h, via });
+  };
+  const t = (text || '').replace(/[\u200f\u200e]/g, ' ');
+  for (const m of t.matchAll(TG_LINK_RE)) {
+    if (TG_LINK_PATH_BLOCK.has(m[1].toLowerCase())) continue;
+    push('telegram', m[1], 'link');
+  }
+  for (const m of t.matchAll(TW_LINK_RE)) {
+    if (TW_LINK_PATH_BLOCK.has(m[1].toLowerCase())) continue;
+    push('twitter', m[1], 'link');
+  }
+  for (const m of t.matchAll(TS_LINK_RE)) push('truthsocial', m[1], 'link');
+  for (const re of [TG_MENTION_RE, TG_MENTION_RE2]) {
+    for (const m of t.matchAll(re)) push('telegram', m[1], 'mention');
+  }
+  for (const m of t.matchAll(TW_MENTION_RE)) push('twitter', m[1], 'mention');
+  for (const m of t.matchAll(TS_MENTION_RE)) push('truthsocial', m[1], 'mention');
+  return out;
+}
 
 /** کلید پایدار داستان — همان titleKey ربات (هش عنوانِ نرمال‌شده) */
 export function storyKeyOf(text: string): string {
@@ -694,6 +791,69 @@ export const SEED_SOURCES: SeedSource[] = [
   { name: 'سیدنی مورنینگ هرالد', domain: 'smh.com.au', language: 'en', region: 'استرالیا', kind: 'سایت خبری' },
 ];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// بذرهای سوشال — خواستهٔ کاربر ۲۲ دسامبر ۲۰۲۶: «بازم بگردی و منابع جدید از توییتر و
+// تروث سوشال و کانال‌های تلگرامی معروف و پر مخاطب رو هم پیدا و اضافه کنی».
+//
+// کانال‌های تلگرام: همگی با پروبِ واقعی t.me/s/<id> در ۲۲ دسامبر ۲۰۲۶ آزموده و تأیید شدند
+// (عمومی + قابل‌دریافت؛ نام دقیق از عنوان صفحه). حساب‌های ایکس: هندل‌های خبرسازانِ سرشناس —
+// سندیکاسیون ایکس از IP دیتاسنتر سهمیهٔ تنگ دارد؛ پروب ۴۲۹ = «نامعلوم» نه «خراب» و
+// هر روز دوباره آزموده می‌شود (۴۲۹ شمارندهٔ شکست نمی‌گیرد). تروث‌سوشال: آرشیو عمومی فقط
+// ترامپ را دارد و او از پیش در چرخهٔ توییت ربات (bot/tweets.json) هست — نامزد سوشالِ تروثِ دیگری
+// صادقانه «بدون فید عمومی» می‌ماند و هرگز ساختگی ارتقا نمی‌گیرد.
+// ارتقا همان پنج شرط با شواهد واقعی (ارجاع/جست‌وجو/نخست‌گویی بیرونی) + آستانهٔ بذر ≥۶.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface SocialSeed {
+  platform: 'telegram' | 'twitter' | 'truthsocial';
+  /** کانال تلگرام / هندل ایکس و تروث بدون @ */
+  handle: string;
+  name: string;
+  language: 'fa' | 'en' | 'ar' | 'tr' | 'fr';
+  region: string;
+  kind: string;
+  /** مخاطب/شهرت — فقط یادداشتِ شفافیت بذر */
+  audience?: string;
+}
+
+export const SOCIAL_SEEDS: SocialSeed[] = [
+  // ── کانال‌های تلگرامی ایرانی (پروب‌شده ۲۲ دسامبر ۲۰۲۶ — همهٔ ۱۳ عمومی و فعال) ──
+  { platform: 'telegram', handle: 'mehrnews', name: 'خبرگزاری مهر (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری', audience: '۳۵۲هزار مشترک' },
+  { platform: 'telegram', handle: 'irna_1313', name: 'ایرنا (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری' },
+  { platform: 'telegram', handle: 'Irna_en', name: 'IRNA English (Telegram)', language: 'en', region: 'ایران', kind: 'کانال خبرگزاری' },
+  { platform: 'telegram', handle: 'isna94', name: 'ایسنا (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری', audience: '۱۲۴هزار مشترک' },
+  { platform: 'telegram', handle: 'khabaronline_ir', name: 'خبرآنلاین (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری' },
+  { platform: 'telegram', handle: 'farsna', name: 'خبرگزاری فارس (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری' },
+  { platform: 'telegram', handle: 'mashreghnews', name: 'خبرگزاری مشرق (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال خبرگزاری' },
+  { platform: 'telegram', handle: 'tabnakonline', name: 'تابناک (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال سایت خبری' },
+  { platform: 'telegram', handle: 'entekhab_ir', name: 'انتخاب (کانال تلگرام)', language: 'fa', region: 'ایران', kind: 'کانال سایت خبری' },
+  // ── کانال‌های تلگرامی بین‌المللی معروف و پر مخاطب (پروب‌شده) ──
+  { platform: 'telegram', handle: 'BBCPersian', name: 'بی‌بی‌سی فارسی (کانال تلگرام)', language: 'fa', region: 'بین‌الملل', kind: 'کانال شبکهٔ خبری' },
+  { platform: 'telegram', handle: 'AjaNews', name: 'قناة الجزيرة (کانال تلگرام)', language: 'ar', region: 'قطر', kind: 'کانال شبکهٔ خبری' },
+  { platform: 'telegram', handle: 'anadoluajansi', name: 'آناتولی (کانال تلگرام)', language: 'tr', region: 'ترکیه', kind: 'کانال خبرگزاری', audience: '۲۱هزار مشترک' },
+  { platform: 'telegram', handle: 'France24', name: 'فرانس۲۴ (کانال تلگرام)', language: 'fr', region: 'فرانسه', kind: 'کانال شبکهٔ خبری' },
+  { platform: 'telegram', handle: 'Bloomberg', name: 'بلومبرگ (کانال تلگرام)', language: 'en', region: 'آمریکا', kind: 'کانال شبکهٔ خبری' },
+  // ── حساب‌های ایکسِ خبرسازان سرشناس — هندل‌های رسمی مشهور؛ پروب روزانه در رانر (۴۲۹ = نامعلوم) ──
+  { platform: 'twitter', handle: 'Reuters', name: 'رویترز (ایکس)', language: 'en', region: 'بین‌الملل', kind: 'حساب ایکس خبرگزاری' },
+  { platform: 'twitter', handle: 'AP', name: 'آسوشیتدپرس (ایکس)', language: 'en', region: 'آمریکا', kind: 'حساب ایکس خبرگزاری' },
+  { platform: 'twitter', handle: 'cnnbrk', name: 'سی‌ان‌آن فوری (ایکس)', language: 'en', region: 'آمریکا', kind: 'حساب ایکس خبری', audience: '۶۰میلیون دنبال‌کننده' },
+  { platform: 'twitter', handle: 'BBCBreaking', name: 'بی‌بی‌سی فوری (ایکس)', language: 'en', region: 'بریتانیا', kind: 'حساب ایکس خبری' },
+  { platform: 'twitter', handle: 'nytimes', name: 'نیویورک‌تایمز (ایکس)', language: 'en', region: 'آمریکا', kind: 'حساب ایکس روزنامه' },
+  { platform: 'twitter', handle: 'wsj', name: 'وال‌استریت‌ژورنال (ایکس)', language: 'en', region: 'آمریکا', kind: 'حساب ایکس روزنامه' },
+  { platform: 'twitter', handle: 'AJEnglish', name: 'الجزیره انگلیسی (ایکس)', language: 'en', region: 'قطر', kind: 'حساب ایکس شبکهٔ خبری' },
+  { platform: 'twitter', handle: 'AFP', name: 'فرانس‌پرس (ایکس)', language: 'en', region: 'فرانسه', kind: 'حساب ایکس خبرگزاری' },
+  { platform: 'twitter', handle: 'IranIntl', name: 'ایران اینترنشنال (ایکس)', language: 'en', region: 'بین‌الملل', kind: 'حساب ایکس شبکهٔ خبری' },
+  { platform: 'twitter', handle: 'BBCPersian', name: 'بی‌بی‌سی فارسی (ایکس)', language: 'fa', region: 'بین‌الملل', kind: 'حساب ایکس شبکهٔ خبری' },
+];
+
+/** نام نمایشی سوشال از هندل/پلتفرم — برای نامزدهای خودجوش (خالص) */
+export function socialDisplayName(platform: 'telegram' | 'twitter' | 'truthsocial', handle: string): string {
+  const h = (handle || '').trim();
+  if (platform === 'telegram') return `@${h} (کانال تلگرام)`;
+  if (platform === 'twitter') return `@${h} (ایکس)`;
+  return `@${h} (تروث‌سوشال)`;
+}
+
 /** پارس خوراک جست‌وجوی گوگل‌نیوز — <source url="https://domain">Name</source> در هر آیتم؛
  *  پسوند « - نام رسانه» از عنوان کنده می‌شود تا شباهت‌سنجی تمیز بماند */
 export function parseGoogleNewsXml(xml: string, maxItems = 30): NewsSearchHit[] {
@@ -803,6 +963,44 @@ export async function probeDomainFeed(domain: string): Promise<{ feedUrl: string
   return { feedUrl: null };
 }
 
+/** کاوش سلامت نامزد سوشال (خواستهٔ ۲۲ دسامبر) — تلگرام: صفحهٔ عمومی t.me/s/؛
+ *  ایکس: سندیکاسیون عمومی (۴۲۹ = «نامعلوم» — سهمیهٔ IP است نه فید خراب؛ فردا دوباره)؛
+ *  تروث: آرشیو عمومی فقط ترامپ را دارد — دیگران صادقانه بی‌فید می‌مانند (هیچ ساختگی) */
+export async function probeSocialCandidate(c: Candidate): Promise<void> {
+  const handle = (c.handle || '').replace(/^@/, '').toLowerCase().trim();
+  if (!handle) return;
+  if (c.platform === 'telegram') {
+    const res = await httpGet(`https://t.me/s/${handle}`, 10_000, 'text/html,application/xhtml+xml');
+    if (res.ok && parseTelegramPage(res.text).some((p) => (p.text || '').trim().length >= 25)) {
+      c.feedOk = true;
+      c.feedFails = 0;
+    } else {
+      c.feedFails = (c.feedFails ?? 0) + 1;
+    }
+    return;
+  }
+  if (c.platform === 'twitter') {
+    const r = await fetchTweetTimeline(handle, 15_000);
+    if (r.ok && r.tweets.length > 0) {
+      c.feedOk = true;
+      c.feedFails = 0;
+    } else if (r.rateLimited) {
+      // ۴۲۹ سهمیهٔ IP — نامعلوم: نه سالم نه خراب؛ شمارندهٔ شکست نمی‌گیرد تا فردا دوباره آزموده شود
+      if (!c.note?.includes('۴۲۹')) c.note = `${c.note ?? ''} · پروب ۴۲۹ (سهمیهٔ IP — دوباره آزموده می‌شود)`.trim();
+    } else {
+      c.feedFails = (c.feedFails ?? 0) + 1;
+    }
+    return;
+  }
+  if (c.platform === 'truthsocial') {
+    if (handle !== 'realdonaldtrump') {
+      c.note = 'تروث‌سوشال: آرشیو عمومی فقط ترامپ را دارد — بی‌فید عمومی (هیچ ساختگی)';
+    } else {
+      c.note = 'ترامپ از پیش در چرخهٔ توییت ربات (tweets.json) هست — تکراری';
+    }
+  }
+}
+
 // ---------- نامزد: امتیاز، ارتقا، رد (خالص) ----------
 
 /** امتیاز شواهد نامزد — ارجاع×۳ + جست‌وجو×۲ + نخست‌گوییِ بیرونی×۴ */
@@ -823,7 +1021,9 @@ export function daysObservedOf(c: Candidate, now: number): number {
  *  تجمیع‌گرها هرگز ارتقا نمی‌گیرند حتی اگر نامزدِ قدیمی باشند (پادبندِ ارتقا) */
 export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number; minScoreSeeded?: number }): boolean {
   if (c.status !== 'observing') return false;
-  if (!c.feedUrl || !c.feedOk) return false;
+  // سوشال (۲۲ دسامبر): فید = خودِ پلتفرم (t.me/s/ یا سندیکاسیون) — feedUrl ندارد؛ فقط feedOk آزموده‌شده لازم است
+  const isSocial = !!c.platform && c.platform !== 'rss';
+  if (isSocial ? !c.feedOk : (!c.feedUrl || !c.feedOk)) return false;
   if (isAggregatorDomain(c.domain)) return false;
   if (opts.totalSources + opts.promotedToday >= opts.maxSources) return false;
   if (opts.promotedToday >= opts.perDay) return false;
@@ -858,9 +1058,32 @@ export function regionGuessOf(domain: string | null, name: string): string {
   return 'بین‌الملل';
 }
 
-/** ساخت مدخل منبع ربات از نامزدِ ارتقایافته — فقط append می‌شود، هرگز دست‌کاری نه */
+/** ساخت مدخل منبع ربات از نامزدِ ارتقایافته — فقط append می‌شود، هرگز دست‌کاری نه.
+ *  سوشال: تلگرام → شناسه کانال (t.me/s/)؛ ایکس/تروث → هندل (سندیکاسیون/آرشیو) (خالص) */
 export function buildPromotedSource(c: Candidate): BotSource {
-  const name = (c.name || c.domain || 'منبع جدید').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const name = (c.name || c.handle || c.domain || 'منبع جدید').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const langOk = (l: string): string => ['fa', 'en', 'ar', 'he', 'tr', 'fr'].includes(l) ? l : 'en';
+  if (c.platform === 'telegram' && c.handle) {
+    return {
+      name, platform: 'telegram', identifier: c.handle,
+      url: `https://t.me/${c.handle}`, language: langOk(c.language),
+      region: c.region || regionGuessOf(null, name), priority: 'عادی',
+    };
+  }
+  if (c.platform === 'twitter' && c.handle) {
+    return {
+      name, platform: 'twitter', identifier: c.handle.toLowerCase(),
+      url: `https://x.com/${c.handle}`, language: langOk(c.language),
+      region: c.region || regionGuessOf(null, name), priority: 'عادی',
+    };
+  }
+  if (c.platform === 'truthsocial' && c.handle) {
+    return {
+      name, platform: 'truthsocial', identifier: c.handle.toLowerCase(),
+      url: `https://truthsocial.com/@${c.handle}`, language: langOk(c.language),
+      region: c.region || regionGuessOf(null, name), priority: 'عادی',
+    };
+  }
   return {
     name,
     platform: 'rss',
@@ -872,8 +1095,9 @@ export function buildPromotedSource(c: Candidate): BotSource {
   };
 }
 
-/** آیا این نامزد از پیش در منابع ربات هست؟ — تطبیق نام/شناسه/دامنه (خالص) */
-export function isKnownSource(existing: BotSource[], cand: { name: string; domain: string | null; feedUrl: string | null }): boolean {
+/** آیا این نامزد از پیش در منابع ربات هست؟ — تطبیق نام/شناسه/دامنه (خالص)؛
+ *  سوشال: تطبیق پلتفرم + هندل هم (کانال تلگرام/حساب ایکسِ تکراری نمی‌نشیند) */
+export function isKnownSource(existing: BotSource[], cand: { name: string; domain: string | null; feedUrl: string | null; platform?: string; handle?: string | null }): boolean {
   const norm = (s: string) => (s || '').toLowerCase().replace(/[\s\u200c_-]+/g, '');
   const candName = norm(cand.name);
   const candDomain = (cand.domain || '').toLowerCase();
@@ -883,6 +1107,9 @@ export function isKnownSource(existing: BotSource[], cand: { name: string; domai
   };
   for (const s of existing) {
     if (candName.length >= 3 && norm(s.name) === candName) return true;
+    // سوشال — تطبیق پلتفرم + شناسه (هندل)
+    if (cand.platform && cand.handle && s.platform === cand.platform
+      && (s.identifier || '').toLowerCase().replace(/^@/, '').trim() === cand.handle.toLowerCase()) return true;
     // دامنهٔ هم شناسه و هم صفحهٔ اصلی بررسی می‌شود (شناسه گاهی پروکسی گوگل‌نیوز است و
     // دامنهٔ واقعی ناشر فقط در url می‌نشیند)
     if (candDomain && [s.identifier, s.url].some((u) => domainOf(u || '') === candDomain)) return true;
@@ -944,17 +1171,30 @@ export function candidateKeyOf(domain: string | null, name: string): string {
   return 'n:' + (name || '').toLowerCase().replace(/[\s\u200c_-]+/g, '').slice(0, 48);
 }
 
-/** ثبت شاهد روی نامزد — جهش درون state؛ خالص */
+/** کلید یکتای نامزد سوشال — پلتفرم + هندل (خالص) */
+export function socialCandidateKey(platform: 'telegram' | 'twitter' | 'truthsocial', handle: string): string {
+  const prefix = platform === 'telegram' ? 'tg' : platform === 'twitter' ? 'tw' : 'ts';
+  return `${prefix}:${(handle || '').toLowerCase().replace(/^@/, '').trim()}`;
+}
+
+/** ثبت شاهد روی نامزد — جهش درون state؛ خالص. پلتفرم/هندل سوشال هم پذیرفته می‌شود
+ *  (نامزد سوشال دامنه ندارد — کلیدش tg:/tw:/ts: هندل است) */
 export function addCandidateEvidence(
   state: ResearchState,
-  input: { name: string; domain: string | null; language: string; region?: string; kind: 'attrib' | 'search' | 'externalFirst'; nowIso: string },
+  input: { name: string; domain: string | null; language: string; region?: string; kind: 'attrib' | 'search' | 'externalFirst'; nowIso: string;
+    platform?: 'telegram' | 'twitter' | 'truthsocial'; handle?: string | null },
 ): Candidate {
-  const key = candidateKeyOf(input.domain, input.name);
+  const isSocial = !!input.platform && !!input.handle;
+  const key = isSocial
+    ? socialCandidateKey(input.platform!, input.handle!)
+    : candidateKeyOf(input.domain, input.name);
   let c = state.candidates[key];
   if (!c) {
     c = {
       name: input.name.slice(0, 60),
       domain: input.domain,
+      platform: input.platform ?? 'rss',
+      handle: isSocial ? input.handle!.toLowerCase() : null,
       language: input.language || 'en',
       region: input.region,
       feedUrl: null,
@@ -1001,6 +1241,48 @@ export function seedCandidates(state: ResearchState, seeds: SeedSource[], existi
       status: 'observing',
       seeded: true,
       note: `بذر فهرست‌شده (${s.kind})`,
+    };
+    added += 1;
+  }
+  return added;
+}
+
+/** بذرهای سوشال در صف نامزدها — خواستهٔ ۲۲ دسامبر. خالص و ایدمپوتنت:
+ *  بذرِ سوشال که (۱) منبعِ ربات نباشد (تطبیق پلتفرم+هندل)، (۲) در چرخهٔ توییت ربات
+ *  (tweets.json — افراد/مقامات) نباشد و (۳) نامزدِ موجود نباشد → نامزدِ زیرنظر می‌شود
+ *  (feedOk=false — آزمایش واقعی در رانر؛ پادبند کامل). برمی‌گرداند: تعداد تازه */
+export function seedSocialCandidates(
+  state: ResearchState,
+  seeds: SocialSeed[],
+  existingSocial: Set<string>, // کلیدهای «platform:handle» منابعِ فعلی ربات
+  existingTwitterAccounts: Set<string>, // هندل‌های tweets.json (+ truth/handle)
+  nowIso: string,
+): number {
+  let added = 0;
+  for (const s of seeds) {
+    const handle = (s.handle || '').toLowerCase().replace(/^@/, '').trim();
+    if (!handle) continue;
+    if (existingSocial.has(`${s.platform}:${handle}`)) continue; // از پیش منبع ربات است
+    if (existingTwitterAccounts.has(handle)) continue; // از پیش در چرخهٔ توییت ربات هست
+    const key = socialCandidateKey(s.platform, handle);
+    if (state.candidates[key]) continue; // از پیش نامزد است — دست‌نخورده
+    state.candidates[key] = {
+      name: s.name.slice(0, 60),
+      domain: null,
+      platform: s.platform,
+      handle,
+      language: s.language,
+      region: s.region,
+      feedUrl: null,
+      feedOk: false,
+      attribCredited: 0,
+      searchHits: 0,
+      externalFirsts: 0,
+      firstSpottedAt: nowIso,
+      lastEvidenceAt: nowIso,
+      status: 'observing',
+      seeded: true,
+      note: `بذر سوشال فهرست‌شده (${s.kind})${s.audience ? ` — ${s.audience}` : ''}`,
     };
     added += 1;
   }
@@ -1054,6 +1336,10 @@ export function buildReportMarkdown(input: {
   promotedToday: Array<{ name: string; domain: string | null; evidence: string }>;
   observingTop: Array<{ name: string; domain: string | null; score: number; days: number; feedOk: boolean }>;
   totals: { stories: number; sources: number; candidates: number; seeded?: number };
+  /** خطوط خبری چندعضوی فعال — بخش ۴ گزارش (خواستهٔ ۲۲ دسامبر؛ اختیاری برای سازگاری) */
+  newsLines?: NewsLine[];
+  /** تعداد اتصال مفهومیِ امروز — شمار کارهای «بازنشر با ویرایشِ دستکاری‌شده» */
+  semanticJoins?: number;
 }): string {
   const L: string[] = [];
   L.push(`# 🔬 گزارش پژوهش — ${input.dateFa}`);
@@ -1104,18 +1390,23 @@ export function buildReportMarkdown(input: {
     });
   }
   L.push('');
-  L.push('## ۴) روش‌شناسی');
+  // ── بخش ۴: خطوط خبری — مفهوم یکسان با ویرایش (خواستهٔ ۲۲ دسامبر) ──
+  L.push(buildNewsLinesSection(input.newsLines ?? [], input.stats.window));
+  L.push('');
+  L.push('## ۵) روش‌شناسی');
   L.push('');
   L.push('- نخستین منبع = قدیمی‌ترین مُهر زمانِ انتشار میان منابعِ حاملِ همان داستان؛ اگر قدیمی‌ترین ناشر خودش «به نقل از X» بگوید، منشأ X است؛ خبرِ آغازشده با بیانیه/توییت شخص، به خودِ شخص نسبت داده می‌شود.');
   L.push('- داستان‌ها با خوشه‌بندی بین‌منبعی (پنجرهٔ ۴۸ ساعته، بازتر از چرخهٔ ۳ساعتهٔ ربات) شناسایی و در پنجرهٔ ۷روزهٔ آمار شمرده می‌شوند؛ آمار فقط داستان‌های چندمنبعی/ارجاع‌دار و مهم (امتیاز ≥۵۵) را می‌شمارد.');
   L.push('- جست‌وجوی گستردهٔ گوگل‌نیوز مهم‌ترین داستان‌ها را در منابع بیرونی می‌یابد: اصلاح نخستین منبع و شاهد برای کشف منابع جدید.');
   L.push('- ارتقای منبع فقط با: ≥۳ روز مشاهده، امتیاز شواهد ≥۸ (ارجاع×۳ + جست‌وجو×۲ + نخست‌گویی بیرونی×۴)، فیدِ سالمِ آزموده‌شده، نبودِ تکرار و سقف روزانه؛ افزودن فقط انتها-به-انتهاست و هیچ منبع موجود حذف/ویرایش نمی‌شود.');
   L.push('- بذر منابع شناخته‌شده (خبرگزاری‌ها/شبکه‌های خبری سراسر جهان و داخل ایران) هر روز وارد صف پژوهش می‌شوند اما هیچ‌کدام مستقیم به موتور اصلی نمی‌رود: همان شواهدِ واقعی + فیدِ سالمِ آزموده‌شده + آستانهٔ امتیاز بذر (≥۶) لازم است؛ تجمیع‌گرهای خبر (خبرفارسی/دیگران…) هرگز نامزد/ارتقا نمی‌شوند تا فقط منابع «دست اول» وارد شوند.');
+  L.push('- منابع سوشال (خواستهٔ ۲۲ دسامبر): بذرهای کانال‌های تلگرامِ معروف (۱۴ کانال پروب‌شده) و حساب‌های ایکسِ خبرسازان سرشناس + استخراج خودکار پیوندهای t.me/x.com/truthsocial و اشاره‌های «@X در توییتر/تلگرام» از متن اخبار؛ ارتقا همان پنج شرط است — تلگرام با آزمایش t.me/s/، ایکس با سندیکاسیون عمومی (۴۲۹ = نامعلوم، نه خراب؛ دوباره آزموده می‌شود)، تروث‌سوشال فقط حساب‌های دارای آرشیو عمومی (فقط ترامپ — از پیش در چرخهٔ توییت ربات هست).');
+  L.push('- خط خبری (خواستهٔ ۲۲ دسامبر): داستان‌های مهم که واژگانی یکی نمی‌شوند با داوری مفهومی مدل در یک خط جمع می‌شوند — «بازنشر با دستکاری کمی» همان خط است؛ رویداد/عدد/مکان/کنشگر متفاوت = خط جدا؛ سقف فراخوانی مدل در هر اجرا (۴) با پالایش اولیهٔ سست (ژاکارد ≥۰٫۰۸ یا لنگر مشترک).');
   return L.join('\n');
 }
 
 /** خلاصهٔ فشرده برای چت مدیر — حداکثر ~۱۲ خط (خالص) */
-export function buildNotifyText(input: { dateFa: string; stats: { tracked: number; rows: FirstShareRow[] }; promotedToday: Array<{ name: string; domain: string | null; evidence: string }>; observingTop: Array<{ name: string; score: number }> }): string {
+export function buildNotifyText(input: { dateFa: string; stats: { tracked: number; rows: FirstShareRow[] }; promotedToday: Array<{ name: string; domain: string | null; evidence: string }>; observingTop: Array<{ name: string; score: number }>; newsLines?: NewsLine[] }): string {
   const L: string[] = [`🔬 گزارش پژوهش — ${input.dateFa}`];
   L.push('');
   L.push(`چه کسی اول گفت؟ (${faNum(input.stats.tracked)} خبر مهم ردیابی‌شده):`);
@@ -1127,6 +1418,10 @@ export function buildNotifyText(input: { dateFa: string; stats: { tracked: numbe
     : 'امروز منبع جدیدی شرایط ارتقا نیافت.');
   if (input.observingTop.length > 0) {
     L.push(`👀 زیر نظر: ${input.observingTop.slice(0, 3).map((c) => `${c.name} (${faNum(c.score)})`).join('، ')}`);
+  }
+  if (input.newsLines && input.newsLines.length > 0) {
+    const top = input.newsLines[0];
+    L.push(`🔗 خط خبری چندشاخه: «${top.concept.slice(0, 50)}…» — ${faNum(top.members.length)} نسخه از ${faNum(new Set(top.members.map((m) => m.source)).size)} منبع`);
   }
   return L.join('\n');
 }
@@ -1140,6 +1435,7 @@ export function loadResearchState(path: string): ResearchState {
     return {
       version: 1,
       stories: raw.stories && typeof raw.stories === 'object' ? raw.stories : {},
+      lines: raw.lines && typeof raw.lines === 'object' ? raw.lines : {},
       scores: raw.scores && typeof raw.scores === 'object' ? raw.scores : {},
       candidates: raw.candidates && typeof raw.candidates === 'object' ? raw.candidates : {},
       promotedLog: Array.isArray(raw.promotedLog) ? raw.promotedLog.slice(-500) : [],
@@ -1164,10 +1460,34 @@ export function saveResearchState(path: string, s: ResearchState): void {
 function loadSources(path: string): BotSource[] {
   try {
     const arr = JSON.parse(readFileSync(path, 'utf8')) as BotSource[];
-    return (Array.isArray(arr) ? arr : []).filter((s) => s && (s.platform === 'rss' || s.platform === 'telegram') && s.identifier);
+    return (Array.isArray(arr) ? arr : []).filter((s) =>
+      s && ['rss', 'telegram', 'twitter', 'truthsocial'].includes(s.platform) && s.identifier);
   } catch {
     return [];
   }
+}
+
+/** کلیدهای سوشالِ منابعِ فعلی ربات — «platform:handle» (خالص) */
+export function existingSocialKeys(srcs: BotSource[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of srcs || []) {
+    if (!s || !['telegram', 'twitter', 'truthsocial'].includes(s.platform)) continue;
+    const h = (s.identifier || '').replace(/^@/, '').toLowerCase().trim();
+    if (h) out.add(`${s.platform}:${h}`);
+  }
+  return out;
+}
+
+/** هندل‌های چرخهٔ توییت ربات (tweets.json) — ایکس + «truth/<hendel>» برای تروث (خالص) */
+export function twitterAccountHandles(file: string): Set<string> {
+  const out = new Set<string>();
+  try {
+    for (const acc of readTweetAccounts(file)) {
+      const h = (acc.handle || '').replace(/^@/, '').toLowerCase().trim();
+      if (h) out.add(acc.platform === 'truth' ? `truth/${h}` : h);
+    }
+  } catch { /* فایل نبود/خراب — خالی */ }
+  return out;
 }
 
 function tehranParts(now: number): { dateKey: string; hour: number; dateFa: string } {
@@ -1193,6 +1513,10 @@ interface RunSummary {
   candidatesNew: number;
   /** بذرهای تازهٔ فهرست‌شده که این اجرا وارد صف شدند */
   seedsNew: number;
+  /** خطوط خبری تازهٔ ساخته‌شده (خواستهٔ ۲۲ دسامبر) */
+  linesNew: number;
+  /** اتصال‌های مفهومیِ ثبت‌شده در این اجرا — «بازنشر با ویرایشِ از-دست‌رفته در خوشه‌بندی» */
+  semanticJoins: number;
   promoted: string[];
   reportFile: string;
   notified: boolean;
@@ -1202,7 +1526,8 @@ interface RunSummary {
 export async function runResearch(): Promise<RunSummary> {
   const summary: RunSummary = {
     mode: 'provenance', fetched: 0, clusters: 0, storiesNew: 0, storiesSeen: 0,
-    wideQueries: 0, wideHits: 0, candidatesNew: 0, seedsNew: 0, promoted: [], reportFile: '', notified: false,
+    wideQueries: 0, wideHits: 0, candidatesNew: 0, seedsNew: 0, linesNew: 0, semanticJoins: 0,
+    promoted: [], reportFile: '', notified: false,
   };
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
@@ -1231,6 +1556,9 @@ export async function runResearch(): Promise<RunSummary> {
     summary.clusters = clusters.length;
     const matchSince = now - RESEARCH_CFG.windowHours * 2 * 3600_000;
     const updatedStories: ResearchStory[] = [];
+    // پادبند سوشال (خواستهٔ ۲۲ دسامبر) — نامزدِ سوشالِ از-پیش-پوشش‌داده‌شده نمی‌سازیم
+    const existingSocial = existingSocialKeys(srcs0);
+    const tweetHandles = twitterAccountHandles(process.env.BOT_TWEETS_FILE || 'bot/tweets.json');
 
     for (const cl of clusters) {
       // اعضا با مُهر زمان + خودِ BotItem (زبان/منطق/لینک) — از ids خوشه
@@ -1321,10 +1649,91 @@ export async function runResearch(): Promise<RunSummary> {
           });
           if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
         }
+        // ── نامزد سوشال از دل خبر (خواستهٔ ۲۲ دسامبر): پیوندهای t.me/x.com/truthsocial +
+        //    اشاره‌های «@X در تلگرام/توییتر/تروث» — هر اشاره یک شاهدِ «ارجاع» است ──
+        for (const ref of extractSocialRefs(b.content)) {
+          if (existingSocial.has(`${ref.platform}:${ref.handle}`)) continue; // از پیش منبعِ ربات است
+          if (tweetHandles.has(ref.handle) || tweetHandles.has(`truth/${ref.handle}`)) continue; // چرخهٔ توییت ربات پوششش می‌دهد
+          const before = Object.keys(state.candidates).length;
+          addCandidateEvidence(state, {
+            name: socialDisplayName(ref.platform, ref.handle),
+            domain: null, language: b.language || 'fa', region: b.region,
+            platform: ref.platform, handle: ref.handle,
+            kind: 'attrib', nowIso,
+          });
+          if (Object.keys(state.candidates).length > before) summary.candidatesNew += 1;
+        }
       }
       updatedStories.push(story);
     }
     state.lastProvenanceAt = nowIso;
+
+    // ═══ فاز ۱.۵ — خط خبری: مفهوم یکسان با ویرایش (خواستهٔ ۲۲ دسامبر) ═══
+    // داستانِ مهمِ بدون-خط با پالایش اولیهٔ سست به خطوط کاندید می‌رسد؛ داوری مفهومی مدل
+    // (سقف هر اجرا) نسخه‌های «دستکاری‌شده» را در همان خط دنبال می‌کند؛ بدون کاندید = خط تازه.
+    if (RESEARCH_CFG.newsline) {
+      const joinSince = now - RESEARCH_CFG.newslineJoinWindowHours * 3600_000;
+      let aiCalls = 0;
+      /** خط تازه بساز — کلیدِ تکراری: عضوِ تازه در همان خط می‌نشیند (جای هم را نمی‌گیرند) */
+      const foundLine = (concept: string, m: LineMember, story: ResearchStory): void => {
+        const key = lineKeyOf(concept);
+        const existing = state.lines[key];
+        if (existing) {
+          recordLineMember(existing, m);
+          story.lineOf = key;
+          return;
+        }
+        const line = newNewsLine(concept, m.source, m.at, m, nowIso);
+        state.lines[line.key] = line;
+        story.lineOf = line.key;
+        summary.linesNew += 1;
+      };
+      for (const story of updatedStories) {
+        if (story.importance < RESEARCH_CFG.newslineImportanceMin) continue;
+        const myLine = story.lineOf ? state.lines[story.lineOf] : undefined;
+        if (myLine) { myLine.lastAt = nowIso; continue; } // عضو قدیمی — فقط تازگی خط
+        const triedAt = story.lineTriedAt ? Date.parse(story.lineTriedAt) : NaN;
+        if (Number.isFinite(triedAt) && now - triedAt < 6 * 3600_000) continue; // پسخورد ۶ ساعته
+        const member: LineMember = {
+          storyKey: story.key,
+          source: story.firstSource || story.seenIn[0] || '؟',
+          at: story.firstAt || story.firstSeenAt,
+          title: story.title,
+          lexicalSim: 1,
+          joinedBy: 'lexical',
+          joinedAt: nowIso,
+        };
+        const shortlist = lineShortlist(story.title, state.lines, joinSince);
+        if (shortlist.length === 0) {
+          // هیچ خطِ مرتبطی نیست → خط تازه (عضو بنیان‌گر) — بدون فراخوانی مدل
+          foundLine(conceptOf(story.title), member, story);
+          continue;
+        }
+        if (aiCalls >= RESEARCH_CFG.newslineAiCap) { story.lineTriedAt = nowIso; continue; } // سقف مدل — اجرای بعد دوباره
+        aiCalls += 1;
+        const concepts = shortlist.map((l) => l.concept);
+        const { system, user } = buildLineMatchPrompt(story.title, concepts);
+        const ai = await chainCall(system, user, { maxTokens: 220, timeoutMs: 45_000 });
+        if (!ai.ok) { story.lineTriedAt = nowIso; continue; } // خطای مدل — داوری نشد؛ بعداً دوباره
+        const idx = parseLineMatch(ai.content, concepts.length);
+        if (idx === null) {
+          // داوری: مفهوم متفاوت → خط تازه مستقل
+          foundLine(conceptOf(story.title), member, story);
+          story.lineTriedAt = nowIso;
+          continue;
+        }
+        const line = shortlist[idx - 1];
+        const sim = lexicalSimOf(story.title, line.concept);
+        const res = recordLineMember(line, { ...member, lexicalSim: sim, joinedBy: 'semantic' });
+        story.lineOf = line.key;
+        story.lineTriedAt = nowIso;
+        if (res.added) {
+          summary.semanticJoins += 1;
+          if (sim < 0.28) console.log(`🔗 خط خبری: «${story.title.slice(0, 60)}…» مفهوماً به «${line.concept.slice(0, 60)}…» پیوست (شباهت واژگانی ${Math.round(sim * 100)}٪ — بازنشر ویرایش‌شده)`);
+        }
+      }
+      console.log(`خطوط خبری: ${summary.linesNew} تازه · ${summary.semanticJoins} اتصال مفهومی (${aiCalls} داوری مدل)`);
+    }
 
     // ═══ فاز ۲ — جست‌وجوی گسترده: همان خبر در منابع بیرونی ═══
     const existingDomains = sourceDomains(srcs0);
@@ -1382,6 +1791,8 @@ export async function runResearch(): Promise<RunSummary> {
   // ═══ فاز ۳ — روزانه: کشف منبع، ارتقا، آمار، گزارش ═══
   const promotedToday: Array<{ at: string; name: string; domain: string | null; evidence: string }> = [];
   let reportMd = '';
+  /** خطوط خبری برتر بازه — در فاز روزانه پر می‌شود؛ در اعلان مدیر هم می‌آید */
+  let linesTop: NewsLine[] = [];
   if (daily) {
     try {
       const existingDomains = sourceDomains(srcs0);
@@ -1389,6 +1800,12 @@ export async function runResearch(): Promise<RunSummary> {
       // فقط نامزدهای تازه ثبت می‌شوند، ارتقا همان پنج شرط با آستانهٔ بذر است
       summary.seedsNew = seedCandidates(state, SEED_SOURCES, existingDomains, nowIso);
       if (summary.seedsNew > 0) console.log(`🌱 بذرهای تازه در صف پژوهش: ${summary.seedsNew}`);
+      // ۳-الف‌ب) بذرهای سوشال (خواستهٔ ۲۲ دسامبر) — ۱۴ کانال تلگرام پروب‌شده + حساب‌های ایکسِ
+      // خبرسازان سرشناس؛ همان شواهدِ واقعی + پادبندهای کامل؛ نامزدِ تکراری با منابع/چرخهٔ توییت نمی‌نشیند
+      const tweetHandlesNow = twitterAccountHandles(process.env.BOT_TWEETS_FILE || 'bot/tweets.json');
+      const socialSeedsNew = seedSocialCandidates(state, SOCIAL_SEEDS, existingSocialKeys(srcs0), tweetHandlesNow, nowIso);
+      if (socialSeedsNew > 0) console.log(`🌱 بذرهای سوشالِ تازه در صف پژوهش: ${socialSeedsNew}`);
+      summary.seedsNew += socialSeedsNew;
       // ۳-ب) جست‌وجوی متای چرخشی — کشف منابع جدید
       const picked: Array<typeof META_QUERIES[number]> = [];
       for (let i = 0; i < RESEARCH_CFG.metaQueries; i++) {
@@ -1429,6 +1846,17 @@ export async function runResearch(): Promise<RunSummary> {
           if (feedUrl) { c.feedUrl = feedUrl; c.feedOk = true; }
         }
       }
+      // ۳-ج‌ب) کاوش سوشال (سقف روزانه — خواستهٔ ۲۲ دسامبر) — تلگرام t.me/s/، ایکس سندیکاسیون،
+      // تروث فقط آرشیوی؛ نامزدِ سوشالِ بی‌شاهد (امتیاز <۲) کاوش نمی‌شود (همان انضباط دامنه‌ای)
+      let socialProbed = 0;
+      const socialObserving = Object.values(state.candidates)
+        .filter((c) => c.status === 'observing' && c.platform && c.platform !== 'rss' && c.handle && !c.feedOk && candidateScore(c) >= 2)
+        .sort((a, b) => candidateScore(b) - candidateScore(a));
+      for (const c of socialObserving) {
+        if (socialProbed >= RESEARCH_CFG.socialProbes) break;
+        socialProbed += 1;
+        await probeSocialCandidate(c);
+      }
       // ۳-د) ارتقا — پنج شرط + سقف روزانه/کل؛ فقط append به sources.json
       let currentSources = loadSources(RESEARCH_CFG.sourcesFile);
       for (const c of Object.values(state.candidates)) {
@@ -1443,7 +1871,18 @@ export async function runResearch(): Promise<RunSummary> {
           promotedToday: promotedToday.length, perDay: RESEARCH_CFG.promotePerDay,
           totalSources: currentSources.length, maxSources: RESEARCH_CFG.maxSources,
         })) continue;
-        if (isKnownSource(currentSources, { name: c.name, domain: c.domain, feedUrl: c.feedUrl })) continue;
+        if (isKnownSource(currentSources, { name: c.name, domain: c.domain, feedUrl: c.feedUrl, platform: c.platform, handle: c.handle })) continue;
+        // پادبند سوشال (خواستهٔ ۲۲ دسامبر) — نامزدِ تکراری با چرخهٔ توییت ربات (فرد/مقام)
+        // هرگز ارتقا نمی‌گیرد (دوباره‌مانیتورینگ ممنوع)؛ تروثِ غیر از آرشیوی ترامپ فید عمومی ندارد
+        if (c.platform === 'truthsocial') {
+          if (c.handle?.toLowerCase() !== 'realdonaldtrump') { continue; } // بدون آرشیو عمومی — قابلیت ارتقا ندارد
+          if (tweetHandlesNow.has(`truth/${c.handle.toLowerCase()}`)) { c.status = 'rejected'; c.note = 'از پیش در چرخهٔ توییت ربات (tweets.json)'; continue; }
+        }
+        if (c.platform === 'twitter' && tweetHandlesNow.has(c.handle?.toLowerCase() || '')) {
+          c.status = 'rejected';
+          c.note = 'از پیش در چرخهٔ توییت ربات (tweets.json)';
+          continue;
+        }
         const entry = buildPromotedSource(c);
         currentSources = [...currentSources, entry];
         c.status = 'promoted';
@@ -1463,6 +1902,8 @@ export async function runResearch(): Promise<RunSummary> {
       const statsIntl = computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin, internationalOnly: true });
       state.statsHistory.push({ dateKey: tz.dateKey, tracked: statsAll.tracked, top: statsAll.rows.slice(0, 10) });
       if (state.statsHistory.length > 60) state.statsHistory = state.statsHistory.slice(-60);
+      const linesTopNow = topNewsLines(state.lines, now - RESEARCH_CFG.statsWindowDays * 86_400_000, 2, 12);
+      linesTop = linesTopNow;
       const observingTop = Object.values(state.candidates)
         .filter((c) => c.status === 'observing')
         .map((c) => ({ name: c.name, domain: c.domain, score: candidateScore(c), days: daysObservedOf(c, now), feedOk: c.feedOk }))
@@ -1474,6 +1915,8 @@ export async function runResearch(): Promise<RunSummary> {
         scores: state.scores,
         promotedToday,
         observingTop,
+        newsLines: linesTop,
+        semanticJoins: summary.semanticJoins,
         totals: {
           stories: Object.keys(state.stories).length,
           sources: srcs0.length,
@@ -1501,6 +1944,7 @@ export async function runResearch(): Promise<RunSummary> {
 
   // ═══ فاز ۴ — هرس، ذخیره، اعلان مدیر ═══
   trimStories(state.stories, RESEARCH_CFG.storyCap, 30 * 86_400_000, now);
+  trimLines(state.lines, RESEARCH_CFG.storyCap, 30 * 86_400_000, now);
   if (!RESEARCH_CFG.dry) {
     try {
       saveResearchState(RESEARCH_CFG.stateFile, state);
@@ -1517,6 +1961,7 @@ export async function runResearch(): Promise<RunSummary> {
           dateFa: tz.dateFa,
           stats: computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin }),
           promotedToday,
+          newsLines: linesTop,
           observingTop: Object.values(state.candidates)
             .filter((c) => c.status === 'observing')
             .map((c) => ({ name: c.name, score: candidateScore(c) }))

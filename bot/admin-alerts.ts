@@ -33,10 +33,13 @@ export interface AdminHealth {
   streakAlertedAt?: string;
 }
 
-/** نتیجهٔ هر منبع در یک چرخه — ok یعنی «حداقل یک آیتم» داده است */
+/** نتیجهٔ هر منبع در یک چرخه — ok یعنی «حداقل یک آیتم» داده است؛ degraded یعنی
+ *  سهمیه/محدودیت پلتفرم (۴۲۹ سندیکاسیون ایکس — منابع سوشال پژوهش ۲۲ دسامبر):
+ *  نه شکست است نه خاموشی؛ آمار خاموشی آن را نمی‌شمارد */
 export interface SourceStat {
   name: string;
   ok: boolean;
+  degraded?: boolean;
 }
 
 export interface SilentSourceAlert {
@@ -74,8 +77,16 @@ export function updateSourceHealth(
   const reAlertMs = Math.max(1, opts.reAlertDays ?? 3) * DAY_MS;
   const nowIso = now.toISOString();
   const lastOkAt: Record<string, string> = {};
+  /** منابعِ degraded این چرخه (۴۲۹ سندیکاسیون ایکس — منابع سوشال پژوهش): نه سالم‌اند نه
+   *  خاموش؛ ساعتشان از آخرین سلامت می‌مانَد و این چرخه اعلان خاموشی هم نمی‌گیرند */
+  const degradedNow = new Set<string>();
   for (const s of stats || []) {
     if (!s?.name) continue;
+    if (s.degraded) {
+      degradedNow.add(s.name);
+      if (health?.lastOkAt?.[s.name]) lastOkAt[s.name] = health.lastOkAt[s.name]!;
+      continue;
+    }
     if (s.ok) {
       lastOkAt[s.name] = nowIso;
     } else if (health?.lastOkAt?.[s.name]) {
@@ -87,6 +98,7 @@ export function updateSourceHealth(
   const alertedAt: Record<string, string> = {};
   const alerts: SilentSourceAlert[] = [];
   for (const [name, iso] of Object.entries(lastOkAt)) {
+    if (degradedNow.has(name)) continue; // این چرخه ۴۲۹ — داوری نشد؛ اعلان نمی‌گیرد
     const last = Date.parse(iso);
     const age = now.getTime() - last;
     if (Number.isFinite(last) && age >= silentMs) {

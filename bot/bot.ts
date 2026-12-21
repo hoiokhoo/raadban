@@ -337,6 +337,9 @@ const CFG = {
   // توییت‌ها — ترجمهٔ روان کامل و ارسال بلافاصله پس از دریافت (خواستهٔ کاربر)
   tweetsFile: process.env.BOT_TWEETS_FILE || 'bot/tweets.json',
   maxTweets: Math.max(0, Math.min(12, Number(process.env.MAX_TWEETS || 6) || 6)),
+  // سقف منابعِ ایکسِ آزموده‌شده در هر چرخهٔ دریافت (خواستهٔ ۲۲ دسامبر — منابع سوشال پژوهش):
+  // سندیکاسیون ایکس سهمیهٔ تنگی دارد؛ بودجهٔ کوچک یعنی سهمیه نسوخته و چرخشِ تدریجی بین منابع
+  twitterSourcesPerCycle: Math.max(0, Math.min(8, Number(process.env.TWITTER_SOURCES_PER_CYCLE || 2) || 2)),
   // پنجرهٔ چرخش حساب‌های غیراولویت‌دار — ۲۱ نوامبر: ۶→۸ (مقامات عربی؛ توضیح کامل روی
   // TWEET_ACCOUNTS_PER_CYCLE_DEFAULT). سرِ اولویت (۱۰ حساب) هر چرخه ثابت است.
   tweetAccountsPerCycle: Math.max(0, Math.min(60, Number(process.env.TWEET_ACCOUNTS_PER_CYCLE || TWEET_ACCOUNTS_PER_CYCLE_DEFAULT) || TWEET_ACCOUNTS_PER_CYCLE_DEFAULT)), // سقف ۲۰→۶۰ (۳ دسامبر): همهٔ حساب‌ها هر چرخهٔ ۱۰دقیقه‌ای
@@ -913,11 +916,23 @@ export function parseTelegramPage(html: string): ParsedTgPost[] {
   return posts;
 }
 
-async function fetchSource(src: BotSource): Promise<BotItem[]> {
+/** نتیجهٔ دریافتِ یک منبع — degraded یعنی «سهمیه/محدودیت پلتفرم» نه خرابیِ منبع:
+ *  خاموشی/شکست شمرده نمی‌شود و در چرخهٔ بعد دوباره تلاش می‌شود */
+interface FetchSourceResult {
+  items: BotItem[];
+  degraded?: boolean;
+}
+
+/** بودجهٔ سندیکاسیون ایکس در این چرخه — ۴۲۹ِ تنگِ IP را نمی‌سوزانیم؛ هر چرخه فقط
+ *  TWITTER_SOURCES_PER_CYCLE منبعِ ایکس امتحان می‌شود (بقیهٔ چرخه‌ها می‌چرخند و مزاحم
+ *  چرخهٔ حساب‌های tweets.json نمی‌شود) */
+let twitterSourceBudgetLeft = 0;
+
+async function fetchSourceEx(src: BotSource): Promise<FetchSourceResult> {
   const items: BotItem[] = [];
   if (src.platform === 'rss') {
     const res = await fetchText(src.identifier, CFG.fetchTimeoutMs);
-    if (!res.ok || !res.text) return [];
+    if (!res.ok || !res.text) return { items: [], degraded: false };
     for (const f of parseFeed(res.text)) {
       const content = f.title && f.desc && f.desc !== f.title ? `${f.title}\n${f.desc}` : (f.title || f.desc);
       if (!content || content.trim().length < 25) continue;
@@ -937,7 +952,7 @@ async function fetchSource(src: BotSource): Promise<BotItem[]> {
     }
   } else if (src.platform === 'telegram') {
     const res = await fetchText(`https://t.me/s/${src.identifier}`, CFG.fetchTimeoutMs);
-    if (!res.ok || !res.text) return [];
+    if (!res.ok || !res.text) return { items: [], degraded: false };
     for (const tg of parseTelegramPage(res.text)) {
       if (tg.text.trim().length < 25) continue;
       const pub = tg.timeAttr ? new Date(tg.timeAttr) : null;
@@ -954,30 +969,84 @@ async function fetchSource(src: BotSource): Promise<BotItem[]> {
         category: src.category,
       });
     }
+  } else if (src.platform === 'twitter') {
+    // ── منبعِ خبریِ ایکس (خواستهٔ ۲۲ دسامبر — ارتقای پژوهش) — خط زمانی عمومی سندیکاسیون؛
+    //    سهمیهٔ IP تنگ است: بودجهٔ چرخه + ۴۲۹/شکست = degraded (خاموشی شمرده نمی‌شود؛ بعداً دوباره)
+    const handle = (src.identifier || '').replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9_]{2,15}$/.test(handle)) return { items: [], degraded: false };
+    if (twitterSourceBudgetLeft <= 0) return { items: [], degraded: true };
+    twitterSourceBudgetLeft -= 1;
+    const r = await fetchTweetTimeline(handle, CFG.fetchTimeoutMs);
+    if (r.rateLimited) return { items: [], degraded: true };
+    if (!r.ok) return { items: [], degraded: false };
+    for (const tw of r.tweets) {
+      if ((tw.text || '').trim().length < 25) continue;
+      items.push({
+        ...makeIds({ url: `https://x.com/${handle}/status/${tw.id}`, content: tw.text }),
+        sourceName: src.name,
+        platform: src.platform,
+        language: src.language,
+        region: src.region,
+        content: cleanNewsText(tw.text),
+        url: `https://x.com/${handle}/status/${tw.id}`,
+        publishedAt: tw.createdAt,
+        category: src.category,
+      });
+    }
+  } else if (src.platform === 'truthsocial') {
+    // ── تروث‌سوشال (خواستهٔ ۲۲ دسامبر) — آرشیو عمومی فقط ترامپ را دارد؛ دیگران صادقانه
+    //    بدون آیتم می‌مانند (هیچ ساختگی؛ همان منطق چرخهٔ توییت) ──
+    const handle = (src.identifier || '').replace(/^@/, '').toLowerCase();
+    if (handle !== 'realdonaldtrump') {
+      console.warn(`⚠️ تروث‌سوشال: آرشیو عمومی فقط ترامپ را دارد — @${handle} این چرخه بی‌خروجی است`);
+      return { items: [], degraded: true };
+    }
+    const t = await fetchTruthSocialArchive(CFG.fetchTimeoutMs, 20);
+    if (!t.ok) return { items: [], degraded: true };
+    for (const p of t.posts) {
+      if ((p.text || '').trim().length < 25) continue;
+      items.push({
+        ...makeIds({ url: `https://truthsocial.com/@realDonaldTrump/posts/${p.id}`, content: p.text }),
+        sourceName: src.name,
+        platform: src.platform,
+        language: src.language,
+        region: src.region,
+        content: cleanNewsText(p.text),
+        url: `https://truthsocial.com/@realDonaldTrump/posts/${p.id}`,
+        publishedAt: p.createdAt,
+        category: src.category,
+      });
+    }
   }
-  return items;
+  return { items, degraded: false };
 }
 
 /** دریافت همهٔ منابع با همزمانی محدود — خطای هر منبع فقط در لاگ (صراحت).
- *  perSource: نتیجهٔ هر منبع (ok = حداقل یک آیتم) — سوخت اعلان خاموشی منابع برای مدیر */
+ *  perSource: نتیجهٔ هر منبع (ok = حداقل یک آیتم) — سوخت اعلان خاموشی منابع برای مدیر؛
+ *  degraded (سهمیه/محدودیت پلتفرم — ۴۲۹ ایکس) نه شکست می‌شمرَد نه خاموشی؛ چرخهٔ بعد دوباره */
 export async function fetchAllSources(srcs: BotSource[]): Promise<{ items: BotItem[]; failed: number; perSource: SourceStat[] }> {
   const items: BotItem[] = [];
   const perSource: SourceStat[] = [];
   let failed = 0;
+  twitterSourceBudgetLeft = CFG.twitterSourcesPerCycle; // بودجهٔ سندیکاسیون ایکس در این چرخه
   for (let i = 0; i < srcs.length; i += CFG.fetchConcurrency) {
     const batch = srcs.slice(i, i + CFG.fetchConcurrency);
-    const first = await Promise.all(batch.map((s) => fetchSource(s).catch(() => [] as BotItem[])));
+    const first = await Promise.all(batch.map((s) => fetchSourceEx(s).catch((): FetchSourceResult => ({ items: [] }))));
     // تلاش مجدد یک‌بارهٔ منبع بی‌خروجی (خواستهٔ کاربر ۱۵ نوامبر: «دریافت اخبار» پایدارتر) —
     // خطای گذرای شبکه/۵۰۳ نباید یک چرخهٔ کامل از انداختن خبرِ آن منبع بیندازد؛
     // خبرِ ازقلم‌افتادهٔ چرخهٔ قبل همچنان در پنجرهٔ زمانی است و چرخهٔ بعد برمی‌گردد.
+    // منبعِ degraded (۴۲۹ ایکس) بازتلاش نمی‌شود — سهمیه همین الان برنمی‌گردد.
     const results = await Promise.all(first.map((r, j) =>
-      r.length > 0 ? Promise.resolve(r) : sleep(1200).then(() => fetchSource(batch[j]).catch(() => [] as BotItem[]))
+      r.items.length > 0 || r.degraded
+        ? Promise.resolve(r)
+        : sleep(1200).then(() => fetchSourceEx(batch[j]).catch((): FetchSourceResult => ({ items: [] })))
     ));
     for (let j = 0; j < results.length; j++) {
-      const ok = results[j].length > 0;
-      if (!ok && first[j].length === 0) failed++;
-      perSource.push({ name: batch[j].name, ok });
-      items.push(...results[j]);
+      const degraded = !!(results[j].degraded || first[j].degraded);
+      const ok = results[j].items.length > 0;
+      if (!ok && !degraded && first[j].items.length === 0) failed++;
+      perSource.push({ name: batch[j].name, ok, degraded: degraded || undefined });
+      items.push(...results[j].items);
     }
   }
   return { items, failed, perSource };
@@ -5998,7 +6067,7 @@ async function main(): Promise<void> {
   let srcs: BotSource[] = [];
   try {
     srcs = (JSON.parse(readFileSync(CFG.sourcesFile, 'utf8')) as BotSource[])
-      .filter((s) => s.platform === 'rss' || s.platform === 'telegram');
+      .filter((s) => ['rss', 'telegram', 'twitter', 'truthsocial'].includes(s.platform));
   } catch (e) {
     summary.error = `sources.json: ${e instanceof Error ? e.message : String(e)}`;
     console.error(`❌ خواندن ${CFG.sourcesFile} ناموفق — چرخهٔ خبر این بار تعطیل؛ توییت/اسلات‌ها/روزانه ادامه می‌یابند:`, summary.error);

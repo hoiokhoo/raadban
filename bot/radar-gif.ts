@@ -37,7 +37,7 @@ export interface RadarGif {
 
 const HEADER_H = 200;
 const FOOTER_H = 52;
-const TOTAL_H = HEADER_H + MAP_H + FOOTER_H;
+export const TOTAL_H = HEADER_H + MAP_H + FOOTER_H;
 /** رنگ‌بندی ۴ = The Weather Channel (سبز→زرد→قرمز؛ snow=۱ برف جدا) */
 const RV_COLOR = 4;
 const RV_OPTS = '1_1'; // هموار + برف
@@ -124,13 +124,35 @@ function rtl(s: string): string {
 
 const FONT_FA = "'B Nazanin', Vazirmatn, sans-serif";
 
+/** گزینه‌های نمایش فریم رادار — پیش‌فرض = قالب RainViewer؛ سات‌رادار ۲۳ دسامبر از
+ *  برچسب‌های خودش استفاده می‌کند (پویش ماهواره‌ای/عنوان/اعتبار) */
+export interface RadarFrameOpts {
+  /** متن پای سربرگ (پویش) */
+  scanLabel?: string;
+  /** عنوان سربرگ */
+  titleLabel?: string;
+  /** اعتبار پای صفحه (سمت چپ) */
+  creditLabel?: string;
+}
+
 /** SVG کامل یک فریم رادار — تصویر ترکیب کاشی‌ها (data URL) زیر مرزها/مراکز استان.
  *  خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده (capitalsSvgMeasured).
  *  ۱۴ دسامبر — دو اصلاح از گزارش کاربر: «دریای عمان داخل تصویر نیست!» و «کاملاً خالی از
  *  ابر و بارندگی»: لایهٔ رادار روی خاک «و آب‌های پیرامون» کلیپ می‌شود (بارش دریایی دیده
  *  می‌شود؛ خاک بیرون همچنان نه) و فریمی که دادهٔ بارش ندارد نشان «آسمان صاف» می‌گیرد تا
  *  خالی‌بودن، خالی‌بودنِ صادقانه باشد نه شکستِ تصویر. */
-export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockFa: string, fcTag: string, capsBlock?: string, clearSky = false): string {
+export function makeRadarFrameSvg(
+  date: TripleDate,
+  radarDataUrl: string,
+  clockFa: string,
+  fcTag: string,
+  capsBlock?: string,
+  clearSky = false,
+  opts: RadarFrameOpts = {},
+): string {
+  const scanLabel = opts.scanLabel ?? 'پویش ۲ ساعت گذشته + پیش‌بینی ۳۰ دقیقه';
+  const titleLabel = opts.titleLabel ?? 'رادار بارشی ایران';
+  const creditLabel = opts.creditLabel ?? 'تصویر رادار: RainViewer';
   const legendY = HEADER_H - 38;
   const chip = (x: number, color: string) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${color}"/>`;
   const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
@@ -138,12 +160,12 @@ export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockF
   const legend = `${txt(MAP_W - 24, 'بارش سبک')}${chip(MAP_W - 130, '#4ade80')}
   ${txt(MAP_W - 170, 'شدید')}${chip(MAP_W - 240, '#dc2626')}
   ${txt(MAP_W - 280, 'برف')}${chip(MAP_W - 340, '#7db9f5')}
-  <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc('پویش ۲ ساعت گذشته + پیش‌بینی ۳۰ دقیقه'))}</text>`;
+  <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc(scanLabel))}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W}" height="${TOTAL_H}" viewBox="0 0 ${MAP_W} ${TOTAL_H}">
   <defs>${iranPlusSeasClipPath()}</defs>
   <rect width="${MAP_W}" height="${TOTAL_H}" fill="#0a1c30"/>
   <rect width="${MAP_W}" height="${HEADER_H}" fill="#122f4f"/>
-  <text x="${MAP_W - 24}" y="56" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('رادار بارشی ایران')}</text>
+  <text x="${MAP_W - 24}" y="56" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl(titleLabel)}</text>
   <text x="${MAP_W - 24}" y="104" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
   <text x="${MAP_W - 24}" y="${HEADER_H - 76}" font-family="${FONT_FA}" font-size="23" font-weight="700" fill="#ffdf8e" text-anchor="end">${rtl(esc(`ساعت ${clockFa}${fcTag ? ` — ${fcTag}` : ''}`))}</text>
   ${legend}
@@ -162,7 +184,7 @@ export function makeRadarFrameSvg(date: TripleDate, radarDataUrl: string, clockF
     ${capsBlock ?? capitalsSvg()}
   </g>
   <text x="${MAP_W - 24}" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • فقط ایران')}</text>
-  <text x="24" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="start">${rtl('تصویر رادار: RainViewer')}</text>
+  <text x="24" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="start">${rtl(creditLabel)}</text>
 </svg>`;
 }
 

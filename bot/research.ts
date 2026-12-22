@@ -111,8 +111,10 @@ export const RESEARCH_CFG = {
   /** پنجرهٔ اتصال عضوهای تازه به خط (ساعت) — بازتر از پنجرهٔ ردیابی */
   newslineJoinWindowHours: envInt('RESEARCH_NEWSLINE_JOIN_WINDOW_HOURS', 96, 6, 480),
   // ── کشف منابع سوشال (خواستهٔ ۲۲ دسامبر: توییتر/تروث‌سوشال/کانال‌های تلگرامی) ──
-  /** سقف کاوش سوشال در روز (کانال تلگرام/حساب ایکس/تروث) */
-  socialProbes: envInt('RESEARCH_SOCIAL_PROBES', 8, 0, 30),
+  /** سقف کاوش سوشال در روز (کانال تلگرام/حساب ایکس/تروث) — ۲۳ دسامبر: ۸→۲۰ برای شاهدِ روزانهٔ همهٔ بذرهای تلگرامی + شاهد‌های سوشالی */
+  socialProbes: envInt('RESEARCH_SOCIAL_PROBES', 20, 0, 40),
+  /** شمار «روز شاهد» لازم برای ارتقای بذر تلگرامی — خواستهٔ ۲۳ دسامبر: «بعد از ۳ روز شاهد (خودکار)» */
+  promoteMinFeedOkDays: envInt('RESEARCH_PROMOTE_MIN_FEED_OK_DAYS', 3, 1, 10),
 };
 
 // ---------- مدل دادهٔ پایدار (research.json روی شاخهٔ research-state) ----------
@@ -192,6 +194,10 @@ export interface Candidate {
   seeded?: boolean;
   /** شمار شکست آزمایش فید — پس از ۴ شکست، فید شناخته حذف و به کاوش دامنه برمی‌گردد */
   feedFails?: number;
+  /** شمار «روزهای شاهد» متمایز که پروب سوشال در هر کدام موفق بوده — شاهد ارتقای بذر تلگرامی (۲۳ دسامبر) */
+  feedOkDays?: number;
+  /** روزِ آخرین پروب موفق (dateKey) — ضد شمارش چندباره در همان روز */
+  feedLastOkDay?: string;
 }
 
 export interface StatsDay {
@@ -844,6 +850,16 @@ export const SOCIAL_SEEDS: SocialSeed[] = [
   { platform: 'twitter', handle: 'AFP', name: 'فرانس‌پرس (ایکس)', language: 'en', region: 'فرانسه', kind: 'حساب ایکس خبرگزاری' },
   { platform: 'twitter', handle: 'IranIntl', name: 'ایران اینترنشنال (ایکس)', language: 'en', region: 'بین‌الملل', kind: 'حساب ایکس شبکهٔ خبری' },
   { platform: 'twitter', handle: 'BBCPersian', name: 'بی‌بی‌سی فارسی (ایکس)', language: 'fa', region: 'بین‌الملل', kind: 'حساب ایکس شبکهٔ خبری' },
+  // ── OSINTهای معتبر — خواستهٔ کاربر ۲۳ دسامبر: «هندل‌های توییتر بیشتری (مثلاً OSINTهای معتبر)
+  //    به بذرها اضافه کن». همهٔ هندل‌ها در همان روز با جست‌وجوی وب صحه‌گذاری شدند (حساب‌های
+  //    زنده و سرشناسِ رصد منبع‌باز/تحلیل نظامی)؛ ارتقا همچنان فقط با ۳ روز شاهد/شواهد واقعی.
+  { platform: 'twitter', handle: 'sentdefender', name: 'OSINTdefender (ایکس)', language: 'en', region: 'بین‌الملل', kind: 'حساب ایکس OSINT', audience: 'رصد منبع‌باز اروپا/جنگ‌ها' },
+  { platform: 'twitter', handle: 'Osinttechnical', name: 'OSINTtechnical (ایکس)', language: 'en', region: 'آمریکا', kind: 'حساب ایکس OSINT' },
+  { platform: 'twitter', handle: 'IranObserver0', name: 'Iran Observer (ایکس)', language: 'en', region: 'ایران/بین‌الملل', kind: 'حساب ایکس OSINT ایران‌محور' },
+  { platform: 'twitter', handle: 'AuroraIntel', name: 'Aurora Intel (ایکس)', language: 'en', region: 'خاورمیانه', kind: 'حساب ایکس OSINT ایران‌محور' },
+  { platform: 'twitter', handle: 'WarMonltor', name: 'War Monitor (ایکس)', language: 'en', region: 'بین‌الملل', kind: 'حساب ایکس OSINT جنگ‌محور' },
+  { platform: 'twitter', handle: 'visegrad24', name: 'ویزه‌گراد ۲۴ (ایکس)', language: 'en', region: 'اروپای مرکزی', kind: 'حساب ایکس خبری/OSINT' },
+  { platform: 'twitter', handle: 'GeromanAT', name: 'GEROMAN — تحلیل نظامی (ایکس)', language: 'en', region: 'اروپا', kind: 'حساب ایکس تحلیل نظامی', audience: '~۳۳۷هزار دنبال‌کننده' },
 ];
 
 /** نام نمایشی سوشال از هندل/پلتفرم — برای نامزدهای خودجوش (خالص) */
@@ -963,32 +979,50 @@ export async function probeDomainFeed(domain: string): Promise<{ feedUrl: string
   return { feedUrl: null };
 }
 
+/** شمارش «روز شاهد» سوشال — خالص. روزِ تازهٔ موفق → شمارندهٔ روزها بالا؛ شکستِ پیاپی
+ *  (۴ بار مثل فید دامنه‌ای) → شاهد صفر می‌شود (شاهدِ شکسته). ۴۲۹/نامعلوم دست نمی‌زند.
+ *  خواستهٔ ۲۳ دسامبر: «ارتقای بذرهای تلگرام بعد از ۳ روز شاهد (خودکار)» — خودِ این
+ *  شمارنده، شاهدِ ارتقاست: کانالی که ۳ روزِ متفاوت زنده و عمومی دیده شد شاهد واقعی دارد */
+export function countWitnessDay(c: Candidate, ok: boolean, dayKey: string): 'counted' | 'same-day' | 'failed' | 'reset' {
+  if (!ok) {
+    c.feedFails = (c.feedFails ?? 0) + 1;
+    if (c.feedFails >= 4) {
+      c.feedOk = false;
+      c.feedOkDays = 0;
+      return 'reset';
+    }
+    return 'failed';
+  }
+  c.feedOk = true;
+  c.feedFails = 0;
+  if (c.feedLastOkDay === dayKey) return 'same-day';
+  c.feedOkDays = (c.feedOkDays ?? 0) + 1;
+  c.feedLastOkDay = dayKey;
+  return 'counted';
+}
+
 /** کاوش سلامت نامزد سوشال (خواستهٔ ۲۲ دسامبر) — تلگرام: صفحهٔ عمومی t.me/s/؛
  *  ایکس: سندیکاسیون عمومی (۴۲۹ = «نامعلوم» — سهمیهٔ IP است نه فید خراب؛ فردا دوباره)؛
- *  تروث: آرشیو عمومی فقط ترامپ را دارد — دیگران صادقانه بی‌فید می‌مانند (هیچ ساختگی) */
-export async function probeSocialCandidate(c: Candidate): Promise<void> {
+ *  تروث: آرشیو عمومی فقط ترامپ را دارد — دیگران صادقانه بی‌فید می‌مانند (هیچ ساختگی).
+ *  ۲۳ دسامبر: هر نتیجهٔ واقعی از countWitnessDay می‌گذرد — «روزهای شاهد» جمع می‌شوند */
+export async function probeSocialCandidate(c: Candidate, dayKey: string): Promise<void> {
   const handle = (c.handle || '').replace(/^@/, '').toLowerCase().trim();
   if (!handle) return;
   if (c.platform === 'telegram') {
     const res = await httpGet(`https://t.me/s/${handle}`, 10_000, 'text/html,application/xhtml+xml');
-    if (res.ok && parseTelegramPage(res.text).some((p) => (p.text || '').trim().length >= 25)) {
-      c.feedOk = true;
-      c.feedFails = 0;
-    } else {
-      c.feedFails = (c.feedFails ?? 0) + 1;
-    }
+    const ok = res.ok && parseTelegramPage(res.text).some((p) => (p.text || '').trim().length >= 25);
+    countWitnessDay(c, ok, dayKey);
     return;
   }
   if (c.platform === 'twitter') {
     const r = await fetchTweetTimeline(handle, 15_000);
     if (r.ok && r.tweets.length > 0) {
-      c.feedOk = true;
-      c.feedFails = 0;
+      countWitnessDay(c, true, dayKey);
     } else if (r.rateLimited) {
       // ۴۲۹ سهمیهٔ IP — نامعلوم: نه سالم نه خراب؛ شمارندهٔ شکست نمی‌گیرد تا فردا دوباره آزموده شود
       if (!c.note?.includes('۴۲۹')) c.note = `${c.note ?? ''} · پروب ۴۲۹ (سهمیهٔ IP — دوباره آزموده می‌شود)`.trim();
     } else {
-      c.feedFails = (c.feedFails ?? 0) + 1;
+      countWitnessDay(c, false, dayKey);
     }
     return;
   }
@@ -1018,8 +1052,13 @@ export function daysObservedOf(c: Candidate, now: number): number {
 /** پنج شرط ارتقا — «هوشمند»: شواهد کافی + فید سالم + بی‌تکراری + سقف‌ها.
  *  بذرِ فهرست‌شده (رسانهٔ شناخته‌شدهٔ جهانی/ایرانی) آستانهٔ نرم‌تری دارد (پیش‌داوریِ
  *  فهرستِ دستی) اما هنوز باید شواهدِ واقعی + فیدِ سالم + روزهای مشاهده داشته باشد؛
- *  تجمیع‌گرها هرگز ارتقا نمی‌گیرند حتی اگر نامزدِ قدیمی باشند (پادبندِ ارتقا) */
-export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number; minScoreSeeded?: number }): boolean {
+ *  تجمیع‌گرها هرگز ارتقا نمی‌گیرند حتی اگر نامزدِ قدیمی باشند (پادبندِ ارتقا)
+ *
+ *  ۲۳ دسامبر — «ارتقای بذرهای تلگرام بعد از ۳ روز شاهد (خودکار)»: بذر تلگرامیِ
+ *  فهرست‌شده، خودِ «روزهای شاهد» را شاهد می‌گیرد — کانالی که ۳ روزِ متمایز زنده و
+ *  عمومی دیده شد (feedOkDays ≥ ۳) همان شواهدِ واقعی است؛ امتیازِ ارجاع/جست‌وجو برایش
+ *  لازم نیست (کانال‌های خبری تلگرامی کمتر در ارجاع‌های متنیِ سایت‌ها دیده می‌شوند) */
+export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minScore: number; minDays: number; promotedToday: number; perDay: number; totalSources: number; maxSources: number; minScoreSeeded?: number; minFeedOkDays?: number }): boolean {
   if (c.status !== 'observing') return false;
   // سوشال (۲۲ دسامبر): فید = خودِ پلتفرم (t.me/s/ یا سندیکاسیون) — feedUrl ندارد؛ فقط feedOk آزموده‌شده لازم است
   const isSocial = !!c.platform && c.platform !== 'rss';
@@ -1027,6 +1066,10 @@ export function shouldPromoteCandidate(c: Candidate, now: number, opts: { minSco
   if (isAggregatorDomain(c.domain)) return false;
   if (opts.totalSources + opts.promotedToday >= opts.maxSources) return false;
   if (opts.promotedToday >= opts.perDay) return false;
+  // بذر تلگرامی (۲۳ دسامبر): شاهد = ۳ روزِ زنده‌بودنِ متمایز — به‌جای امتیاز شواهد
+  if (c.seeded && c.platform === 'telegram') {
+    return (c.feedOkDays ?? 0) >= (opts.minFeedOkDays ?? 3) && daysObservedOf(c, now) >= opts.minDays;
+  }
   const minScore = c.seeded ? (opts.minScoreSeeded ?? opts.minScore) : opts.minScore;
   return candidateScore(c) >= minScore && daysObservedOf(c, now) >= opts.minDays;
 }
@@ -1848,14 +1891,22 @@ export async function runResearch(): Promise<RunSummary> {
       }
       // ۳-ج‌ب) کاوش سوشال (سقف روزانه — خواستهٔ ۲۲ دسامبر) — تلگرام t.me/s/، ایکس سندیکاسیون،
       // تروث فقط آرشیوی؛ نامزدِ سوشالِ بی‌شاهد (امتیاز <۲) کاوش نمی‌شود (همان انضباط دامنه‌ای)
+      // ۲۳ دسامبر — «۳ روز شاهد» (خودکار): (۱) بذرهای سوشالِ فهرست‌شده بی‌امتیاز هم کاوش
+      // می‌شوند (فهرستِ دستی = پیش‌انتخاب؛ شاهدشان همین پروب‌های واقعی است) و (۲) بذر تلگرامیِ
+      // سالم که هنوز ۳ روز شاهد ندارد هر روز دوباره کاوَش می‌شود تا روزهای شاهدش جمع شود.
       let socialProbed = 0;
       const socialObserving = Object.values(state.candidates)
-        .filter((c) => c.status === 'observing' && c.platform && c.platform !== 'rss' && c.handle && !c.feedOk && candidateScore(c) >= 2)
+        .filter((c) => {
+          if (c.status !== 'observing' || !c.platform || c.platform === 'rss' || !c.handle) return false;
+          const witnessPending = c.seeded && c.platform === 'telegram' && (c.feedOkDays ?? 0) < RESEARCH_CFG.promoteMinFeedOkDays;
+          if (witnessPending) return true; // بذر تلگرامی — شاهد جمع می‌شود (چه feedOk چه نه)
+          return !c.feedOk && candidateScore(c) >= 2; // همان قاعدهٔ ۲۲ دسامبر
+        })
         .sort((a, b) => candidateScore(b) - candidateScore(a));
       for (const c of socialObserving) {
         if (socialProbed >= RESEARCH_CFG.socialProbes) break;
         socialProbed += 1;
-        await probeSocialCandidate(c);
+        await probeSocialCandidate(c, tz.dateKey);
       }
       // ۳-د) ارتقا — پنج شرط + سقف روزانه/کل؛ فقط append به sources.json
       let currentSources = loadSources(RESEARCH_CFG.sourcesFile);
@@ -1868,6 +1919,7 @@ export async function runResearch(): Promise<RunSummary> {
         if (promotedToday.length >= RESEARCH_CFG.promotePerDay) break;
         if (!shouldPromoteCandidate(c, now, {
           minScore: RESEARCH_CFG.promoteMinScore, minScoreSeeded: RESEARCH_CFG.promoteMinScoreSeeded, minDays: RESEARCH_CFG.promoteMinDays,
+          minFeedOkDays: RESEARCH_CFG.promoteMinFeedOkDays,
           promotedToday: promotedToday.length, perDay: RESEARCH_CFG.promotePerDay,
           totalSources: currentSources.length, maxSources: RESEARCH_CFG.maxSources,
         })) continue;
@@ -1889,7 +1941,7 @@ export async function runResearch(): Promise<RunSummary> {
         c.promotedAt = nowIso;
         const logEntry = {
           at: nowIso, name: entry.name, domain: c.domain,
-          evidence: `رجوع منابع دیگر: ${c.attribCredited} · دیده‌شدن در جست‌وجو: ${c.searchHits} · نخست‌گویی بیرونی: ${c.externalFirsts} · ${daysObservedOf(c, now)} روز زیر نظر${c.seeded ? ' · بذر فهرست‌شده' : ''}`,
+          evidence: `رجوع منابع دیگر: ${c.attribCredited} · دیده‌شدن در جست‌وجو: ${c.searchHits} · نخست‌گویی بیرونی: ${c.externalFirsts} · ${daysObservedOf(c, now)} روز زیر نظر${c.platform === 'telegram' && c.seeded ? ` · ${c.feedOkDays ?? 0} روز شاهد زنده (t.me/s/)` : ''}${c.seeded ? ' · بذر فهرست‌شده' : ''}`,
         };
         promotedToday.push(logEntry);
         state.promotedLog.push(logEntry);

@@ -174,7 +174,8 @@ import { renderWeatherCardPng } from './weather-card';
 import { fetchTruthSocialArchive, type TruthPost } from './truth-social';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
 import { fetchForecastGif } from './forecast-gif';
-import { fetchRadarGif } from './radar-gif'; // پشتیبان رادار واقعی RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
+import { fetchRadarGif } from './radar-gif'; // پشتیبان آخر رادار RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
+import { fetchSatRadarGif } from './sat-radar'; // پشتیبان اول رادار ماهواره‌ای GIBS/GPM — خواستهٔ ۲۳ دسامبر: «رادار چیزی نشون نمیده»
 import { buildInfographicPrompt, generateAiInfographic } from './ai-infographic';
 import { eitaaChatIds, eitaaGetMe, eitaaMirrorStats, eitaaToken, isEitaaMirrorArmed, mirrorEitaaFile, mirrorEitaaPhotoUrl, mirrorEitaaText } from './eitaa'; // آینهٔ ایتا (eitaayar.ir) — خواستهٔ ۱۶ دسامبر ۲۰۲۶: «همزمان کل اخبار و... ای که به بله ارسال میشه به ایتا هم ارسال بشه»
 import { highlightPriorityItemsHtml, isPriorityRelated } from './iran';
@@ -1391,6 +1392,21 @@ export function forecastMapAction(slotKey: string | null, haveForecast: boolean,
   if (!slotKey) return 'none';
   if (haveForecast) return 'primary';
   return lastRadarFallback === slotKey ? 'skip-fallback' : 'fallback';
+}
+
+/** کپشن پشتیبانِ نقشهٔ بارش (۲۳ دسامبر — دو پشتیبان شد) — خالص و تست‌پذیر:
+ *  پشتیبان اول رادار ماهواره‌ای GIBS/GPM (پوشش کامل خاک ایران؛ «خالی‌بودن» = هوای صاف
+ *  واقعی) و پشتیبان آخر RainViewer (پوشش خاک ایران تقریباً هیچ — کپشن محدودیت را می‌گوید).
+ *  آسمان صاف در هر دو صادقانه خود-توضیح می‌شود تا خالی‌بودن با شکست تصویر اشتباه نشود. */
+export function radarFallbackCaption(source: 'gibs' | 'rainviewer', clearSky: boolean): string {
+  if (source === 'gibs') {
+    return clearSky
+      ? 'رادار ماهواره‌ای بارش ایران — GPM/IMERG (ناسا)\nآسمان صاف: بارشی در محدودهٔ ایران مشاهده نشد (پویش ماهواره‌ای — پوشش کامل خاک)'
+      : 'رادار ماهواره‌ای بارش ایران — GPM/IMERG (ناسا)\nبارش مشاهده‌شدهٔ ساعات اخیر — پوشش کامل ماهواره‌ای خاک ایران؛ تأخیر داده ~۳-۶ ساعت';
+  }
+  return clearSky
+    ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)'
+    : 'رادار بارشی ایران — پشتیبان RainViewer\nپوشش راداری خاک ایران در این منبع محدود است؛ پیش‌بینی ساعتی همان شب دوباره می‌آید';
 }
 
 /** اجزای زمان یک منطقهٔ زمانی دلخواه — نسخهٔ پارامتری tehranParts */
@@ -5813,19 +5829,32 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       // دیگر هیچ تلاشی برای گیف واقعی در همان شب نمی‌ماند. اکنون: پشتیبان فقط «یک‌بار»
       // در شب می‌رود (lastRadarFallbackKey) و اسلات اصلی باز می‌ماند — هر چرخهٔ ~۱۰دقیقه‌ای
       // رانر (و IP) تازه‌ای دارد، پس پیش‌بینی عددیِ اصلی تقریباً همیشه همان شب می‌رسد.
-      let fcViaRadar = false;
+      let fcVia: 'forecast' | 'gibs' | 'rainviewer' = 'forecast';
       let fcRadarClearSky = false;
       if (!fc) {
         if (forecastMapAction(fcRainKey, false, daily.lastRadarFallbackKey) === 'skip-fallback') {
           console.log('ℹ️ رادار پشتیبان امشب رفته — پیش‌بینی عددی در همین چرخه دوباره تلاش می‌کند (اسلات باز است، رانر/IP تازه)');
         } else {
-          // تایپ جدا برای رادار — RadarGif (با clearSky) به متغیر ForecastGif نمی‌نشیند
-          const rf = await fetchRadarGif(rainDate).catch(() => null);
-          fcViaRadar = !!rf;
-          fcRadarClearSky = Boolean(rf?.clearSky);
-          if (rf) {
-            fc = rf;
-            console.log('✅ گیف پیش‌بینی در دسترس نبود — رادار واقعی RainViewer به‌عنوان پشتیبان ساخته شد (فقط همین یک‌بار امشب)');
+          // ۲۳ دسامبر — «رادار چیزی نشون نمیده، خودت ببین و شکلش رو برطرف کن به هر شکل ممکن»:
+          // زنجیرهٔ پشتیبان دوتایی شد — اول رادار ماهواره‌ای GIBS/GPM IMERG (کاشی‌های عمومی
+          // NASA، بدون کلید/سهمیه، پوششِ «کامل» خاک ایران — برخلاف RainViewer؛ بارشِ واقعیِ
+          // ساعات اخیر را می‌نماید؛ تأخیر داده ~۳-۶ ساعت) و بعد RainViewer (تنها در شکست
+          // ماهواره‌ای). آسمان صاف = نشان صادقانه، نه نقشهٔ خالیِ بی‌پوشش.
+          const sf = await fetchSatRadarGif(rainDate).catch(() => null);
+          if (sf) {
+            fc = sf;
+            fcVia = 'gibs';
+            fcRadarClearSky = Boolean(sf.clearSky);
+            console.log(`✅ پیش‌بینی عددی در دسترس نبود — رادار ماهواره‌ای GIBS/GPM ساخته شد (پوشش کامل ایران؛ تازه‌ترین مشاهده ${sf.latestFrameFa || 'نامشخص'} به وقت تهران)`);
+          } else {
+            // پشتیبان آخر: RainViewer — پوشش خاک ایران تقریباً هیچ؛ فقط شکست ماهواره‌ای
+            const rf = await fetchRadarGif(rainDate).catch(() => null);
+            if (rf) {
+              fc = rf;
+              fcVia = 'rainviewer';
+              fcRadarClearSky = Boolean(rf.clearSky);
+              console.log('✅ گیف پیش‌بینی و رادار ماهواره‌ای در دسترس نبودند — رادار واقعی RainViewer به‌عنوان پشتیبان آخر ساخته شد (فقط همین یک‌بار امشب)');
+            }
           }
         }
       }
@@ -5836,9 +5865,11 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         // توضیح می‌شود. پیش‌بینی عددی همچنان بارش خود را نشان می‌دهد.
         // ۲۰ دسامبر — کپشن پشتیبان محدودیتِ پوشش را صادقانه می‌گوید تا «خالی» با شکست
         // تصویر اشتباه نشود.
-        const cap = fcViaRadar
-          ? (fcRadarClearSky ? 'رادار بارشی ایران — پشتیبان RainViewer\nآسمان صاف: بارشی در محدودهٔ ایران نیست (دادهٔ زندهٔ رادار)' : 'رادار بارشی ایران — پشتیبان RainViewer\nپوشش راداری خاک ایران در این منبع محدود است؛ پیش‌بینی ساعتی همان شب دوباره می‌آید')
-          : 'پیش‌بینی ساعتی بارش — داده: Open-Meteo';
+        const cap = fcVia === 'gibs'
+          ? radarFallbackCaption('gibs', fcRadarClearSky)
+          : fcVia === 'rainviewer'
+            ? radarFallbackCaption('rainviewer', fcRadarClearSky)
+            : 'پیش‌بینی ساعتی بارش — داده: Open-Meteo';
         for (const t of CFG.targets) {
           // ممیزی ۲۷ نوامبر — «open meteo» از تصویر حذف شد (خواستهٔ کاربر برای تصاویر
           // هواشناسی)؛ ارجاع داده در کپشن زیر گیف می‌ماند (الزام منصفانهٔ اعتباردهی).
@@ -5850,9 +5881,9 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
           await mirrorEitaaFile(fc.gif, 'raadban-iran-forecast.gif', cap, 'image/gif'); // آینهٔ ایتا
           // ۲۰ دسامبر: فقط موفقیتِ «پیش‌بینی عددی» اسلات را می‌بندد؛ پشتیبان کلید خودش را
           // می‌گیرد (یک‌بار در شب) و اسلات باز می‌ماند تا گیف اصلی برسد.
-          if (fcViaRadar) daily.lastRadarFallbackKey = fcRainKey;
+          if (fcVia !== 'forecast') daily.lastRadarFallbackKey = fcRainKey;
           else daily.lastForecastMapKey = fcRainKey;
-          console.log(`✅ گیف ${fcViaRadar ? 'رادار پشتیبان' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}${!fcViaRadar && fc.gridStep ? ` (گرید ${fc.gridStep}°)` : ''}`);
+          console.log(`✅ گیف ${fcVia === 'gibs' ? 'رادار ماهواره‌ای GIBS/GPM' : fcVia === 'rainviewer' ? 'رادار پشتیبان RainViewer' : 'پیش‌بینی ۲۴ساعتهٔ بارش ایران (نقشهٔ رادار هواشناسی)'} ارسال شد — ${fc.width}×${fc.height}${fcVia === 'forecast' && fc.gridStep ? ` (گرید ${fc.gridStep}°)` : ''}`);
         } else {
           console.warn('⚠️ گیف پیش‌بینی به هیچ مقصدی نرسید — چرخهٔ بعد دوباره تلاش می‌کند');
         }

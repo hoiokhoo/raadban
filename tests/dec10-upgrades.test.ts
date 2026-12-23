@@ -140,10 +140,11 @@ describe('هرس کهنگی صف انتشار — TTL ۱۲ ساعت (۱۰ دسا
     expect(pruneStaleBundleItems([mk('2026-12-01T00:00:00Z')], 0, now).dropped).toBe(0);
   });
 
-  test('سیم‌کشی — CFG + ورک‌فلو', () => {
-    expect(SRC).toContain('pruneStaleBundleItems(queue, CFG.newsQueueTtlHours)');
-    expect(SRC).toContain('summary.queueStaleDropped = prunedRes.dropped');
-    expect(YML).toContain("NEWS_QUEUE_TTL_HOURS: '12'");
+  test('سیم‌کشی — هرس TTL با بستهٔ خبری حذف شد (۲۳ دسامبر)؛ توابع خالص می‌مانند + ورک‌فلو مستند', () => {
+    // «کلا بسته خبری رو حذف کن» — صف انتشار هر چرخه بی‌انتشار درین می‌شود؛ TTL بی‌کار است.
+    expect(SRC).not.toContain('pruneStaleBundleItems(queue, CFG.newsQueueTtlHours)');
+    // تابع خالص در bot/bundle.ts صادر می‌ماند — همین فایل تست همان توابع را می‌سنجد (بالا)
+    expect(YML).toContain("NEWS_QUEUE_TTL_HOURS: '12'"); // مستند (بی‌اثر) — سند معماری
   });
 });
 

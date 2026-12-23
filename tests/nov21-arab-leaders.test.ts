@@ -65,27 +65,29 @@ describe('مقامات عربی در فهرست تأثیرگذارها — خو�
 
   test('سرِ اولویت دست‌نخورده — ده حساب تثبیت‌شده، هیچ حساب عربی داخل سرِ فهرست نرفته', () => {
     expect(BREAKING_PRIORITY_DEFAULT).toBe(10);
+    // ۲۳ دسامبر (هوشمندی اشخاص): آیزنکوت و لیبرمن به سرِ فهرست آمدند — سنتکام/IDF پس از سر
     expect(ACCS.slice(0, 10).map((a) => a.handle.toLowerCase())).toEqual([
       'realdonaldtrump', 'realdonaldtrump', 'mb_ghalibaf', 'khamenei_ir',
-      'drpezeshkian', 'araghchi', 'netanyahu', 'elonmusk', 'centcom', 'idf',
+      'drpezeshkian', 'araghchi', 'netanyahu', 'gadi_eisenkot', 'avigdorliberman', 'elonmusk',
     ]);
     const head = new Set(ACCS.slice(0, BREAKING_PRIORITY_DEFAULT).map((a) => a.handle.toLowerCase()));
     for (const { handle } of ARAB_ACCOUNTS) expect(head.has(handle.toLowerCase())).toBe(false);
   });
 
-  test('پنجرهٔ چرخش ۶→۸ — دور کامل چرخش ۳۹ حساب در ~۵ چرخه (~۵۰ دقیقه) می‌ماند', () => {
+  test('پنجرهٔ چرخش ۶→۸ — دور کامل چرخش ۴۱ حساب در ~۶ چرخه (~۶۰ دقیقه) می‌ماند', () => {
     expect(TWEET_ACCOUNTS_PER_CYCLE_DEFAULT).toBe(8);
     // شبیه‌سازی چرخه‌های پیاپی: نشانگر هر چرخه با nextCursor جلو می‌رود
+    // (۲۳ دسامبر: دو حساب آیزنکوت/لیبرمن به فهرست آمد — ۳۹→۴۱؛ دور کامل ۶ چرخه)
     let cursor = 0;
     const seen = new Set<string>();
-    for (let c = 0; c < 5; c++) {
+    for (let c = 0; c < 6; c++) {
       const { picked, nextCursor } = pickTweetAccountsForCycle(
         ACCS, cursor, TWEET_ACCOUNTS_PER_CYCLE_DEFAULT, BREAKING_PRIORITY_DEFAULT
       );
       for (const a of picked) seen.add(a.handle.toLowerCase());
       cursor = nextCursor;
     }
-    // هر ۳۹ حساب — از جمله هر ۱۲ حساب عربی — در ۵ چرخه دیده می‌شوند
+    // هر ۴۱ حساب — از جمله هر ۱۲ حساب عربی — در ۶ چرخه دیده می‌شوند
     for (const a of ACCS) expect(seen.has(a.handle.toLowerCase())).toBe(true);
     for (const { handle } of ARAB_ACCOUNTS) expect(seen.has(handle.toLowerCase())).toBe(true);
   });
@@ -105,7 +107,7 @@ describe('مقامات عربی در فهرست تأثیرگذارها — خو�
       return -1;
     };
     expect(cyclesForFullSweep(6)).toBe(7); // با ۶: هفت چرخه (~۷۰ دقیقه)
-    expect(cyclesForFullSweep(8)).toBe(5); // با ۸: پنج چرخه (~۵۰ دقیقه) — سطح پیشینِ فهرست ۲۷تایی
+    expect(cyclesForFullSweep(8)).toBe(6); // با ۸: شش چرخه (~۶۰ دقیقه) — فهرست ۴۱تایی (۲۳ دسامبر)
   });
 });
 

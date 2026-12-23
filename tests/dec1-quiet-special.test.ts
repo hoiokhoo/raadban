@@ -295,23 +295,21 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).not.toContain('flushSpecialNightQueue');
   });
 
-  test('ساعت سکوت — اسلات بستهٔ خبر و اطلاعیهٔ فروش گیت سکوت دارند (اسلات بستهٔ توییت حذف شد — ۳ دسامبر)', () => {
-    // ممیزی ۵ دسامبر — گیت در «زمانِ ارسال» می‌سنجد (quietAtGate نه quietNowِ آغاز چرخه):
-    // چرخهٔ ۲۳:۵۰ که ۰۰:۰x به گیت می‌رسد دیگر بستهٔ عادی نمی‌فرستد؛ شب هم دیگر پیکرهٔ خالی به مدل نمی‌رود
-    expect(src).toContain('Boolean(newsSlotKey) && !quietAtGate && queue.length > 0');
-    // ۳ دسامبر: بستهٔ جداگانهٔ توییت حذف شد — توییت‌های کلیدواژه‌ای بلافاصله می‌روند و
-    // نگه‌داشتنی‌های شب فقط صف سحرگاهی را پر می‌کنند؛ اسلات توییت دیگر وجود ندارد
-    expect(src).not.toContain('if (tweetSlotKey && !quietNow && tweetQueue.length > 0) {');
-    expect(src).toContain('بستهٔ جداگانهٔ توییت حذف شد');
-    expect(src).toContain('if (bundleMode && !quietNow) await runSaleAlerts(state, summary);');
+  test('بستهٔ خبری حذف شد (۲۳ دسامبر) — دیگر اسلات/گیت انتشار خبری وجود ندارد؛ صف بدون انتشار درین می‌شود', () => {
+    // خواستهٔ ۲۳ دسامبر: «کلا بسته خبری رو حذف کن، بجاش ساعت ده هر شب کل اخبارهای اون روز
+    // رو در یک صفحه جمع بندی، یکپارچه و تحلیل کن در قالب یه عکس»
+    expect(src).not.toContain('Boolean(newsSlotKey) && !quietAtGate && queue.length > 0');
+    expect(src).not.toContain('if (newsSlotKey &&');
+    expect(src).toContain('بستهٔ خبری حذف شد');
+    expect(src).toContain('if (bundleMode && !quietNow) await runSaleAlerts(state, summary);'); // اطلاعیهٔ فروش خودرو مستقل ماند
   });
 
-  test('خلاصهٔ سحرگاهی — فراخوانی در حالت بست، عنوان الزامی، پشتیبان متنی', () => {
-    expect(src).toContain('await runDawnSummary({ state, summary, sentIds, sentTitles, sentTitleTexts, sentMsgTexts, dryRun: CFG.dryRun, persist: persistNow });');
-    expect(src).toContain('خلاصه اخبار سحرگاهی'); // عنوان پیام — عین خواستهٔ کاربر
-    expect(src).toContain('state.lastDawnKey = key;'); // ضدتکرار روزانه
-    // ممیزی ۵ دسامبر — تخلیهٔ صادقانه: سرریزِ ناموفق در صف می‌ماند (قبلاً «همه» پاک می‌شد و مازادِ ۷۰+ گم می‌شد)
-    expect(src).toContain('state.bundleQueue = overOk ? [] : parts.overNews.slice();');
+  test('خلاصهٔ سحرگاهی حذف شد (۲۳ دسامبر) — جزو خانوادهٔ بستهٔ خبری؛ خبر شب فقط فردا ۲۲:۰۰ در جمع‌بندی می‌آید', () => {
+    expect(src).not.toContain('await runDawnSummary('); // فراخوانی حذف شد — تابع مرده نیز حذف شد
+    expect(src).not.toContain('export async function runDawnSummary'); // dawnCorpus/dueDawnKey خالص می‌مانند
+    expect(src).toContain('خلاصهٔ سحرگاهی ۰۵:۳۰ حذف شد'); // یادداشت معماری در bot.ts
+    // شبِ بی‌خبر = آرشیو برای فردا؛ توییت فوریِ نگه‌داشتهٔ شب همان «توییتهای شبِ مانده» تحویل می‌گیرد
+    expect(src).toContain('توییتهای شبِ مانده');
   });
 
   test('کشیدن خبر شبانگاهی از کانال/سایت پیش از صف + فیلتر دوباره‌صف‌شدن', () => {
@@ -327,10 +325,12 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).toContain('fetchRadarGif(rainDate)'); // ۱۳ دسامبر — پشتیبان وقتی Open-Meteo سهمیه/۴۲۹ داد
     expect(src).toContain('daily.lastForecastMapKey = fcRainKey;');
   });
-  test('ورک‌فلو — ساعت سکوت و اسلات سحرگاهی پیکربندی شده‌اند (۰۵:۰۰ — خواستهٔ ۳ دسامبر)', () => {
+  test('ورک‌فلو — ساعت سکوت می‌ماند؛ اسلات خبر/سحرگاهی حذف شدند؛ جمع‌بندی ۲۲:۰۰ فعال (۲۳ دسامبر)', () => {
     expect(yml).toContain("QUIET_START_HOUR: '0'");
     expect(yml).toContain("QUIET_END_HOUR: '6'");
-    expect(yml).toContain("DAWN_SUMMARY_HHMM: '05:00'"); // «سحرگاهی در ساعت 5 صبح» — ۳ دسامبر
-    expect(yml).toContain("NEWS_SLOT_MINUTES: '10'"); // تخلیهٔ صف خبر هر ۱۰ دقیقه — ۱۰ دسامبر
+    expect(yml).not.toContain("DAWN_SUMMARY_HHMM: '"); // خلاصهٔ سحرگاهی با بستهٔ خبری حذف شد (۲۳ دسامبر)
+    expect(yml).not.toContain("NEWS_SLOT_MINUTES: '"); // اسلات انتشار خبر حذف — خبر فقط ۲۲:۰۰
+    expect(yml).toContain("NIGHTLY_HOURS: '22:00'"); // جمع‌بندی یک‌صفحه‌ای تصویری
+    expect(yml).toContain("GEO_HOURS: 'none'"); // جمع‌آوری هرچرخه‌ای جایگزین اسلات تحلیل ژئو
   });
 });

@@ -60,9 +60,10 @@ describe('حذف نقل منبع داخلی — خواستهٔ ۱۰ دسامبر
     expect(msg).not.toContain('منبع ناشناس');
   });
 
-  test('سیم‌کشی کپشن عکس خود خبر و ردیف کارت — منبع داخلی حذف', () => {
-    expect(BOT_SRC).toContain('isDomesticSourceName(ph.source) ? \'\'');
-    expect(BOT_SRC).toContain('const srcShown = isDomesticSourceName(it.source) ? \'\' : it.source');
+  test('سیم‌کشی کپشن عکس خود خبر حذف شد (۲۳ دسامبر) — با بستهٔ خبری؛ قرارداد منبع داخلی در تابع می‌ماند', () => {
+    expect(BOT_SRC).not.toContain('isDomesticSourceName(ph.source)'); // مسیر عکس خودِ خبر حذف شد
+    expect(BOT_SRC).not.toContain('const srcShown = isDomesticSourceName(it.source)');
+    expect(BOT_SRC).toContain('isDomesticSourceName'); // تابع خالص صادرشده می‌ماند
   });
 });
 
@@ -228,8 +229,9 @@ describe('فیلتر ضدتکرار محکم — خواستهٔ ۱۰ دسامب�
     expect(r2.fresh.length).toBe(1);
   });
 
-  test('سیم‌کشی — لایهٔ دوگرامی در تخلیهٔ صف خبر', () => {
-    expect(BOT_SRC).toContain('nearDuplicateFa(it.text, s, { jaccard: 0.55 })');
+  test('سیم‌کشی — لایهٔ دوگرامی: صف خبر حذف شد (۲۳ دسامبر)؛ توییت همان دوگرامی را دارد', () => {
+    expect(BOT_SRC).not.toContain('nearDuplicateFa(it.text, s, { jaccard: 0.55 })'); // مسیر بستهٔ خبری حذف
+    expect(BOT_SRC).toContain('nearDuplicateFa(tw.text, sent, { jaccard: 0.55 })'); // توییت — زنده
     expect(BOT_SRC).toContain('bigramSimilarity(m.content, it.content) >= 0.46');
   });
 });
@@ -342,12 +344,11 @@ describe('اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دس�
     expect(fixed).toBeGreaterThan(200);
   });
 
-  test('سیم‌کشی — کارت تحلیل در مسیر سحرگاهی؛ مسیر ژئو اینفوگرافیک داده‌محور (۱۲ دسامبر) + متن همیشه', () => {
-    expect(BOT_SRC).toContain('parseAnalysisSections(finalBody)');
-    expect(BOT_SRC).toContain("headline: 'خلاصه اخبار سحرگاهی'");
-    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
-    expect(BOT_SRC).toContain('composeShiftSpec({');
-    expect(BOT_SRC).not.toContain('if (!cardSent) {'); // ۱۲ دسامبر — متن تحلیل همیشه می‌رود، نه فقط پشتیبان
-    expect(BOT_SRC).toContain('if (!cardOk) {'); // سحرگاهی — متن پشتیبان کارت
+  test('سیم‌کشی — مسیر سحرگاهی حذف (۲۳ دسامبر)؛ تحلیل تصویری روز = جمع‌بندی یک‌صفحه‌ای ۲۲:۰۰', () => {
+    expect(BOT_SRC).not.toContain("headline: 'خلاصه اخبار سحرگاهی'"); // سحرگاهی با بستهٔ خبری حذف شد
+    expect(BOT_SRC).toContain('parseAnalysisSections(finalBody)'); // تحلیل ژئو (نیروی مرده) — ماژول زنده
+    expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ماژول تصویر مولد
+    expect(BOT_SRC).toContain('renderNightlyImagePng({'); // ۲۳ دسامبر — «در قالب یه عکس»
+    expect(BOT_SRC).not.toContain('if (!cardOk) {'); // پشتیبان کارت سحرگاهی حذف شد
   });
 });

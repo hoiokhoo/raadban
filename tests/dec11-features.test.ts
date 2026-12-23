@@ -102,15 +102,17 @@ describe('۱۱ دسامبر — خبر تکراری آذربایجان‌غرب�
 // (۱۲ دسامبر — مسیر ژئو به اینفوگرافیکِ داده‌محورِ جدید سپرده شد؛ سحرگاهی همان کارت متنی است)
 
 describe('۱۱ دسامبر — تحلیل‌ها در قالب تصویری — ادعای سطح کد', () => {
-  test('مسیر سحرگاهی به renderAnalysisCardPages وصل است؛ مسیر ژئو به اینفوگرافیک جامع داده‌محور (۱۲ دسامبر)', () => {
-    expect(BOT_SRC).toContain('const dawnCards = await renderAnalysisCardPages');
+  test('مسیر سحرگاهی حذف شد (۲۳ دسامبر) — با بستهٔ خبری؛ انتشار تحلیلی تصویری = جمع‌بندی ۲۲:۰۰', () => {
+    expect(BOT_SRC).not.toContain('const dawnCards = await renderAnalysisCardPages'); // خلاصهٔ سحرگاهی حذف
     expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ۱۳ دسامبر — تصویر مولد از متن تحلیل
     expect(BOT_SRC).not.toContain('const infoPages = await renderInfographicPages'); // اینفوگرافیک نموداری خودِ برنامه حذف شد
     expect(BOT_SRC).toContain('maybePublishCycleInfographic'); // چرخه‌های تجمیعی — هفتگی/ماهانه/فصلی/سالانه
   });
 
-  test('خلاصهٔ سه‌خطیِ تحویل‌شده هم در ضدتکرار ثبت می‌شود (نمونهٔ آذربایجان)', () => {
-    // ۱۱ دسامبر — گم‌شدن سیگنالِ «متنِ واقعاً دیده‌شده» باعث تکراری‌ها بود
-    expect(BOT_SRC).toContain('if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text)');
+  test('ضدتکرار روزانهٔ جمع‌بندی ۲۲:۰۰ — آرشیو روز مصرف می‌شود؛ خبر فردا دوباره نمی‌آید (۲۳ دسامبر)', () => {
+    // بستهٔ خبری حذف شد؛ ضدتکرارِ سامانه = مصرف روزانهٔ آرشیو (state.dailyPool = []) در
+    // runNightlyAnalysis — خبر امروز فردا ۲۲:۰۰ دوباره پیکره نمی‌شود؛ حافظه شبانه جای متن خام را می‌گیرد
+    expect(BOT_SRC).toContain('state.dailyPool = [];');
+    expect(BOT_SRC).not.toContain('if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text)');
   });
 });

@@ -37,9 +37,10 @@ describe('۱۵ دسامبر — تجمیع تحلیل‌ها: روزانهٔ و�
     expect(analysisSlotTitleLabel('2026-12-15T13:00')).toBe('ظهرگاهی');
   });
 
-  test('ورک‌فلو: GEO_HOURS=22 (تحلیل روزانهٔ واحد) + اسلات/کانال سبد بازار تعریف‌شده', () => {
+  test('ورک‌فلو: تحلیل روزانهٔ ۲۲:۰۰ تصویری شد (۲۳ دسامبر — NIGHTLY_HOURS) + اسلات/کانال سبد بازار تعریف‌شده', () => {
     const yml = readFileSync('.github/workflows/bale-bot.yml', 'utf8');
-    expect(yml).toContain("GEO_HOURS: '22'");
+    expect(yml).toContain("NIGHTLY_HOURS: '22:00'"); // جمع‌بندی یک‌صفحه‌ای تصویری روز
+    expect(yml).toContain("GEO_HOURS: 'none'"); // اسلات ژئو → جمع‌آوری هرچرخه‌ای به آرشیو
     expect(yml).toContain("PRODUCE_HOURS: '15:00'");
     expect(yml).toContain("PRODUCE_CHANNELS: 'BourseNews'");
     expect(yml).not.toContain("GEO_HOURS: '9,13,17,21'");

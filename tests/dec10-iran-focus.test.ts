@@ -159,11 +159,12 @@ describe('geoDaypartLabel — پنج بخش: سحرگاهی/صبحگاهی/ظه�
 
 describe('پیکربندی ورک‌فلو — تخلیهٔ ۱۰دقیقه‌ای + پنج تحلیل + گیت ایران', () => {
   const wf = readFileSync(resolve(__dirname, '../.github/workflows/bale-bot.yml'), 'utf-8');
-  test('NEWS_SLOT_MINUTES=10 — «هر 10 دقیقه اخبار داخل صف منتشر بشن»', () => {
-    expect(wf).toContain("NEWS_SLOT_MINUTES: '10'");
+  test('بستهٔ خبری حذف شد (۲۳ دسامبر) — NEWS_SLOT_MINUTES دیگر نیست؛ خبر فقط جمع‌بندی ۲۲:۰۰', () => {
+    expect(wf).not.toContain("NEWS_SLOT_MINUTES: '"); // «کلا بسته خبری رو حذف کن»
+    expect(wf).toContain("NIGHTLY_HOURS: '22:00'"); // «بجاش ساعت ده هر شب … در قالب یه عکس»
   });
-  test('GEO_HOURS پنج اسلات تحلیلی: ۹/۱۳/۱۷/۲۱ + سحرگاهی ۰۵ (خلاصهٔ سحرگاهی)', () => {
-    expect(wf).toContain("GEO_HOURS: '22'");
+  test('GEO_HOURS خاموش — جمع‌آوری هرچرخه‌ای کانال‌های چپ و راست جایگزین اسلات تحلیل ژئو (۲۳ دسامبر)', () => {
+    expect(wf).toContain("GEO_HOURS: 'none'");
   });
   test('پرامپت ۱۰ دسامبر در مخزن مستند است', () => {
     expect(readFileSync(resolve(__dirname, '../docs/dec10-iran-focus-prompt.md'), 'utf-8')).toContain('گیت ایران‌محوری');

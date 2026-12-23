@@ -166,11 +166,11 @@ describe('خاموشی صریح اسلات‌ها و حافظهٔ وزنی (خو
     expect(wm.weekCount).toBe(0);
   });
 
-  test('workflow — DIGEST_HOURS و NIGHTLY_HOURS با none خاموش؛ GEO_HOURS پنج‌تایی ۰۹/۱۳/۱۷/۲۱ (۳ دسامبر + عصرگاهیِ ۱۰ دسامبر)', () => {
+  test('workflow — DIGEST_HOURS خاموش؛ NIGHTLY_HOURS=22:00 جمع‌بندی یک‌صفحه‌ای تصویری (۲۳ دسامبر)؛ GEO_HOURS خاموش (جمع‌آوری هرچرخه‌ای)', () => {
     const yml = readFileSync(resolve(import.meta.dir, '../.github/workflows/bale-bot.yml'), 'utf8');
     expect(yml).toContain("DIGEST_HOURS: 'none'");
-    expect(yml).toContain("NIGHTLY_HOURS: 'none'");
-    expect(yml).toContain("GEO_HOURS: '22'"); // صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (سحرگاهی ۰۵ = خلاصهٔ سحرگاهی)
+    expect(yml).toContain("NIGHTLY_HOURS: '22:00'"); // ۲۳ دسامبر — «ساعت ده هر شب … در قالب یه عکس»
+    expect(yml).toContain("GEO_HOURS: 'none'"); // ۲۳ دسامبر — کانال‌های چپ و راست هر چرخه به آرشیو می‌روند
   });
 
   test('نقد زمان‌بندی — بازار و نمودار فقط یکبار در روز ساعت ۱۵ (خواستهٔ ۲۳ نوامبر)؛ صبح ۰۵:۴۵؛ هواشناسی ۲۱:۳۰', () => {

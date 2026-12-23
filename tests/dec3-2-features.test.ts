@@ -122,8 +122,8 @@ describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصل�
 
 describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خود خبر + خلاصهٔ ۳خطی (خواستهٔ ۳ دسامبر)', () => {
   test('دورهٔ اسلات ۱۰ دقیقه — تخلیهٔ صف هر ۱۰ دقیقه (خواستهٔ ۱۰ دسامبر؛ ۳۰دقیقه‌ایِ ۳ دسامبر بازطراحی شد)', () => {
-    expect(SRC).toContain('newsSlotMinutes');
-    expect(YML).toContain("NEWS_SLOT_MINUTES: '10'");
+    expect(SRC).toContain('newsSlotMinutes'); // config خالص مانده (مرده) — انتشار حذف شد (۲۳ دسامبر)
+    expect(YML).not.toContain("NEWS_SLOT_MINUTES: '"); // «کلا بسته خبری رو حذف کن» — ۲۳ دسامبر (کامنتِ یادداشت می‌ماند)
     expect(periodicSlotKey('2026-12-03', 10, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 29, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 31, 0, 30)).toBe('2026-12-03T00:30');
@@ -132,20 +132,20 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
     expect(periodicSlotKey('2026-12-03', 90, 0, 30)).toBe('2026-12-03T01:30');
   });
 
-  test('عکس خودِ خبر — فیلد imageUrl از صف تا عکس+کپشن', () => {
-    expect(SRC).toContain('imageUrl: q.imageUrl');
-    expect(SRC).toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
-    expect(SRC).toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
-    expect(SRC).toContain('عکس خودِ خبر'); // لاگ ارسال
+  test('مسیر عکس خودِ خبر حذف شد (۲۳ دسامبر) — با بستهٔ خبری؛ جمع‌بندی ۲۲:۰۰ تنها انتشار خبری است', () => {
+    // «کلا بسته خبری رو حذف کن» — عکس خودِ خبر جزو آن بسته بود؛ توییتهای کلیدواژه‌ای/فوری
+    // و اطلاعیهٔ فروش (عکس‌دار) مستقل ماندند.
+    expect(SRC).not.toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
+    expect(SRC).not.toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
+    expect(SRC).toContain('renderNightlyImagePng('); // انتشار تصویری یک‌صفحه‌ای ۲۲:۰۰
   });
 
-  test('هیچ کارت بنفش «متن کامل» و هیچ بست خام در مسیر خبر — «گفتم فقط کلید واژها - بعدش خلاصه نویسی … بعد با عکس انتشار»', () => {
+  test('هیچ بست خام در مسیر خبر (۲۳ دسامبر) — بستهٔ خبری کلاً حذف؛ درین صف بی‌انتشار، تحلیل مدل فقط ۲۲:۰۰', () => {
     const saleStart = SRC.indexOf('export async function runSaleAlerts');
-    const newsBlock = SRC.slice(SRC.indexOf('const newsSlotKey = dailyCapReached'), SRC.indexOf('// ── بستهٔ جداگانهٔ توییت حذف شد'));
-    expect(newsBlock).not.toContain('renderFullTextCardPages'); // کارت بنفش حذف
-    expect(newsBlock).not.toContain('FULLTEXT_NEWS_TITLE');
-    expect(newsBlock).toContain('هیچ خام‌ارسالی'); // شکست مدل = صف می‌ماند
-    expect(saleStart).toBeGreaterThan(0);
+    expect(SRC).not.toContain('const newsSlotKey = dailyCapReached'); // اسلات انتشار حذف شد
+    expect(SRC).not.toContain('renderFullTextCardPages(overview'); // کارت بنفش سرریز بسته حذف
+    expect(SRC).toContain('«مصرف» علامت خورد'); // درین صف بدون هیچ خام‌ارسالی
+    expect(saleStart).toBeGreaterThan(0); // اطلاعیهٔ فروش مستقل ماند
   });
 
   test('خبر کلیدواژه‌دارِ «ایران‌محور و مهم» از گیت اهمیت عبور می‌کند — ۳ دسامبر + اصلاح ۱۰ دسامبر (ایران‌محوری و نشانِ کم‌اهمیت)', () => {
@@ -172,9 +172,9 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
 
 describe('پنج بخش تحلیلی — سحرگاهی ۰۵ / صبحگاهی ۰۹ / ظهرگاهی ۱۳ / عصرگاهی ۱۷ / شامگاهی ۲۱ (۱۰ دسامبر)', () => {
   test('اسلات‌های ورک‌فلو', () => {
-    expect(YML).toContain("GEO_HOURS: '22'");
-    expect(YML).toContain("DAWN_SUMMARY_HHMM: '05:00'");
-    expect(YML).toContain('(۰۵ سحرگاهی/۰۹ صبحگاهی/۱۳ ظهرگاهی/۱۷ عصرگاهی/۲۱ شامگاهی)');
+    expect(YML).toContain("GEO_HOURS: 'none'"); // ۲۳ دسامبر — جمع‌آوری هرچرخه‌ای به آرشیو
+    expect(YML).not.toContain("DAWN_SUMMARY_HHMM: '"); // خلاصهٔ سحرگاهی با بستهٔ خبری حذف شد (۲۳ دسامبر)
+    expect(YML).toContain("NIGHTLY_HOURS: '22:00'"); // جمع‌بندی شبانهٔ یک‌صفحه‌ای تصویری
   });
 
   test('برچسب پنج‌گانه', () => {

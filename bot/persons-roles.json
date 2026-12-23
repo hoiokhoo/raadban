@@ -1,0 +1,376 @@
+{
+ "version": 1,
+ "persons": [
+  {
+   "handle": "Israel_katz",
+   "platform": "x",
+   "name": "Israel Katz",
+   "nameFa": "اسرائیل کاتز",
+   "roleFa": "وزیر دفاع سابق رژیم صهیونیستی",
+   "status": "former",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Netanyahu vows to appear with Katz, former aides at Knesset hearing — Times of Israel",
+    "یسرائیل کاتز وزیر دفاع سابق اسرائیل — VOA فارسی",
+    "کاتز: حمله به برنامه تسلیحات شیمیایی حکومت ایران در روز ادای سوگند دولت آیزنکوت لغو شد — ایران‌اینترنشنال"
+   ]
+  },
+  {
+   "handle": "netanyahu",
+   "platform": "x",
+   "name": "Benjamin Netanyahu",
+   "nameFa": "بنیامین نتانیاهو",
+   "roleFa": "نخست‌وزیر سابق رژیم صهیونیستی",
+   "status": "former",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Netanyahu calls for toppling of Eisenkot's government — Reuters 2026-12-19",
+    "former prime minister Benjamin Netanyahu — Times of Israel",
+    "Netanyahu claims he ordered Iran strike on eve of Eisenkot's swearing-in — Axios 2026-12-21"
+   ]
+  },
+  {
+   "handle": "gadi_eisenkot",
+   "platform": "x",
+   "name": "Gadi Eisenkot",
+   "nameFa": "گادی آیزنکوت",
+   "roleFa": "نخست‌وزیر رژیم صهیونیستی",
+   "status": "current",
+   "sinceIso": "2026-12-21",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Prime Minister Gadi Eisenkot has landed in Florida — @IsraeliPM / UNI 2026-12-22",
+    "Israel's new prime minister, Gadi Eisenkot, warned of a major response to any non-conventional attack by Iran — AFP",
+    "Eisenkot Calls for Urgent Knesset Probe Into Netanyahu's Iran Strike Order — Haaretz 2026-12-22"
+   ]
+  },
+  {
+   "handle": "AvigdorLiberman",
+   "platform": "x",
+   "name": "Avigdor Liberman",
+   "nameFa": "آویگدور لیبرمن",
+   "roleFa": "وزیر دفاع رژیم صهیونیستی",
+   "status": "current",
+   "sinceIso": "2026-12",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Israel's new defense minister, Avigdor Liberman, has effectively given President Trump's Board of Peace a deadline — NYT 2026-12-21",
+    "Defense Minister Avigdor Liberman announced that he toured the Gaza Strip for the first time since returning to office — 2026-12-22"
+   ]
+  },
+  {
+   "handle": "SpeakerJohnson",
+   "platform": "x",
+   "name": "Mike Johnson",
+   "nameFa": "مایک جانسون",
+   "roleFa": "رئیس سابق مجلس نمایندگان آمریکا",
+   "status": "former",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Mike Johnson defends decision to override Trump veto of Epstein files bill — 'Outgoing Republican speaker' — The Guardian 2026-12-20",
+    "our 56th Speaker of the House, Mike Johnson, took the podium to provide his farewell address — 2026-12-15"
+   ]
+  },
+  {
+   "handle": "realDonaldTrump",
+   "platform": "x",
+   "name": "Donald Trump",
+   "nameFa": "دونالد ترامپ",
+   "roleFa": "رئیس‌جمهور آمریکا",
+   "status": "current",
+   "checkedAt": "2026-12-23T09:35:29.882Z"
+  },
+  {
+   "handle": "SecRubio",
+   "platform": "x",
+   "name": "Marco Rubio",
+   "nameFa": "مارکو روبیو",
+   "roleFa": "وزیر خارجهٔ آمریکا",
+   "status": "current",
+   "checkedAt": "2026-12-23T09:30:00.000Z",
+   "sources": [
+    "Secretary Rubio's Call with Brazilian Foreign Minister Vieira — state.gov 2026-12-22"
+   ]
+  },
+  {
+   "handle": "mb_ghalibaf",
+   "platform": "x",
+   "name": "Mohammad Bagher Ghalibaf",
+   "nameFa": "محمدباقر قالیباف",
+   "roleFa": "رئیس مجلس شورای اسلامی",
+   "status": "current",
+   "checkedAt": "2026-12-23T09:35:29.882Z",
+   "sources": [
+    "Ghalibaf says Iran ready to work with neighbors on regional security (2026-12-03)"
+   ]
+  },
+  {
+   "handle": "khamenei_ir",
+   "platform": "x",
+   "name": "Khamenei.ir",
+   "nameFa": "بیانیه‌های رهبر انقلاب اسلامی",
+   "roleFa": "",
+   "status": "unknown",
+   "checkedAt": "2026-12-23T09:35:29.882Z"
+  },
+  {
+   "handle": "drpezeshkian",
+   "platform": "x",
+   "name": "Masoud Pezeshkian",
+   "nameFa": "مسعود پزشکیان",
+   "roleFa": "رئیس‌جمهور ایران",
+   "status": "current",
+   "checkedAt": "2026-12-23T09:35:29.882Z",
+   "sources": [
+    "President Visits Imam Reza Shrine, Pays Tribute to Martyred Leader - Photo news - Tasnim News Agency (2026-11-24)"
+   ]
+  },
+  {
+   "handle": "araghchi",
+   "platform": "x",
+   "name": "Seyed Abbas Araghchi",
+   "nameFa": "سید عباس عراقچی",
+   "roleFa": "وزیر امور خارجهٔ ایران",
+   "status": "unknown",
+   "checkedAt": "2026-12-23T09:35:29.882Z"
+  },
+  {
+   "handle": "elonmusk",
+   "platform": "x",
+   "name": "Elon Musk",
+   "nameFa": "ایلان ماسک",
+   "roleFa": "مدیر اجرایی تسلا و ایکس",
+   "status": "current",
+   "checkedAt": "2026-12-23T09:35:29.882Z",
+   "sources": [
+    "Elon Musk says Bitcoin has 'plenty of time' to address cryptographic threats as Tesla-SpaceX merger talks end (2026-12-0"
+   ]
+  },
+  {
+   "handle": "CENTCOM",
+   "platform": "x",
+   "name": "U.S. Central Command",
+   "nameFa": "فرماندهی مرکزی آمریکا (سنتکام) — بیانیه‌های سخنگو و فرمانده",
+   "roleFa": "",
+   "status": "unknown",
+   "checkedAt": "2026-12-23T09:35:29.882Z"
+  },
+  {
+   "handle": "IDF",
+   "platform": "x",
+   "name": "Israel Defense Forces",
+   "nameFa": "ستاد کل ارتش رژیم صهیونیستی — بیانیه‌های رئیس ستاد و ارتش",
+   "roleFa": "",
+   "status": "unknown",
+   "checkedAt": "2026-12-23T09:35:29.882Z"
+  },
+  {
+   "handle": "JDVance",
+   "platform": "x",
+   "name": "JD Vance",
+   "nameFa": "جی‌دی ونس",
+   "roleFa": "معاون رئیس‌جمهور آمریکا",
+   "status": "unknown"
+  },
+  {
+   "handle": "ZelenskyyUa",
+   "platform": "x",
+   "name": "Volodymyr Zelenskyy",
+   "nameFa": "ولودیمیر زلنسکی",
+   "roleFa": "رئیس‌جمهور اوکراین",
+   "status": "unknown"
+  },
+  {
+   "handle": "EmmanuelMacron",
+   "platform": "x",
+   "name": "Emmanuel Macron",
+   "nameFa": "امانوئل ماکرون",
+   "roleFa": "رئیس‌جمهور فرانسه",
+   "status": "unknown"
+  },
+  {
+   "handle": "vonderleyen",
+   "platform": "x",
+   "name": "Ursula von der Leyen",
+   "nameFa": "اورسولا فون در لاین",
+   "roleFa": "رئیس کمیسیون اروپا",
+   "status": "unknown"
+  },
+  {
+   "handle": "Keir_Starmer",
+   "platform": "x",
+   "name": "Keir Starmer",
+   "nameFa": "کیر استارمر",
+   "roleFa": "نخست‌وزیر بریتانیا",
+   "status": "unknown"
+  },
+  {
+   "handle": "GiorgiaMeloni",
+   "platform": "x",
+   "name": "Giorgia Meloni",
+   "nameFa": "جورجیا ملونی",
+   "roleFa": "نخست‌وزیر ایتالیا",
+   "status": "unknown"
+  },
+  {
+   "handle": "MedvedevRussiaE",
+   "platform": "x",
+   "name": "Dmitry Medvedev",
+   "nameFa": "دمیتری مدودف",
+   "roleFa": "معاون شورای امنیت روسیه",
+   "status": "unknown"
+  },
+  {
+   "handle": "LindseyGrahamSC",
+   "platform": "x",
+   "name": "Lindsey Graham",
+   "nameFa": "لیندسی گراهام",
+   "roleFa": "سناتور آمریکایی",
+   "status": "unknown"
+  },
+  {
+   "handle": "TuckerCarlson",
+   "platform": "x",
+   "name": "Tucker Carlson",
+   "nameFa": "تاکر کارلسون",
+   "roleFa": "تحلیلگر و روزنامه‌نگار آمریکایی",
+   "status": "unknown"
+  },
+  {
+   "handle": "sama",
+   "platform": "x",
+   "name": "Sam Altman",
+   "nameFa": "سم آلتمن",
+   "roleFa": "مدیر اجرایی OpenAI",
+   "status": "unknown"
+  },
+  {
+   "handle": "BillGates",
+   "platform": "x",
+   "name": "Bill Gates",
+   "nameFa": "بیل گیتس",
+   "roleFa": "بنیان‌گذار مایکروسافت",
+   "status": "unknown"
+  },
+  {
+   "handle": "IDFSpokesperson",
+   "platform": "x",
+   "name": "IDF Spokesperson",
+   "nameFa": "سخنگوی ارتش رژیم صهیونیستی",
+   "roleFa": "",
+   "status": "unknown"
+  },
+  {
+   "handle": "AvichayAdraee",
+   "platform": "x",
+   "name": "Avichay Adraee",
+   "nameFa": "آویخای ادرایی",
+   "roleFa": "سخنگوی ارتش رژیم صهیونیستی به عربی",
+   "status": "unknown"
+  },
+  {
+   "handle": "SecDef",
+   "platform": "x",
+   "name": "Secretary of Defense",
+   "nameFa": "وزیر دفاع آمریکا",
+   "roleFa": "بیانیه‌های رسمی پنتاگون",
+   "status": "unknown"
+  },
+  {
+   "handle": "KingAbdullahII",
+   "platform": "x",
+   "name": "King Abdullah II",
+   "nameFa": "عبدالله دوم",
+   "roleFa": "پادشاه اردن",
+   "status": "unknown"
+  },
+  {
+   "handle": "RHCJO",
+   "platform": "x",
+   "name": "The Royal Hashemite Court",
+   "nameFa": "دربار هاشمی اردن — بیانیه‌های رسمی پادشاه و ولیعهد",
+   "roleFa": "",
+   "status": "unknown"
+  },
+  {
+   "handle": "AymanHsafadi",
+   "platform": "x",
+   "name": "Ayman Safadi",
+   "nameFa": "ایمن صفدی",
+   "roleFa": "معاون نخست‌وزیر و وزیر امور خارجهٔ اردن",
+   "status": "unknown"
+  },
+  {
+   "handle": "MohamedBinZayed",
+   "platform": "x",
+   "name": "Mohamed bin Zayed",
+   "nameFa": "محمد بن زاید",
+   "roleFa": "رئیس‌جمهور امارات و حاکم ابوظبی",
+   "status": "unknown"
+  },
+  {
+   "handle": "HHShkMohd",
+   "platform": "x",
+   "name": "Mohammed bin Rashid Al Maktoum",
+   "nameFa": "محمد بن راشد",
+   "roleFa": "معاون رئیس‌جمهور و نخست‌وزیر امارات، حاکم دبی",
+   "status": "unknown"
+  },
+  {
+   "handle": "ABZayed",
+   "platform": "x",
+   "name": "Sheikh Abdullah bin Zayed",
+   "nameFa": "عبدالله بن زاید",
+   "roleFa": "معاون نخست‌وزیر و وزیر امور خارجهٔ امارات",
+   "status": "unknown"
+  },
+  {
+   "handle": "FaisalbinFarhan",
+   "platform": "x",
+   "name": "Prince Faisal bin Farhan",
+   "nameFa": "شاهزاده فیصل بن فرحان",
+   "roleFa": "وزیر امور خارجهٔ عربستان",
+   "status": "unknown"
+  },
+  {
+   "handle": "KSAMOFA",
+   "platform": "x",
+   "name": "Saudi Ministry of Foreign Affairs",
+   "nameFa": "وزارت امور خارجهٔ عربستان — بیانیه‌های رسمی",
+   "roleFa": "",
+   "status": "unknown"
+  },
+  {
+   "handle": "MBA_AlThani_",
+   "platform": "x",
+   "name": "Mohammed bin Abdulrahman Al Thani",
+   "nameFa": "محمد بن عبدالرحمن آل ثانی",
+   "roleFa": "نخست‌وزیر و وزیر خارجهٔ قطر",
+   "status": "unknown"
+  },
+  {
+   "handle": "MofaQatar_AR",
+   "platform": "x",
+   "name": "Qatar Ministry of Foreign Affairs",
+   "nameFa": "وزارت امور خارجهٔ قطر — بیانیه‌های رسمی",
+   "roleFa": "",
+   "status": "unknown"
+  },
+  {
+   "handle": "MFAEgOfficial",
+   "platform": "x",
+   "name": "Egypt Ministry of Foreign Affairs",
+   "nameFa": "وزارت امور خارجهٔ مصر — بیانیه‌های رسمی",
+   "roleFa": "",
+   "status": "unknown"
+  },
+  {
+   "handle": "IraqiPMO",
+   "platform": "x",
+   "name": "Iraqi Prime Minister Media Office",
+   "nameFa": "دفتر نخست‌وزیر عراق — بیانیه‌های رسمی محمد شیاع السودانی",
+   "roleFa": "",
+   "status": "unknown"
+  }
+ ]
+}

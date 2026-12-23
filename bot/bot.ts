@@ -172,6 +172,13 @@ import { dateKeyOf, shiftDateKey, tripleDateOf, weekdayFaOf, type QamariBasis } 
 import { fetchHourlyForecast, buildWeatherMessage, type HourlyEntry } from './weather';
 import { renderWeatherCardPng } from './weather-card';
 import { fetchTruthSocialArchive, type TruthPost } from './truth-social';
+// هوشمندی اشخاص + ترمیم متن توییت (۲۳ دسامبر) — خالص از persons-intel (بدون وابستگی چرخه‌ای)
+import {
+  looksTruncatedTweetText,
+  fetchFullTweetText,
+  needsFaPolish,
+  looksUndertranslated,
+} from './persons-intel';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
 import { fetchForecastGif } from './forecast-gif';
 import { fetchRadarGif } from './radar-gif'; // پشتیبان آخر رادار RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
@@ -348,6 +355,11 @@ const CFG = {
   // پنجرهٔ تازگی توییت‌ها — مستقل از پنجرهٔ خبر (خواستهٔ کاربر ۱۶ نوامبر: مقامات هر روز
   // چند پست می‌گذارند؛ پنجرهٔ ۵ ساعته با چرخش ~۱۰ دقیقه‌ای هیچ پستی را از قلم نمی‌اندازد)
   tweetWindowHours: Math.max(1, Math.min(24, Number(process.env.TWEET_WINDOW_HOURS || 5) || 5)),
+  // ── ۲۳ دسامبر — ترمیم متن توییت: سقف واکشی متن کامل در هر چرخه (سپر بودجهٔ شبکه؛
+  //    فقط پست‌های بریدهٔ سندیکاسیون به tweet-result/oEmbed می‌روند) ──
+  tweetFullTextFetchCap: Math.max(0, Math.min(10, Number(process.env.TWEET_FULL_TEXT_FETCH_CAP || 4) || 4)),
+  // سقف ویرایش ادبی فارسی ترجمهٔ توییت‌ها در هر چرخه — سپر هزینهٔ مدل (خواستهٔ ۲۳ دسامبر)
+  tweetPolishCap: Math.max(0, Math.min(12, Number(process.env.TWEET_POLISH_CAP || 6) || 6)),
   // حساب‌های اولویت‌دار خبر فوری — هر چرخهٔ ~۱۰ دقیقه‌ای همیشه از ابتدای فهرست چک می‌شوند
   // (خواستهٔ کاربر ۲۰ نوامبر: «ربات هر ۱۰ دقیقه توییتها رو چک کنه» — ترامپ/قالیباف/رهبری/…)
   // ۲۰ نوامبر نهم: ۸→۱۰ — سنتکام و ستاد کل ارتش رژیم صهیونیستی هم به سرِ اولویت اضافه شدند
@@ -3244,6 +3256,52 @@ export async function translateOne(text: string): Promise<string | null> {
   return entries?.find((e) => e.n === 1)?.fa || null;
 }
 
+// ── ویرایش ادبی فارسی ترجمهٔ توییت‌ها — خواستهٔ کاربر ۲۳ دسامبر ۲۰۲۶:
+//    «هم ناقصه هم متن پر از ایراد ادبی و متن غیر فارسیه — یه فکری براش بکن». ترجمهٔ
+//    وفادارِ دسته‌ای گاهی فارسیِ ناسالم می‌سازد (شواهد: «والامقام/والاهضرت» در بیانیه‌های
+//    دربار اردن؛ جمله‌های آویزان). این گذر دوم، همان ترجمه را «وفادار و کامل» به فارسیِ
+//    روان بازنویسی می‌کند؛ پذیرش فقط اگر فارسیِ سالم و بلندتر-از-نیمِ متن بود (ویرایش،
+//    نه خلاصه‌سازی). گذر دوم = مدل، سقف چرخه = CFG.tweetPolishCap (سپر هزینه). ──
+export const DEFAULT_SYSTEM_BOT_FA_POLISH = `
+شما «سردبیر ویرایش فارسی» رصدبان هستید. ورودی [۱]: ترجمهٔ ماشینیِ یک توییت/بیانیه/خبر کوتاه.
+
+مأموریت: همان متن را به فارسیِ روان، درست و طبیعی «بازنویسی وفادار» کنید — فقط زبان ویرایش می‌شود، محتوا عیناً می‌ماند.
+
+قواعد الزامی:
+- هیچ جمله، نام، عدد، هشتگ یا جزئیاتی حذف/خلاصه/تفسیر/افزوده نمی‌شود — طول نهایی تقریباً همان ورودی است.
+- واژه‌های ساختگی و غلط با معادل درست فارسی جایگزین می‌شوند (نمونه‌های واقعیِ دیده‌شده: «والامقام»/«والاهضرت» → «اعلی‌حضرت»؛ «والاصاحب» → معادل درست رعایت شود).
+- ساختارهای ترجمه‌ایِ آویزان اصلاح می‌شود: «را»ی بی‌جای نگردان، حرف‌ربط اضافه، جمله‌های بریده، ترتیب غلط فعل.
+- لحن و درجهٔ رسمیت اصلی حفظ شود؛ اعداد عیناً؛ نام‌های خاص و برندها همان.
+- هر نامِ خاصِ ورودی (شخص/مکان/سازمان)، هر هشتگ و هر واژهٔ لاتین «عیناً و بدون استثنا» در خروجی می‌ماند — حذفِ هیچ نامی ممنوع؛ سبک‌سازی فقط روی صفت‌ها و ساختار جمله است.
+- پایان متن باید «جملهٔ کامل» باشد — جملهٔ نیمه‌کاره صادقانه همان‌گونه می‌ماند (چیزی از خودتان تکمیل نکنید).
+
+خروجی فقط و فقط JSON (بدون هیچ متن اضافه):
+{"t":[{"n":1,"fa":"متن ویرایش‌شدهٔ کامل"}]}
+`.trim();
+
+/** ویرایش ادبی یک متن فارسی با زنجیرهٔ مدل — null یعنی ویرایش نشد (متن قبلی می‌ماند).
+ *  سپرهای پذیرش (۲۳ دسامبر — آزمون زنده: ویرایشِ خوش‌متنی که نام/هشتگ را می‌اندازد،
+ *  پذیرفته نمی‌شود؛ متنِ کاملِ دارای ایراد بهتر از ویرایشِ لقیز است):
+ *  ۱) فقط فارسیِ واقعی؛ ۲) طول ≥ ~۸۰٪ ورودی (ویرایش نه خلاصه‌سازی)؛
+ *  ۳) همهٔ هشتگ‌ها و واژه‌های لاتینِ ورودی عیناً باقی؛ ۴) پایانِ ناسالمِ تازه ممنوع. */
+export async function polishFaText(text: string): Promise<string | null> {
+  const t = (text || '').trim();
+  if (t.length < 12) return null;
+  const maxTokens = Math.min(10_000, Math.max(1_600, t.length * 3));
+  const r = await chainCall(getFaPolishPrompt(), `[1] ${t.slice(0, 6000)}`, { maxTokens });
+  if (!r.ok || !r.content) return null;
+  const entries = extractJson(r.content, validateBatchTranslation) ?? salvageBatchTranslations(r.content);
+  const fa = entries?.find((e) => e.n === 1)?.fa?.trim() || null;
+  if (!fa || needsTranslation(fa)) return null; // فقط فارسیِ واقعی
+  if (fa.length < t.length * 0.8) return null; // ویرایش نه خلاصه‌سازی — خروجیِ لقیز رد
+  const tags = t.match(/#[\w\u0600-\u06FF]+/g) || [];
+  if (tags.some((tag) => !fa.includes(tag))) return null; // هشتگ‌ها عیناً می‌مانند
+  const latins = t.match(/[A-Za-z][A-Za-z'’-]{2,}/g) || [];
+  if (latins.some((w) => !fa.includes(w))) return null; // نام‌های لاتین عیناً می‌مانند
+  if (/[،؛:]\s*$/.test(fa) && !/[،؛:]\s*$/.test(t)) return null; // ویرایش ویران‌تر از ورودی — رد
+  return fa;
+}
+
 /** ترجمه/خلاصهٔ دسته‌ای چندبچی — ریشهٔ بن‌بست ترجمه (۱۶ نوامبر ۲۰۲۶):
  *  دستهٔ ۲۴تایی × ۱۲۰۰ نویسه از سقف توکن خروجی مدل‌ها بلندتر بود؛ JSON وسطش بریده می‌شد و
  *  «همهٔ» ترجمه‌ها هر چرخه دور ریخته می‌شدند (۶۴ خبر گیرکرده در لاگ تولید). اینجا:
@@ -3362,6 +3420,8 @@ export const DEFAULT_SYSTEM_BOT_TRANSLATE = `
 - نام اشخاص و نهادها به فارسیِ رایج (ترامپ، پوتین، سازمان ملل)؛ نام‌های بی‌معادل لاتین بماند؛ هشتگ‌ها و اشاره‌ها (@) عیناً حفظ شود.
 - اعداد همان رقم اصلی بماند.
 - هیچ ایموجی و نماد تزئینی در خروجی نیاید — پرچم‌ها، صورتک‌ها، علامت‌ها و هر نماد تصویریِ متن اصلی را حذف کنید؛ خروجی فقط متن فارسیِ خالص است.
+- القاب و عناوین احترامی با معادل فارسیِ درست و رایج نوشته می‌شود (اعلی‌حضرت، اعظم‌مقام، سموّ) — واژه‌های ساختگی از حروفِ کنارهم‌چیده ممنوع (نمونه‌های غلطِ واقعیِ دیده‌شده: «والامقام»، «والاهضرت»، «والاصاحب») — ۲۳ دسامبر.
+- ترجمهٔ متن ناتمام (۲۳ دسامبر): اگر جملهٔ آخرِ متن ورودی بریده بود، فقط همان بخشِ بریده ترجمه می‌شود و «هیچ» ادامه‌ای از خودتان ساخته نمی‌شود؛ خروجی با «...» یا جملهٔ نیمه‌کارهٔ تکمیل‌شده تمام نمی‌شود.
 - اگر متن از قبل فارسی بود، عیناً و بدون تغییر همان را برگردانید.
 
 خروجی فقط و فقط یک JSON (بدون هیچ متن اضافه):
@@ -3398,6 +3458,7 @@ export const DEFAULT_NEWS_SUMMARY_PROMPT = `
 // پرامپت‌های فعال — می‌توانند از bot/prompts.json بازنویسی شوند (ویرایش از اپلیکیشن)
 let activeOneshot = DEFAULT_SYSTEM_BOT_ONESHOT;
 let activeTranslate = DEFAULT_SYSTEM_BOT_TRANSLATE;
+let activeFaPolish = DEFAULT_SYSTEM_BOT_FA_POLISH;
 let activeDigest = DEFAULT_SYSTEM_BOT_DIGEST;
 let activeHourly = DEFAULT_SYSTEM_HOURLY;
 let activeNightly = DEFAULT_SYSTEM_NIGHTLY;
@@ -3406,6 +3467,8 @@ let activeSummary = DEFAULT_NEWS_SUMMARY_PROMPT;
 
 export function getOneshotPrompt(): string { return activeOneshot; }
 export function getTranslatePrompt(): string { return activeTranslate; }
+/** پرامپت ویرایش ادبی فارسی ترجمهٔ توییت‌ها (۲۳ دسامبر) — قابل‌بازنویسی از prompts.json */
+export function getFaPolishPrompt(): string { return activeFaPolish; }
 export function getDigestPrompt(): string { return activeDigest; }
 export function getHourlyPrompt(): string { return activeHourly; }
 export function getNightlyPrompt(): string { return activeNightly; }
@@ -3414,10 +3477,11 @@ export function getGeoPrompt(): string { return activeGeo; }
 export function getNewsSummaryPrompt(): string { return activeSummary; }
 
 /** اعمال پرامپت‌های ویرایش‌شده — فقط متن بلند و معتبر پذیرفته می‌شود (محافظت از رفتار ربات) */
-export function applyPromptOverrides(p: { oneshot?: string; translate?: string; digest?: string; hourly?: string; nightly?: string; geo?: string; summary?: string }): { oneshot: boolean; translate: boolean; digest: boolean; hourly: boolean; nightly: boolean; geo: boolean; summary: boolean } {
-  const r = { oneshot: false, translate: false, digest: false, hourly: false, nightly: false, geo: false, summary: false };
+export function applyPromptOverrides(p: { oneshot?: string; translate?: string; faPolish?: string; digest?: string; hourly?: string; nightly?: string; geo?: string; summary?: string }): { oneshot: boolean; translate: boolean; faPolish: boolean; digest: boolean; hourly: boolean; nightly: boolean; geo: boolean; summary: boolean } {
+  const r = { oneshot: false, translate: false, faPolish: false, digest: false, hourly: false, nightly: false, geo: false, summary: false };
   if (typeof p.oneshot === 'string' && p.oneshot.trim().length >= 400) { activeOneshot = p.oneshot.trim(); r.oneshot = true; }
   if (typeof p.translate === 'string' && p.translate.trim().length >= 200) { activeTranslate = p.translate.trim(); r.translate = true; }
+  if (typeof p.faPolish === 'string' && p.faPolish.trim().length >= 200) { activeFaPolish = p.faPolish.trim(); r.faPolish = true; }
   if (typeof p.digest === 'string' && p.digest.trim().length >= 400) { activeDigest = p.digest.trim(); r.digest = true; }
   if (typeof p.hourly === 'string' && p.hourly.trim().length >= 400) { activeHourly = p.hourly.trim(); r.hourly = true; }
   if (typeof p.nightly === 'string' && p.nightly.trim().length >= 400) { activeNightly = p.nightly.trim(); r.nightly = true; }
@@ -3426,7 +3490,7 @@ export function applyPromptOverrides(p: { oneshot?: string; translate?: string; 
   return r;
 }
 
-export interface PromptFile { oneshot?: string; translate?: string; digest?: string; hourly?: string; nightly?: string; geo?: string; summary?: string; updatedAt?: string }
+export interface PromptFile { oneshot?: string; translate?: string; faPolish?: string; digest?: string; hourly?: string; nightly?: string; geo?: string; summary?: string; updatedAt?: string }
 
 /** پارس فایل پرامپت‌های ویرایش‌شده — تابع خالص تست‌پذیر */
 export function parsePromptFile(raw: string): PromptFile {
@@ -3435,6 +3499,7 @@ export function parsePromptFile(raw: string): PromptFile {
     return {
       oneshot: typeof o.oneshot === 'string' ? o.oneshot : undefined,
       translate: typeof o.translate === 'string' ? o.translate : undefined,
+      faPolish: typeof o.faPolish === 'string' ? o.faPolish : undefined,
       digest: typeof o.digest === 'string' ? o.digest : undefined,
       hourly: typeof o.hourly === 'string' ? o.hourly : undefined,
       nightly: typeof o.nightly === 'string' ? o.nightly : undefined,
@@ -3850,6 +3915,26 @@ export async function collectFreshTweets(
       console.warn(`⚠️ توییت ${isTruth ? 'تروث‌سوشال' : 'ایکس'} @${acc.handle}: ${r.error} (صادقانه — در چرخهٔ بعدی دوباره)`);
     } else {
       const ft = freshTweets(st, r.tweets, dedupHandle, titleSets, { windowHours: CFG.tweetWindowHours, nowMs: Date.now(), limit: CFG.maxTweets, rawTexts: Object.keys(st.sentTitleTexts) });
+      // ── ترمیم متن بریدهٔ سندیکاسیون (۲۳ دسامبر) — ریشهٔ «توییت ناقص» کاربر: خط زمانیِ
+      //    سندیکاسیون پست‌های بلند را در ~۲۷۵-۲۷۸ نویسه می‌بُرد (کاتز/قطر/عراق/زلنسکی —
+      //    بی‌علامتِ پایان جمله). متنِ کامل از tweet-result/oEmbed واکشی می‌شود؛ شکست هر دو
+      //    → متنِ سندیکاسیون صادقانه می‌ماند (هیچ‌چیز ساختگی نمی‌شود). سقف تلاش در چرخه =
+      //    سپر بودجهٔ شبکه؛ تروث‌سوشال آرشیو کامل دارد و نیازی ندارد. ──
+      let repaired = 0;
+      if (!isTruth) {
+        for (const tw of ft.fresh) {
+          if (repaired >= CFG.tweetFullTextFetchCap) break;
+          if (!looksTruncatedTweetText(tw.text)) continue;
+          repaired += 1;
+          const full = await fetchFullTweetText(acc.handle, tw.id, tw.text, 12_000);
+          if (full) {
+            tw.text = full;
+            console.log(`🩹 متن کامل توییت ${acc.handle} از سرویس عمومی واکشی شد (${enToFaDigits(String(full.length))} نویسه — بریدگیِ ~۲۸۰ نویسه‌ای سندیکاسیون ترمیم شد)`);
+          } else {
+            console.warn(`⚠️ توییت ${acc.handle} بریده به نظر می‌رسد ولی متن کامل در دسترس نبود — همان متن سندیکاسیون ارسال می‌شود (صادقانه)`);
+          }
+        }
+      }
       for (const tw of ft.fresh) {
         candidates.push({ tweet: tw, dedupHandle, label, faName: acc.faName, orig: tw.text, avatarUrl: r.avatarUrl });
       }
@@ -6804,11 +6889,43 @@ async function main(): Promise<void> {
       if (needIdx.length > 0) {
         const res = await summarizeBatchFa(needIdx.map(({ c }) => c.tweet.text), { faithful: true });
         let tr = 0;
-        res.fa.forEach((fa, j) => {
-          if (fa) { needIdx[j]!.c.tweet.text = fa; tr++; } // فقط ترجمهٔ واقعاً فارسی
-        });
+        // ── گیت کیفیت ترجمهٔ توییت (۲۳ دسامبر) — «هم ناقصه هم متن پر از ایراد ادبی و متن
+        //    غیر فارسیه»: (۱) کم‌ترجمهٔ به‌روشند (واژهٔ ترجمه < ~۵۵٪ واژهٔ اصلی) → یک تلاش
+        //    مجرد تک‌موردی؛ برنده = بلندتر. (۲) ویرایش ادبی (جملهٔ آویزان/لفظ ساختگی مثل
+        //    «والامقام») → گذرِ ویرایش فارسی روان. سقف هر چرخه = CFG.tweetPolishCap. ──
+        let polished = 0;
+        let retried = 0;
+        for (let j = 0; j < needIdx.length; j++) {
+          let fa = res.fa[j] || '';
+          const entry = needIdx[j]!.c;
+          if (fa) {
+            // (۱) کم‌ترجمه — یک تلاش مجرد؛ برنده = بلندترِ دو نسخه
+            if (retried < 3 && looksUndertranslated(entry.orig, fa)) {
+              retried++;
+              const alt = await translateOne(entry.orig);
+              if (alt && !needsTranslation(alt) && alt.length > fa.length) {
+                console.log(`🔁 ترجمهٔ ناقص توییت ${entry.label} بازنویسی شد (${enToFaDigits(String(fa.length))} → ${enToFaDigits(String(alt.length))} نویسه)`);
+                fa = alt;
+              }
+            }
+            // (۲) ویرایش ادبی فارسی — فقط وقتی ایراد عینی دارد (پایان آویزان/لفظ ساختگی) یا متن بلند است
+            if (polished < CFG.tweetPolishCap && (needsFaPolish(fa) || fa.length >= 400)) {
+              polished++;
+              const fixed = await polishFaText(fa);
+              if (fixed) {
+                fa = fixed;
+                entry.tweet.text = fa;
+                tr++;
+                console.log(`✍️ ویرایش ادبی ترجمهٔ توییت ${entry.label} انجام شد (فارسی روان — ۲۳ دسامبر)`);
+                continue;
+              }
+            }
+            entry.tweet.text = fa;
+            tr++;
+          }
+        }
         summary.translated += tr;
-        console.log(`ترجمهٔ توییت‌ها: ${tr} مورد از ${needIdx.length}${res.provider ? ` (${res.provider})` : ''}`);
+        console.log(`ترجمهٔ توییت‌ها: ${tr} مورد از ${needIdx.length}${res.provider ? ` (${res.provider})` : ''}${polished > 0 ? ` · ${enToFaDigits(String(polished))} ویرایش ادبی` : ''}`);
         if (tr === 0) console.warn('⚠️ ترجمهٔ توییت این چرخه ننشست — غیرفارسی‌ها به چرخهٔ بعد می‌مانند (هیچ ساختگی)');
       }
       // توییت‌ها به آرشیو روزانهٔ تحلیل شبانه هم می‌روند — پس از ترجمه تا فارسی‌شان در پیکرهٔ شب بیاید

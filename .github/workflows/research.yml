@@ -127,7 +127,10 @@ jobs:
           exit 1
 
       # ── کامیت منابع ارتقایافته + گزارش روزانه به main — فقط اگر تغییر کردند؛
-      #    pull --rebase برای هم‌نشینی با ویرایش‌های دستی کاربر روی sources.json؛ سه‌تلاشی. ──
+      #    pull --rebase برای هم‌نشینی با ویرایش‌های دستی کاربر روی sources.json؛ سه‌تلاشی.
+      #    ۲۳ دسامبر: خروجی «هوشمندی اشخاص» هم می‌رود — bot/tweets.json (faName نقش‌ها/
+      #    حساب‌های تازه) + bot/persons-roles.json (رجیستری نقش‌ها)؛ ربات چرخهٔ بعد
+      #    همین‌جا از main می‌خواند پس توییت کاتز دیگر با عنوان کهنه نمی‌رود. ──
       - name: کامیت منابع/گزارش جدید به main (فقط در صورت تغییر)
         run: |
           git config user.name "raadban-research"
@@ -136,7 +139,7 @@ jobs:
           # و «git diff --quiet» فایل untracked را نمی‌بیند → دروازه هر روز «بدون تغییر» می‌گفت
           # و exit 0 می‌زد (بازتولید محلی: diff exit=0، status --porcelain «?? bot/research/»).
           # گیتِ درست: status --porcelain هم تغییرِ فایل‌های tracked را می‌بیند هم untracked را.
-          if [ -z "$(git status --porcelain -- bot/sources.json bot/research/)" ]; then
+          if [ -z "$(git status --porcelain -- bot/sources.json bot/research/ bot/tweets.json bot/persons-roles.json)" ]; then
             echo "بدون تغییر در منابع/گزارش — کامیتی نیست"
             exit 0
           fi
@@ -145,6 +148,9 @@ jobs:
           # اگر نوشتن گزارش روی رانر خطا خورده باشد (اما ارتقای منبع رخ داده)، addِ فایلِ غای
           # مرحله را نمی‌ترکاند — منبع ارتقایافته همچنان به main می‌رسد.
           if [ -f bot/research/last-report.md ]; then git add bot/research/last-report.md; fi
+          # خروجی هوشمندی اشخاص (۲۳ دسامبر) — رجیستری نقش‌ها + فهرست توییت‌های به‌روزشده
+          if [ -f bot/persons-roles.json ]; then git add bot/persons-roles.json; fi
+          if [ -f bot/tweets.json ]; then git add bot/tweets.json; fi
           # کامیت پیش از pull --rebase — ریشه‌یابی دوم ۱۱ دسامبر: با تغییراتِ stage‌شده
           # rebase ممکن نیست («cannot pull with rebase: Your index contains uncommitted
           # changes» — لاگ رانر). اول کامیت لوکال، بعد ربیس روی main تازه، بعد پوش.

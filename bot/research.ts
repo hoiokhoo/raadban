@@ -60,6 +60,23 @@ import {
   type NewsLine,
   type LineMember,
 } from './newsline';
+// هوشمندی اشخاص (۲۳ دسامبر) — ماژول خالص؛ فقط helpers رجیستری/پارس/همگام‌سازی
+import {
+  readPersonsRoles,
+  writePersonsRoles,
+  stripFaRoleParenthesis,
+  roleFaFromFaName,
+  roleFaWithFormerMark,
+  faNameFromRole,
+  buildPersonsIntelPrompt,
+  parsePersonsIntelVerdict,
+  buildAppointmentsPrompt,
+  parseAppointmentsVerdict,
+  applyPersonsVerdict,
+  addNewAppointee,
+  type PersonsRolesRegistry,
+  type PersonRoleStatus,
+} from './persons-intel';
 
 // ---------- پیکربندی از محیط (دکمه‌ها در docs/dec8-research-prompt.md) ----------
 
@@ -115,6 +132,15 @@ export const RESEARCH_CFG = {
   socialProbes: envInt('RESEARCH_SOCIAL_PROBES', 20, 0, 40),
   /** شمار «روز شاهد» لازم برای ارتقای بذر تلگرامی — خواستهٔ ۲۳ دسامبر: «بعد از ۳ روز شاهد (خودکار)» */
   promoteMinFeedOkDays: envInt('RESEARCH_PROMOTE_MIN_FEED_OK_DAYS', 3, 1, 10),
+  // ── هوشمندی اشخاص (خواستهٔ ۲۳ دسامبر): «هر هفته آخرین مسیولیت اشخاص رو رصد کنه و وقتی
+  //    اشخاص جدیدی مسئولیت میگیرن به لیست اضافه بشن» — RESEARCH_PERSONS_INTEL=0 خاموش می‌کند ──
+  personsIntel: process.env.RESEARCH_PERSONS_INTEL !== '0',
+  /** دستهٔ اشخاصِ بررسی‌شده در هر دور هفتگی — پوشش کل فهرست در ~۵ دور برای ۴۱ حساب */
+  personsBatch: envInt('RESEARCH_PERSONS_BATCH', 8, 2, 24),
+  /** فاصلهٔ حداقلی دورهای بازبینی اشخاص (روز) — ۷ = هفتگی (خواستهٔ کاربر) */
+  personsIntelIntervalDays: envInt('RESEARCH_PERSONS_INTERVAL_DAYS', 7, 2, 30),
+  /** فایل رجیستری نقش‌ها — خروجی به main کامیت می‌شود (توسط ورک‌فلو) */
+  personsRolesFile: process.env.BOT_PERSONS_ROLES_FILE || 'bot/persons-roles.json',
 };
 
 // ---------- مدل دادهٔ پایدار (research.json روی شاخهٔ research-state) ----------
@@ -216,10 +242,22 @@ export interface ResearchState {
   candidates: Record<string, Candidate>;
   promotedLog: Array<{ at: string; name: string; domain: string | null; evidence: string }>;
   statsHistory: StatsDay[];
+  /** هوشمندی اشخاص — رصد هفتگی مسئولیت‌ها (۲۳ دسامبر) */
+  persons?: PersonsIntelState;
   lastProvenanceAt?: string;
   lastDiscoveryDateKey?: string;
   /** نشانگر چرخش پرس‌وجوهای متای روزانه */
   metaCursor: number;
+}
+
+/** وضعیت هوشمندی اشخاص — پیوست state پژوهش (شاخهٔ research-state) */
+export interface PersonsIntelState {
+  /** آخرین دور بازبینی (ISO) — پاسدار فاصلهٔ هفتگی */
+  lastRunAt?: string;
+  /** نفر بعدی صف بازبینی — چرخش ناموفق‌ها/تازه‌ها را عادلانه می‌کند */
+  cursor?: number;
+  /** تغییرات ثبت‌شده — آخرین ۴۰ مورد */
+  log?: Array<{ at: string; handle: string; fromRole: string; toRole: string; status: PersonRoleStatus; evidence?: string; tweetAdded?: boolean }>;
 }
 
 export function emptyResearchState(): ResearchState {
@@ -1483,6 +1521,7 @@ export function loadResearchState(path: string): ResearchState {
       candidates: raw.candidates && typeof raw.candidates === 'object' ? raw.candidates : {},
       promotedLog: Array.isArray(raw.promotedLog) ? raw.promotedLog.slice(-500) : [],
       statsHistory: Array.isArray(raw.statsHistory) ? raw.statsHistory.slice(-60) : [],
+      persons: raw.persons && typeof raw.persons === 'object' ? raw.persons as PersonsIntelState : undefined,
       lastProvenanceAt: typeof raw.lastProvenanceAt === 'string' ? raw.lastProvenanceAt : undefined,
       lastDiscoveryDateKey: typeof raw.lastDiscoveryDateKey === 'string' ? raw.lastDiscoveryDateKey : undefined,
       metaCursor: Number.isFinite(raw.metaCursor) ? Math.max(0, Math.floor(Number(raw.metaCursor))) : 0,
@@ -1543,6 +1582,188 @@ function tehranParts(now: number): { dateKey: string; hour: number; dateFa: stri
   return { dateKey, hour: hh, dateFa };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// هوشمندی اشخاص (خواستهٔ ۲۳ دسامبر) — «هر هفته آخرین مسیولیت اشخاص رو رصد کنه و وقتی
+// اشخاص جدیدی مسئولیت میگیرن به لیست اضافه بشن». ریشهٔ کار: توییت کاتز با عنوان «وزیر
+// دفاع» رفته بود در حالی که او «وزیر دفاع سابق» است — نقش‌ها از رجیستری persons-roles.json
+// (نگهدارندهٔ حکم‌های صحه‌گذاری‌شده) به faName فهرست حساب‌ها همگام می‌شوند. هر دور:
+//  ۱) بذرِ اولیه از خودِ فهرست حساب‌ها (پرانتزِ faName)؛
+//  ۲) دستهٔ اشخاصِ «کمترین بازبینی‌شده»؛ شواهد تیتری از گوگل‌نیوز؛ داوری مدل → حکم نقش؛
+//  ۳) کشف انتصاب‌های تازه از تیترهای انتصاب — شخص + هندلِ در-تیتر با پروبِ وجودِ حساب؛
+//  ۴) خروجی‌ها: persons-roles.json + tweets.json — کامیت به main توسط ورک‌فلو.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** پرس‌وجوهای کشف انتصاب تازه — چرخشی با persons.cursor؛ هر دور ۲ تای بعدی */
+export const APPOINTMENT_QUERIES: Array<{ q: string; lang: string }> = [
+  { q: 'وزیر جدید', lang: 'fa' },
+  { q: 'نخست وزیر جدید', lang: 'fa' },
+  { q: 'سردبیل دولت', lang: 'fa' },
+  { q: 'فرمانده جدید', lang: 'fa' },
+  { q: 'سخنگوی جدید', lang: 'fa' },
+  { q: 'appointed as new', lang: 'en' },
+  { q: 'sworn in as', lang: 'en' },
+  { q: 'new defense minister', lang: 'en' },
+  { q: 'new prime minister', lang: 'en' },
+  { q: 'new foreign minister', lang: 'en' },
+];
+
+export interface PersonsIntelOutcome {
+  ran: boolean;
+  reason?: string;
+  checked: number;
+  roleChanges: number;
+  newAppointees: number;
+  addedHandles: string[];
+  tweetsChanged: boolean;
+}
+
+/** دورِ هوشمندی اشخاص — در فاز روزانه فراخوانده می‌شود؛ پاسدار فاصلهٔ هفتگی در state. */
+export async function runPersonsIntel(state: ResearchState, nowIso: string, now: number): Promise<PersonsIntelOutcome> {
+  const out: PersonsIntelOutcome = { ran: false, checked: 0, roleChanges: 0, newAppointees: 0, addedHandles: [], tweetsChanged: false };
+  if (!RESEARCH_CFG.personsIntel) { out.reason = 'خاموش (RESEARCH_PERSONS_INTEL=0)'; return out; }
+  const ps = state.persons ?? {};
+  const last = ps.lastRunAt ? Date.parse(ps.lastRunAt) : NaN;
+  if (Number.isFinite(last) && now - last < RESEARCH_CFG.personsIntelIntervalDays * 86_400_000) {
+    out.reason = `دور قبلی تازه است (${RESEARCH_CFG.personsIntelIntervalDays}روزه)`;
+    return out;
+  }
+  out.ran = true;
+  try {
+    const tweetsFile = process.env.BOT_TWEETS_FILE || 'bot/tweets.json';
+    const accounts = readTweetAccounts(tweetsFile);
+    if (accounts.length === 0) { out.reason = 'فهرست حساب‌ها خالی است'; return out; }
+    // ۱) رجیستری + بذرِ اولیه از پرانتزِ faName — هر حساب ایکس یک شخصِ رصد‌شده است
+    const registry = readPersonsRoles(RESEARCH_CFG.personsRolesFile);
+    for (const acc of accounts) {
+      if (acc.platform === 'truth') continue; // آینهٔ همان شخص در ایکس — یک‌بار رصد کافی است
+      const known = registry.persons.some((p) => p.handle === acc.handle);
+      if (known) continue;
+      const nameFa = stripFaRoleParenthesis(acc.faName || acc.name || acc.handle);
+      registry.persons.push({
+        handle: acc.handle,
+        platform: 'x',
+        name: acc.name,
+        nameFa,
+        roleFa: roleFaFromFaName(acc.faName || ''),
+        status: 'unknown',
+      });
+    }
+    // ۲) دستهٔ «کمترین بازبینی‌شده» — ناشناخته‌ها اول؛ بعد کهنه‌ترین بازبینی
+    const ordered = [...registry.persons]
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => {
+        const ta = a.p.checkedAt ? Date.parse(a.p.checkedAt) : 0;
+        const tb = b.p.checkedAt ? Date.parse(b.p.checkedAt) : 0;
+        if (ta !== tb) return ta - tb;
+        return a.i - b.i;
+      })
+      .slice(0, RESEARCH_CFG.personsBatch)
+      .map(({ p }) => p);
+    const evidenceByPerson: string[][] = [];
+    for (const p of ordered) {
+      // شواهد تیتری — نام لاتین برای غیرایرانی‌ها (تیترهای انگلیسی)؛ نام فارسی برای ایرانی‌ها
+      const useFa = /[\u0600-\u06FF]/.test(p.nameFa || '');
+      const q = useFa ? (p.nameFa || '') : (p.name || p.nameFa || '');
+      const lang = useFa ? 'fa' : 'en';
+      const hits: string[] = [];
+      if (q && q.length >= 4) {
+        const res = await httpGet(googleNewsSearchUrl(q, lang), 10_000, 'application/rss+xml,application/xml,*/*');
+        if (res.ok) {
+          for (const h of parseGoogleNewsXml(res.text, 12)) {
+            if (h.at !== null && now - h.at > 45 * 86_400_000) continue; // فقط شواهد تازه (۴۵ روز)
+            hits.push(`${h.title.slice(0, 110)}${h.at ? ` (${new Date(h.at).toISOString().slice(0, 10)})` : ''}`);
+            if (hits.length >= 6) break;
+          }
+        }
+      }
+      evidenceByPerson.push(hits);
+      await new Promise((r) => setTimeout(r, 400)); // فاصلهٔ مؤدبانه با گوگل‌نیوز
+    }
+    // داوری مدل — یک فراخوانی برای کل دسته
+    const verdicts: Array<{ handle: string; person: { nameFa: string; name?: string; platform: 'x' | 'truth' }; verdict: import('./persons-intel').PersonIntelVerdict }> = [];
+    if (ordered.length > 0) {
+      const prompt = buildPersonsIntelPrompt(
+        ordered.map((p) => ({ nameFa: p.nameFa, roleKnown: p.roleFa })),
+        evidenceByPerson
+      );
+      const ai = await chainCall(prompt, 'داوری نقش‌ها بر پایهٔ شواهد تیترها:', { maxTokens: 1600, timeoutMs: 60_000 });
+      if (ai.ok && ai.content) {
+        const parsed = parsePersonsIntelVerdict(ai.content, ordered.length);
+        parsed.forEach((v, i) => {
+          const p = ordered[v.n - 1] ?? ordered[i];
+          if (!p) return;
+          verdicts.push({ handle: p.handle, person: { nameFa: p.nameFa, name: p.name, platform: p.platform }, verdict: v });
+        });
+      } else {
+        console.warn('⚠️ هوشمندی اشخاص: داوری مدل این دور ننشست — هفتهٔ بعد دوباره');
+      }
+    }
+    const applied = applyPersonsVerdict(registry, accounts, verdicts, nowIso);
+    out.checked = ordered.length;
+    out.roleChanges = applied.changed.length;
+    out.tweetsChanged = applied.tweetsChanged;
+    for (const c of applied.changed) {
+      console.log(`👔 هوشمندی اشخاص: ${c.handle} «${c.fromRole || '—'}» → «${c.toRole}» (${c.status})${c.evidence ? ` — شاهد: ${c.evidence.slice(0, 70)}` : ''}`);
+    }
+    // ۳) کشف انتصاب‌های تازه — تیترهای انتصاب → شخص + هندلِ در-تیتر → پروبِ وجود
+    const aqCursor = Number(ps.cursor) || 0;
+    const pickedQueries: Array<{ q: string; lang: string }> = [];
+    for (let i = 0; i < 2; i++) pickedQueries.push(APPOINTMENT_QUERIES[(aqCursor + i) % APPOINTMENT_QUERIES.length]);
+    ps.cursor = (aqCursor + 2) % APPOINTMENT_QUERIES.length;
+    const appointHeadlines: string[] = [];
+    for (const aq of pickedQueries) {
+      const res = await httpGet(googleNewsSearchUrl(aq.q, aq.lang), 10_000, 'application/rss+xml,application/xml,*/*');
+      if (!res.ok) continue;
+      for (const h of parseGoogleNewsXml(res.text, 12)) {
+        if (h.at !== null && now - h.at > 21 * 86_400_000) continue; // انتصاب: فقط ۳ هفتهٔ اخیر
+        appointHeadlines.push(h.title.slice(0, 130));
+        if (appointHeadlines.length >= 24) break;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    if (appointHeadlines.length > 0) {
+      const ap = await chainCall(buildAppointmentsPrompt(appointHeadlines), 'کشف انتصاب‌های تازه:', { maxTokens: 900, timeoutMs: 45_000 });
+      if (ap.ok && ap.content) {
+        const appointees = parseAppointmentsVerdict(ap.content);
+        for (const a of appointees) {
+          // هندل فقط وقتی در خود تیترها آمده — پروبِ وجودِ واقعی حساب پیش از افزودن
+          if (a.handle) {
+            const probe = await fetchTweetTimeline(a.handle, 10_000);
+            if (!probe.ok) {
+              console.warn(`⚠️ هوشمندی اشخاص: هندل @${a.handle} برای «${a.nameFa}» در دسترس نبود (${probe.error || 'نامعلوم'}) — افزوده نشد (صادقانه)`);
+              a.handle = undefined; // هندل را رها کن؛ نقش در رجیستری ثبت می‌شود
+            }
+          }
+          const r = addNewAppointee(registry, accounts, a, nowIso);
+          if (r.tweetAdded) {
+            out.addedHandles.push(a.handle || '');
+            out.tweetsChanged = true;
+            console.log(`➕ مسئول تازه به فهرست توییت ربات رفت: @${a.handle} — «${a.nameFa} (${a.roleFa})»${a.evidence ? ` — شاهد: ${a.evidence.slice(0, 70)}` : ''}`);
+          } else if (r.added) {
+            console.log(`👁 نقش تازه دیده شد (بدون هندلِ در-تیتر): «${a.nameFa} (${a.roleFa})» — در رجیستری ثبت شد`);
+          }
+          if (r.added) out.newAppointees += 1;
+        }
+      }
+    }
+    // ۴) خروجی‌ها — رجیستری همیشه؛ فهرست حساب‌ها فقط اگر تغییر کرد
+    if (!RESEARCH_CFG.dry) {
+      writePersonsRoles(RESEARCH_CFG.personsRolesFile, registry);
+      if (out.tweetsChanged) writeFileSync(tweetsFile, JSON.stringify(accounts, null, 1) + '\n');
+    }
+    // state — پاسدار هفتگی + گزارش تغییرات
+    state.persons = {
+      ...ps,
+      lastRunAt: nowIso,
+      log: [...(ps.log || []), ...applied.changed.map((c) => ({ at: nowIso, handle: c.handle, fromRole: c.fromRole, toRole: c.toRole, status: c.status, evidence: c.evidence }))].slice(-40),
+    };
+    console.log(`🧠 هوشمندی اشخاص: ${enToFaDigits(String(out.checked))} شخص بازبینی شد · ${enToFaDigits(String(out.roleChanges))} تغییر نقش · ${enToFaDigits(String(out.addedHandles.length))} حساب تازه${out.reason ? '' : ''}`);
+  } catch (e) {
+    console.error('❌ فاز هوشمندی اشخاص شکست خورد (بقیهٔ اجرا ادامه می‌یابد):', e instanceof Error ? e.message : String(e));
+  }
+  return out;
+}
+
 // ---------- اجرا ----------
 
 interface RunSummary {
@@ -1563,6 +1784,10 @@ interface RunSummary {
   promoted: string[];
   reportFile: string;
   notified: boolean;
+  /** اشخاص بازبینی‌شدهٔ دور هوشمندی (۲۳ دسامبر) */
+  personsChecked?: number;
+  personsRoleChanges?: number;
+  personsAdded?: string[];
   error?: string;
 }
 
@@ -1949,6 +2174,14 @@ export async function runResearch(): Promise<RunSummary> {
       if (promotedToday.length > 0 && !RESEARCH_CFG.dry) {
         writeFileSync(RESEARCH_CFG.sourcesFile, JSON.stringify(currentSources, null, 1) + '\n');
       }
+      // ۳-س) هوشمندی اشخاص — رصد هفتگی مسئولیت‌ها + افزودن مسئولان تازه (۲۳ دسامبر):
+      // رجیستری persons-roles.json و faName فهرست توییت‌ها زنده به‌روز می‌شوند؛ ورک‌فلو
+      // هر دو فایل را به main کامیت می‌کند و ربات چرخهٔ بعد همین‌جا می‌خواند.
+      const personsOut = await runPersonsIntel(state, nowIso, now);
+      summary.personsChecked = personsOut.checked;
+      summary.personsRoleChanges = personsOut.roleChanges;
+      summary.personsAdded = personsOut.addedHandles;
+      if (!personsOut.ran && personsOut.reason) console.log(`ℹ️ هوشمندی اشخاص این اجرا نشد: ${personsOut.reason}`);
       // ۳-ت) آمار + تاریخچه + گزارش
       const statsAll = computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin });
       const statsIntl = computeFirstSourceStats(state.stories, now, { windowDays: RESEARCH_CFG.statsWindowDays, importantMin: RESEARCH_CFG.importantMin, internationalOnly: true });

@@ -170,7 +170,8 @@
    "name": "JD Vance",
    "nameFa": "جی‌دی ونس",
    "roleFa": "معاون رئیس‌جمهور آمریکا",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "ZelenskyyUa",
@@ -178,7 +179,8 @@
    "name": "Volodymyr Zelenskyy",
    "nameFa": "ولودیمیر زلنسکی",
    "roleFa": "رئیس‌جمهور اوکراین",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "EmmanuelMacron",
@@ -186,7 +188,8 @@
    "name": "Emmanuel Macron",
    "nameFa": "امانوئل ماکرون",
    "roleFa": "رئیس‌جمهور فرانسه",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "vonderleyen",
@@ -194,7 +197,11 @@
    "name": "Ursula von der Leyen",
    "nameFa": "اورسولا فون در لاین",
    "roleFa": "رئیس کمیسیون اروپا",
-   "status": "unknown"
+   "status": "current",
+   "checkedAt": "2026-12-24T00:55:54.647Z",
+   "sources": [
+    "Euronews Persian. . در حالی که قطر و کشورهای خلیج همچنان در پی تقویت همکاری با اروپا به‌عنوان یک بلوک واحد برا (2026-12-"
+   ]
   },
   {
    "handle": "Keir_Starmer",
@@ -202,7 +209,8 @@
    "name": "Keir Starmer",
    "nameFa": "کیر استارمر",
    "roleFa": "نخست‌وزیر بریتانیا",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "GiorgiaMeloni",
@@ -210,7 +218,8 @@
    "name": "Giorgia Meloni",
    "nameFa": "جورجیا ملونی",
    "roleFa": "نخست‌وزیر ایتالیا",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "MedvedevRussiaE",
@@ -218,7 +227,8 @@
    "name": "Dmitry Medvedev",
    "nameFa": "دمیتری مدودف",
    "roleFa": "معاون شورای امنیت روسیه",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "LindseyGrahamSC",
@@ -226,7 +236,8 @@
    "name": "Lindsey Graham",
    "nameFa": "لیندسی گراهام",
    "roleFa": "سناتور آمریکایی",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-24T00:55:54.647Z"
   },
   {
    "handle": "TuckerCarlson",

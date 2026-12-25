@@ -9,7 +9,7 @@
  * مرز ایران: Natural Earth 50m، ساده‌شده با Douglas-Peucker (≈۰٫۰۲ درجه) — ثابت همین فایل.
  *
  * تصویر: فقط ایران — زمینهٔ تیرهٔ کانال، پیکان مرز، نشان‌های رنگی وضعیت «فعلی»
- * (آبی=برف، نارنجی/قرمز=بارانِ سبک→شدید، خاکستری کم‌رنگ=ابری، بی‌رنگ=آفتابی)
+ * (آبی=برف، سبز کم‌رنگ→پررنگ=بارانِ سبک→شدید، سفیدِ محو=ابری، بی‌رنگ=آفتابی)
  * و «سایهٔ محو بزرگ‌تر» برای بارشِ ۳ ساعت آینده (فیلتر گاوسی) — سبک نقشه‌های
  * حرفه‌ای رادار. همهٔ توابع هندسه/دسته‌بندی/SVG خالص و تست‌پذیرند؛ فقط fetch زنده است.
  * شکست هر مرحله → null (فراخواننده صادقانه چیزی نمی‌فرستد — جایگزین نقشهٔ GIBS شد).
@@ -163,11 +163,13 @@ export function classifyRadarSample(s: RadarSample | null | undefined): { kind: 
   return { kind: 'clear', level: 0 };
 }
 
-/** رنگ نشان هر دسته/شدت — آبی‌ها برف، نارنجی→قرمز باران، خاکستری ابری، آفتابی بی‌رنگ. خالص. */
+/** رنگ نشان هر دسته/شدت — خواستهٔ ۲۵ دسامبر ۲۰۲۶:
+ *  «سبز بارندگی، آبی برف، سبز کم‌رنگ بارندگی کمتر، سفید ابر و…» — سبز کم‌رنگ=بارش سبک،
+ *  سبز=بارش، سبز پررنگ=بارش شدید؛ آبی‌ها برف (سه درجه)؛ ابر سفیدِ محو؛ آفتابی بی‌رنگ. خالص. */
 export function radarColor(kind: RadarKind, level: 0 | 1 | 2): string {
   if (kind === 'snow') return ['#7db9f5', '#3b82f6', '#1d4ed8'][level]!;
-  if (kind === 'rain') return ['#fbd38d', '#f97316', '#dc2626'][level]!;
-  if (kind === 'cloud') return '#8ea6bd';
+  if (kind === 'rain') return ['#86efac', '#22c55e', '#15803d'][level]!;
+  if (kind === 'cloud') return '#e8f1f8';
   return '';
 }
 
@@ -282,14 +284,14 @@ export function makeIranRadarSvg(date: TripleDate, cells: RadarCell[], timeFa: s
   // راهنمای رنگ — یک ردیف اختصاصی با فاصلهٔ باز: برف | باران | ابری | آفتابی (راست‌به‌چپ)
   // و «سایهٔ محو = پیش‌بینی …» در سمت چپ همان ردیف — هیچ سطر موازی دیگری نیست (بدون هم‌پوشانی)
   const legendY = RADAR_HEADER_H - 42;
-  const chip = (x: number, color: string, dashed = false) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${dashed ? 'none' : color}"${dashed ? ` stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4"` : ''}/>`;
+  const chip = (x: number, color: string, dashed = false, dim = false) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${dashed ? 'none' : color}" fill-opacity="${dim ? 0.35 : 1}"${dashed ? ` stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4"` : ''}/>`;
   const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
     `<text x="${x}" y="${legendY}" font-family="${FONT_FA}" font-size="21" fill="${fill}" text-anchor="${anchor}">${rtl(esc(s))}</text>`;
   const legend = `${txt(W - PAD, 'برف')}${chip(W - PAD - 90, '#3b82f6')}
-  ${txt(W - PAD - 130, 'باران')}${chip(W - PAD - 220, '#f97316')}
-  ${txt(W - PAD - 260, 'ابری')}${chip(W - PAD - 350, '#8ea6bd')}
+  ${txt(W - PAD - 130, 'بارش')}${chip(W - PAD - 220, '#22c55e')}
+  ${txt(W - PAD - 260, 'ابری')}${chip(W - PAD - 350, '#e8f1f8', false, true)}
   ${txt(W - PAD - 390, 'آفتابی')}${chip(W - PAD - 500, '#8ea6bd', true)}
-  <text x="${PAD}" y="${legendY}" font-family="${FONT_FA}" font-size="21" fill="#8fb8d9" text-anchor="start">${rtl(esc(`سایهٔ محو = پیش‌بینی ${fcLabel} • رنگ تیره‌تر = بارش شدیدتر`))}</text>`;
+  <text x="${PAD}" y="${legendY}" font-family="${FONT_FA}" font-size="21" fill="#8fb8d9" text-anchor="start">${rtl(esc(`سایهٔ محو = پیش‌بینی ${fcLabel} • رنگ پررنگ‌تر = بارش شدیدتر`))}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${RADAR_TOTAL_H}" viewBox="0 0 ${W} ${RADAR_TOTAL_H}">
   <defs>
     <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1">

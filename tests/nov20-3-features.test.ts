@@ -183,9 +183,12 @@ describe('رادار بارشی ایران — دسته‌بندی رنگ (آب�
     expect(classifyRadarSample({ precipitation: 0, rain: 0, snowfall: 0, cloudCover: 10 })).toEqual({ kind: 'clear', level: 0 });
     expect(classifyRadarSample(null)).toEqual({ kind: 'clear', level: 0 });
   });
-  test('رنگ‌ها — آبی برف، نارنجی→قرمز باران', () => {
+  test('رنگ‌ها — آبی برف، سبز کم‌رنگ→پررنگ باران (خواستهٔ ۲۵ دسامبر: سبز بارندگی/سبز کم‌رنگ بارش کمتر)', () => {
     expect(radarColor('snow', 0)).toContain('#');
-    expect(radarColor('rain', 1)).toBe('#f97316'); // نارنجی — خواستهٔ کاربر
+    expect(radarColor('rain', 0)).toBe('#86efac'); // سبز کم‌رنگ — بارش کم
+    expect(radarColor('rain', 1)).toBe('#22c55e'); // سبز — بارش
+    expect(radarColor('rain', 2)).toBe('#15803d'); // سبز پررنگ — بارش شدید
+    expect(radarColor('cloud', 0)).toBe('#e8f1f8'); // سفیدِ محو — ابر
     expect(radarColor('clear', 0)).toBe('');
   });
   test('سایهٔ پیش‌بینی — سلول بزرگ‌تر از نشان فعلی (سبک رادار حرفه‌ای)', () => {
@@ -237,7 +240,7 @@ describe('رادار بارشی ایران — SVG و رندر واقعی', () =
     const svg = makeIranRadarSvg(date, cells, '۱۴:۳۰', '۳ ساعت آینده');
     expect(svg).toContain('رادار هواشناسی بارشی ایران');
     expect(svg).toContain('برف');
-    expect(svg).toContain('باران');
+    expect(svg).toContain('بارش'); // زبان رنگ سبز — خواستهٔ ۲۵ دسامبر
     expect(svg).toContain('آفتابی');
     expect(svg).toContain('فقط ایران');
     expect(svg).toContain('feGaussianBlur'); // سایهٔ محو پیش‌بینی

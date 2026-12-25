@@ -2,7 +2,8 @@
  * خواستهٔ کاربر ۴ دسامبر ۲۰۲۶ — بازطراحی نقشهٔ رادار هواشناسی (گیف پیش‌بینی ۲۴ساعته):
  *  ۱) «در بخش رادار هر پیکسل رو کوچیک‌تر کن تا نقشه هواشناسی نرم‌تر بشه» — گرید ۰٫۷°→۰٫۴°،
  *     لکه‌های ۴۶/۵۴/۶۲ → ۲۸/۳۴/۴۰، ابری ۶۰→۳۴، آلفای گروهی به‌جای آلفای هرمربع (رفع شطرنجی‌شدن).
- *  ۲) «ساعت رو بزرگ‌تر کن و بیار سمت چپ» — ساعت فونت ۴۰ در سمت چپ سربرگ (کنار عنوان راست).
+ *  ۲) «ساعت رو بزرگ‌تر کن و بیار سمت چپ» — ساعت فونت ۴۰ در سمت چپ سربرگ (کنار عنوان راست)
+ *     (۲۵ دسامبر: درشت‌تر شد — فونت ۵۸؛ رنگ‌ها سبز بارش/سفید ابر — خواستهٔ ۲۵ دسامبر).
  *  ۳) «اسم هر استان رو هم تا جای ممکن بنداز داخل محدودهٔ استان» — لایهٔ نام استان‌ها درون
  *     قلمرو خودشان؛ نام‌های مرکب دوخطی؛ بدون هم‌پوشانی با مراکز استان و با هم؛ استان‌هایی که
  *     نامشان = نام مرکزشان تکرار نمی‌شوند؛ ریزترین استان‌ها که نمی‌گنجند حذف می‌شوند.
@@ -60,9 +61,9 @@ describe('پیکسل‌های ریزتر — گرید ۰٫۴° و لکه‌ها�
       { lat: 30.2, lon: 57.1, cur: { precipitation: 0, rain: 0, snowfall: 0, cloudCover: 88 }, fc: null }, // ابری دوم (هم‌پوشان)
     ];
     const svg = makeForecastCellsSvg(cells);
-    expect(svg).toContain('#f97316'); // باران سبک
+    expect(svg).toContain('#22c55e'); // باران (سبز — خواستهٔ ۲۵ دسامبر)
     expect(svg).toContain('#3b82f6'); // برف
-    expect(svg).toContain('#8ea6bd'); // ابری
+    expect(svg).toContain('#e8f1f8'); // ابری (سفید محو)
     // آلفا فقط روی <g> — هیچ rect خودش opacity ندارد (هم‌پوشانی دوبار آلفا نمی‌گذارد)
     expect(svg).not.toMatch(/<rect[^>]*opacity=/);
     expect(svg).toContain('<g opacity="0.22">'); // لایهٔ ابری
@@ -72,35 +73,35 @@ describe('پیکسل‌های ریزتر — گرید ۰٫۴° و لکه‌ها�
 
 // ---------- (۲) ساعت بزرگ سمت چپ ----------
 
-describe('ساعت فریم — بزرگ (۴۰) و سمت چپ سربرگ (خواستهٔ ۴ دسامبر)', () => {
+describe('ساعت فریم — درشت (۵۸ — خواستهٔ ۲۵ دسامبر: «ساعت رو هم بزرگ‌تر نشون بده») و سمت چپ سربرگ', () => {
   const cells: RadarCell[] = [
     { lat: 35.7, lon: 51.4, cur: { precipitation: 2, rain: 2, snowfall: 0 }, fc: null },
   ];
 
-  test('ساعت با فونت ۴۰ و text-anchor=start در x=24 (سمت چپ) رندر می‌شود', () => {
+  test('ساعت با فونت ۵۸ و text-anchor=start در x=24 (سمت چپ) رندر می‌شود', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(3));
-    expect(svg).toMatch(/<text x="24" y="\d+" [^>]*font-size="40"[^>]*text-anchor="start">/);
+    expect(svg).toMatch(/<text x="24" y="\d+" [^>]*font-size="58"[^>]*text-anchor="start">/);
     expect(svg).toContain('ساعت ۱۸:۰۰');
   });
 
   test('دیگر ساعتِ ریز سمت راست وجود ندارد — خط ساعت قبلی (فونت ۲۳، سمت راست) حذف شد', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(0));
     expect(svg).not.toMatch(/font-size="23"[^>]*text-anchor="end"[^>]*>[^<]*ساعت/);
-    const big = svg.match(/font-size="40" font-weight="700" fill="#8ef0c0"/);
+    const big = svg.match(/font-size="58" font-weight="700" fill="#8ef0c0"/);
     expect(big).not.toBeNull();
   });
 
-  test('برچسب گام زمانی در ردیف راهنما (سمت چپ) بی‌هم‌پوشانی با چیپ‌های راست', () => {
+  test('برچسب گام زمانی زیر ساعت بزرگ (سمت چپ) — ردیف راهنماکنار نقشه جایگزین چیپ‌های سربرگ شد', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(7));
-    expect(svg).toContain('+۷ ساعت'); // برچسب گام در همان ردیف
+    expect(svg).toContain('+۷ ساعت'); // برچسب گام زیر ساعت
     expect(svg).toContain('گام ساعتی تا ۲۴ ساعت');
-    // متن راهنمای چپ با فونت ۲۰ از x=24 شروع می‌شود؛ چیپ آخرِ راست تا x≈634
+    // متن راهنمای چپ با فونت ۲۰ از x=24 شروع می‌شود
     expect(svg).toMatch(/<text x="24" y="\d+" font-family="[^"]*" font-size="20" fill="#8fb8d9" text-anchor="start">/);
   });
 
   test('در نبود ساعت (دادهٔ زمانی نیامد) برچسب گام جای ساعت بزرگ می‌نشیند', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '', stepLabelFa(0));
-    expect(svg).toMatch(/font-size="40"[^>]*text-anchor="start">[^<]*همین حالا/);
+    expect(svg).toMatch(/font-size="58"[^>]*text-anchor="start">[^<]*همین حالا/);
   });
 
   test('۲۵ گام ساعتی دست‌نخورده — پیش‌بینی هنوز ۲۴ ساعته است', () => {

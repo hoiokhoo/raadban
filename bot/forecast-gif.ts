@@ -6,13 +6,20 @@
  * می‌سازد — تجمیع مدل‌های ملی DWD ICON/GFS) روی گرید ~۰٫۷° داخل مرز ایران؛ ۲۵ فریم ساعتی
  * (اکنون تا +۲۴ ساعت، گام ساعتی) از بارش/برف/ابری، رندر نرمِ هم‌الگوی نقشه‌های حرفه‌ای
  * (لکه‌های هم‌پوشان تارشده) روی همان نقشهٔ استان‌ها/مراکز استان (iran-map-base).
- * زبان رنگ همان رادار: آبی=برف، نارنجی→قرمز=باران سبک→شدید، خاکستری=ابری.
+ * زبان رنگ (۲۵ دسامبر — خواستهٔ کاربر): سبز کم‌رنگ→پررنگ=باران سبک→شدید، آبی=برف،
+ * سفیدِ محو=ابری — هماهنگ با پنل «راهنمای نقشه» کنار نقشه.
  *
  * صادقانه: شکست واکشی/رندر → null؛ فریمِ کمتر از ۳ → null. هیچ عدد ساختگی.
  *
  * کیفیت (خواستهٔ ۲۵ نوامبر: «عکسها کیفیتشون کمه») — انکود تطبیقی ۲×→۱٫۵×→۱×: فریم‌ها
  * یک بار ساخته می‌شوند و بزرگ‌ترین تراکمی که حجم گیف را در سقف نگه دارد برنده است؛
  * نقشه/متن برداری است و تراکم بالاتر واقعاً شارپ‌تر رندر می‌شود.
+ *
+ * خواستهٔ ۲۵ دسامبر ۲۰۲۶: «ساعت رو هم بزرگ‌تر نشون بده» (فونت ۵۸) و «کنار نقشه یه
+ * راهنمایی — سبز بارندگی، آبی برف، سبز کم‌رنگ بارش کمتر، سفید ابر و… یه نمودار
+ * تصویری برای راهنمای نقشه» → پنل عمودی «راهنمای نقشه» کنار نقشه (LEGEND_W) با
+ * مقیاس سه‌پله‌ای برف/بارش + ابر/آفتابی + میلهٔ گرادیان شدت؛ زبان رنگ نقشه هم‌زمان
+ * سبز شد (radarColor) تا با راهنما یکی باشد.
  */
 import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
@@ -37,6 +44,14 @@ export interface ForecastGif {
 const HEADER_H = 200;
 const FOOTER_H = 52;
 const TOTAL_H = HEADER_H + MAP_H + FOOTER_H;
+
+/** پهنای پنل «راهنمای نقشه» کنار نقشه — خواستهٔ ۲۵ دسامبر ۲۰۲۶:
+ *  «کنار نقشه یه راهنمایی داشته باشه — سبز بارندگی، آبی برف، سبز کم‌رنگ بارش کمتر،
+ *  سفید ابر و… یه نمودار تصویری برای راهنمای نقشه». ستون کنار نقشه = بوم نمی‌کشد،
+ *  همهٔ توابع نقشه (پیش‌بینی مرکاتور روی MAP_W) دست‌نخورده می‌مانند و فقط جابه‌جا می‌شوند. */
+export const LEGEND_W = 180;
+/** پهنای کل فریم — نقشه (MAP_W) + پنل راهنما (LEGEND_W) */
+export const FRAME_W = MAP_W + LEGEND_W;
 
 /** فریم‌ها: اکنون + هر «۱ ساعت» تا ۲۴ ساعت — ۲۵ فریم ساعتی.
  *  خواستهٔ کاربر ۲۵ نوامبر ۲۰۲۶: «پیشبینی مدل ۲۴ ساعت آینده رو گیف متحرک کن نه فقط سه ساعته» —
@@ -136,7 +151,8 @@ export function makeForecastCellsSvg(cells: RadarCell[], gridStepDeg = 0.4): str
     const cur = classifyRadarSample(c.cur);
     if (cur.kind === 'cloud') {
       const cs = Math.max(34, spacing);
-      clouds.push(`<rect x="${(x - cs / 2).toFixed(1)}" y="${(y - cs / 2).toFixed(1)}" width="${cs}" height="${cs}" rx="10" fill="#8ea6bd"/>`);
+      // سفیدِ محو — «سفید ابر» (خواستهٔ ۲۵ دسامبر)؛ گروه‌آلفای 0.22 پایین‌تر همان حس مه را می‌سازد
+      clouds.push(`<rect x="${(x - cs / 2).toFixed(1)}" y="${(y - cs / 2).toFixed(1)}" width="${cs}" height="${cs}" rx="10" fill="#e8f1f8"/>`);
     } else if (cur.kind === 'rain' || cur.kind === 'snow') {
       const fill = radarColor(cur.kind, cur.level);
       const s = Math.max(blobRadius(cur.level), spacing);
@@ -172,39 +188,83 @@ export function frameClockFromTimes(times: string[] | undefined, t: number): str
   return m ? faDigits(m[1]!) : '';
 }
 
+/** پنل «راهنمای نقشه» — نمودار تصویری رنگ‌ها کنار نقشه (خواستهٔ ۲۵ دسامبر ۲۰۲۶):
+ *  «کنار نقشه یه راهنمایی باشه که مثلا سبز بارندگی، آبی برفه، سبز کم‌رنگ بارندگی کمتر،
+ *  سفید ابر و… به همین ترتیب یه نمودار تصویری برای راهنمای نقشه».
+ *  ستون کنار نقشه: عنوان + مقیاس سه‌پله‌ای برف (آبی کم‌رنگ→پررنگ) و بارش (سبز کم‌رنگ→پررنگ)
+ *  + ابر (سفید محو) + آفتابی (بی‌رنگ/خط‌چین) + میلهٔ گرادیان شدت با سرنوشن «زیاد/کم» —
+ *  «نمودار تصویری» همان مقیاس رنگی نقشه‌های حرفه‌ای. خالص و تست‌پذیر.
+ *  ارتفاع کوتاه (جای گرادیان نمی‌شود) → گرادیان حذف می‌شود، بقیه می‌ماند. */
+export function legendPanelSvg(w: number, h: number): string {
+  const R = w - 14; // لبهٔ راستِ محتوا — RTL
+  const lab = (y: number, s: string, fill = '#cde4f5', size = 19, weight = 400) =>
+    `<text x="${R - 46}" y="${y}" font-family="${FONT_FA}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="end">${rtl(esc(s))}</text>`;
+  const chip = (y: number, color: string, opts: { dashed?: boolean; dim?: boolean } = {}) =>
+    `<rect x="${R - 36}" y="${y - 15}" width="36" height="22" rx="6" fill="${opts.dashed ? 'none' : color}"${opts.dim ? ` fill-opacity="0.38"` : ''}${opts.dashed ? ` stroke="#9fc3e8" stroke-width="1.5" stroke-dasharray="5,4"` : ''}/>`;
+  const rule = (y: number) => `<line x1="16" y1="${y}" x2="${R}" y2="${y}" stroke="#1e3d5f" stroke-width="1.5"/>`;
+  // ردیف‌های هر بخش: [برچسب، رنگ، گزینه‌ها]
+  const rows = (y0: number, items: Array<[string, string] | [string, string, { dashed?: boolean; dim?: boolean }]>, stepY = 40) =>
+    items.map((it, i) => {
+      const [s, color] = it;
+      const opts = (it[2] ?? {}) as { dashed?: boolean; dim?: boolean };
+      return `${chip(y0 + i * stepY, color, opts)}${lab(y0 + i * stepY + 5, s)}`;
+    }).join('\n  ');
+  // میلهٔ گرادیان شدت — «نمودار تصویری»: کم (پایین، سبز کم‌رنگ) → زیاد (بالا، سبز پررنگ)
+  const gradTop = 560;
+  const gradBottom = h - 34;
+  const gradient = gradBottom - gradTop >= 150
+    ? `<linearGradient id="intensity" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15803d"/><stop offset="0.5" stop-color="#22c55e"/><stop offset="1" stop-color="#86efac"/>
+    </linearGradient>` : '';
+  const gradBar = gradBottom - gradTop >= 150
+    ? `${lab(gradTop + 6, 'زیاد', '#9fc3e8', 18)}
+  <rect x="${R - 36}" y="${gradTop}" width="14" height="${gradBottom - gradTop}" rx="7" fill="url(#intensity)"/>
+  ${lab(gradBottom - 12, 'کم', '#9fc3e8', 18)}
+  ${lab(gradTop + (gradBottom - gradTop) / 2 + 6, 'شدت بارش', '#cde4f5', 19, 700)}`
+    : '';
+  return `<g>
+  <rect x="8" y="16" width="${w - 16}" height="${h - 32}" rx="14" fill="#0e2743" stroke="#1e3d5f" stroke-width="1.5"/>
+  <text x="${w / 2}" y="52" font-family="${FONT_FA}" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl('راهنمای نقشه')}</text>
+  ${rule(66)}
+  ${lab(96, 'برف', '#9fc3e8', 20, 700)}
+  ${rows(126, [['برف سبک', '#7db9f5'], ['برف', '#3b82f6'], ['برف شدید', '#1d4ed8']])}
+  ${rule(244)}
+  ${lab(274, 'بارش', '#9fc3e8', 20, 700)}
+  ${rows(304, [['بارش کم', '#86efac'], ['بارش', '#22c55e'], ['بارش شدید', '#15803d']])}
+  ${rule(422)}
+  ${rows(452, [['ابر', '#e8f1f8', { dim: true }], ['آفتابی', 'none', { dashed: true }]])}
+  ${rule(530)}
+  <defs>${gradient}</defs>
+  ${gradBar}
+  <text x="${w / 2}" y="${h - 46}" font-family="${FONT_FA}" font-size="17" fill="#8fb8d9" text-anchor="middle">${rtl(esc('رنگ پررنگ‌تر = بارش شدیدتر'))}</text>
+</g>`;
+}
+
 /** SVG کامل یک فریم پیش‌بینی — خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده
  *  (capitalsSvgMeasured) — در نبودش همان چینش تخمینی. provBlock اختیاری: لایهٔ نام
  *  استان‌ها درون قلمرو خویش (provinceNamesSvgMeasured).
- *  ساعت (خواستهٔ ۴ دسامبر: «ساعت رو بزرگ‌تر کن و بیار سمت چپ») — ساعتِ فریم
- *  بزرگ (فونت ۴۰ ≈ عنوان) در سمت چپ سربرگ؛ برچسب گام زمانی همان‌جا زیرش.
- *  gridStepDeg (۲۰ دسامبر): به makeForecastCellsSvg می‌رود تا ضلع لکه با فاصلهٔ گرید
- *  مقیاس شود (نردبان تفکیک). */
+ *  ساعت (خواستهٔ ۲۵ دسامبر: «ساعت رو هم بزرگ‌تر نشون بده») — ساعتِ فریم درشت
+ *  (فونت ۵۸) در سمت چپ سربرگ؛ برچسب گام زمانی زیرش. نقشه همان توابع پیشین است و
+ *  فقط با LEGEND_W به راست جابه‌جا می‌شود تا پنل «راهنمای نقشه» (نمودار تصویری
+ *  رنگ‌ها) کنارش بنشیند. gridStepDeg (۲۰ دسامبر): به makeForecastCellsSvg می‌رود. */
 export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string, provBlock?: string, gridStepDeg = 0.4): string {
-  const legendY = HEADER_H - 38;
-  const chip = (x: number, color: string) => `<rect x="${x}" y="${legendY - 13}" width="30" height="17" rx="8.5" fill="${color}"/>`;
-  const txt = (x: number, s: string, anchor: 'start' | 'end' = 'end', fill = '#9fc3e8') =>
-    `<text x="${x}" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="${fill}" text-anchor="${anchor}">${rtl(esc(s))}</text>`;
-  const legend = `${txt(MAP_W - 24, 'برف')}${chip(MAP_W - 114, '#3b82f6')}
-  ${txt(MAP_W - 154, 'باران')}${chip(MAP_W - 244, '#f97316')}
-  ${txt(MAP_W - 284, 'شدید')}${chip(MAP_W - 354, '#dc2626')}
-  ${txt(MAP_W - 394, 'ابری')}${chip(MAP_W - 466, '#8ea6bd')}
-  <text x="24" y="${legendY}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc(`${label} • گام ساعتی تا ۲۴ ساعت`))}</text>`;
-  // ساعت فریم — بزرگ و سمت چپ (کنار عنوانِ سمت راست)
+  // ساعت فریم — درشت و سمت چپ (کنار عنوانِ سمت راست)
   const clockText = clockFa ? `ساعت ${clockFa}` : label;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W}" height="${TOTAL_H}" viewBox="0 0 ${MAP_W} ${TOTAL_H}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME_W}" height="${TOTAL_H}" viewBox="0 0 ${FRAME_W} ${TOTAL_H}">
   <defs>
     ${iranPlusSeasClipPath()}
     <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="6"/>
     </filter>
   </defs>
-  <rect width="${MAP_W}" height="${TOTAL_H}" fill="#0a1c30"/>
-  <rect width="${MAP_W}" height="${HEADER_H}" fill="#122f4f"/>
-  <text x="${MAP_W - 24}" y="56" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('پیش‌بینی ۲۴ ساعتهٔ بارش ایران')}</text>
-  <text x="${MAP_W - 24}" y="104" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
-  <text x="24" y="${HEADER_H - 70}" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#8ef0c0" text-anchor="start">${rtl(esc(clockText))}</text>
-  ${legend}
-  <g transform="translate(0, ${HEADER_H})">
+  <rect width="${FRAME_W}" height="${TOTAL_H}" fill="#0a1c30"/>
+  <rect width="${FRAME_W}" height="${HEADER_H}" fill="#122f4f"/>
+  <text x="${FRAME_W - 24}" y="58" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('پیش‌بینی ۲۴ ساعتهٔ بارش ایران')}</text>
+  <text x="${FRAME_W - 24}" y="106" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
+  <text x="24" y="84" font-family="${FONT_FA}" font-size="58" font-weight="700" fill="#8ef0c0" text-anchor="start">${rtl(esc(clockText))}</text>
+  <text x="24" y="126" font-family="${FONT_FA}" font-size="22" fill="#cde4f5" text-anchor="start">${rtl(esc(label))}</text>
+  <text x="24" y="${HEADER_H - 16}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc('گام ساعتی تا ۲۴ ساعت'))}</text>
+  <g transform="translate(${LEGEND_W}, ${HEADER_H})">
     ${seasSvg()}
     ${graticuleSvg()}
     ${provinceFillsSvg()}
@@ -216,7 +276,10 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
     ${provBlock ?? ''}
     ${capsBlock ?? capitalsSvg()}
   </g>
-  <text x="${MAP_W - 24}" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • فقط ایران')}</text>
+  <g transform="translate(0, ${HEADER_H})">
+    ${legendPanelSvg(LEGEND_W, MAP_H)}
+  </g>
+  <text x="${FRAME_W - 24}" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • فقط ایران')}</text>
   <text x="24" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="start">${rtl('پیش‌بینی ساعتی بارش — مدل عددی')}</text>
 </svg>`;
 }
@@ -309,15 +372,15 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
         const gif = Buffer.from(encoder.bytes());
         if (gif.length < 10_000 || gif.length > FORECAST_GIF_MAX_BYTES) return null;
         if (gif.slice(0, 3).toString('latin1') !== 'GIF') return null;
-        return { gif, width: Math.round(MAP_W * (density / 72)), height: Math.round(TOTAL_H * (density / 72)) };
+        return { gif, width: Math.round(FRAME_W * (density / 72)), height: Math.round(TOTAL_H * (density / 72)) };
       } catch {
         return null;
       }
     };
     // پلهٔ آغازین بر پایهٔ شمار فریم: ≤۱۰ فریم از ۲×؛ ۲۵فریمیِ ۲× همیشه از سقف ۸MB
-    // می‌گذرد (~۹MB) — مستقیم از ۱٫۵× شروع می‌کند (۵.۲MB ✓) و انکودِ محکوم‌به‌شکست
-    // و ~۴۵ ثانیه CPU بیهوده صرف نمی‌شود.
-    const startDensity = frameSvgs.length >= 15 ? DENSITY_15X : renderGifDensityFor(MAP_W, TOTAL_H);
+    // می‌گذرد — مستقیم از ۱٫۵× شروع می‌کند و انکودِ محکوم‌به‌شکست و ~۴۵ ثانیه CPU
+    // بیهوده صرف نمی‌شود. (۲۵ دسامبر: FRAME_W = نقشه + پنل راهنما کنار نقشه.)
+    const startDensity = frameSvgs.length >= 15 ? DENSITY_15X : renderGifDensityFor(FRAME_W, TOTAL_H);
     const densities = [...new Set([startDensity, DENSITY_15X, DENSITY_1X])];
     for (const density of densities) {
       const out = await encodeAt(density);

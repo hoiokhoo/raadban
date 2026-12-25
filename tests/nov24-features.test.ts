@@ -414,16 +414,18 @@ describe('forecast-gif — مدل عددی Open-Meteo در ۲۵ فریم ساع�
     expect(frames[0]!.length).toBe(2);
   });
 
-  test('برچسب گام و لایهٔ سلول — همان زبان رنگ رادار (آبی برف، نارنجی باران)', () => {
+  test('برچسب گام و لایهٔ سلول — زبان رنگ سبز/آبی/سفید (خواستهٔ ۲۵ دسامبر)', () => {
     expect(stepLabelFa(0)).toBe('همین حالا');
     expect(stepLabelFa(24)).toContain('۲۴');
     const svg = makeForecastCellsSvg([
       { lat: 35.7, lon: 51.4, cur: { precipitation: 2, rain: 2, snowfall: 0 }, fc: null },
+      { lat: 36.9, lon: 50.9, cur: { precipitation: 0.4, rain: 0.4, snowfall: 0 }, fc: null }, // بارش سبک
       { lat: 32.6, lon: 51.7, cur: { precipitation: 0.3, rain: 0, snowfall: 0.9 }, fc: null },
       { lat: 31.3, lon: 48.7, cur: { precipitation: 0, rain: 0, snowfall: 0, cloudCover: 90 }, fc: null },
     ]);
-    expect(svg).toContain('#f97316'); // باران سبک
+    expect(svg).toContain('#22c55e'); // بارش (سبز — درجهٔ ۱)
+    expect(svg).toContain('#86efac'); // بارش کم (سبز کم‌رنگ — درجهٔ ۰)
     expect(svg).toContain('#3b82f6'); // برف (شدت ۱)
-    expect(svg).toContain('#8ea6bd'); // ابری
+    expect(svg).toContain('#e8f1f8'); // ابر (سفید محو)
   });
 });

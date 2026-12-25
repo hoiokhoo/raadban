@@ -236,7 +236,8 @@ export function legendPanelSvg(w: number, h: number): string {
   ${rule(530)}
   <defs>${gradient}</defs>
   ${gradBar}
-  <text x="${w / 2}" y="${h - 46}" font-family="${FONT_FA}" font-size="17" fill="#8fb8d9" text-anchor="middle">${rtl(esc('رنگ پررنگ‌تر = بارش شدیدتر'))}</text>
+  <text x="${w / 2}" y="${h - 64}" font-family="${FONT_FA}" font-size="17" fill="#8fb8d9" text-anchor="middle">${rtl('رنگ پررنگ‌تر')}</text>
+  <text x="${w / 2}" y="${h - 38}" font-family="${FONT_FA}" font-size="17" fill="#8fb8d9" text-anchor="middle">${rtl(esc('= بارش شدیدتر'))}</text>
 </g>`;
 }
 

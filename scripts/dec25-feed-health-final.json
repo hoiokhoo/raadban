@@ -1,0 +1,759 @@
+{
+ "ok": 92,
+ "total": 92,
+ "sources": [
+  {
+   "name": "AP News",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:apnews.com+when:2d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "ASHARQ AL-AWSAT English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:english.aawsat.com+when:3d&hl=en&gl=US&ceid=US:en",
+   "fixed": "round3",
+   "note": "پروکسی گوگل — مستقیم 403"
+  },
+  {
+   "name": "Al Arabiya",
+   "platform": "rss",
+   "ok": true,
+   "items": 87,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:alarabiya.net+when:1d&hl=ar&gl=SA&ceid=SA:ar"
+  },
+  {
+   "name": "Al Jazeera Arabic",
+   "platform": "rss",
+   "ok": true,
+   "items": 25,
+   "status": 200,
+   "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b1f0-c3e0a0a1e579"
+  },
+  {
+   "name": "Al Jazeera English",
+   "platform": "rss",
+   "ok": true,
+   "items": 25,
+   "status": 200,
+   "url": "https://www.aljazeera.com/xml/rss/all.xml"
+  },
+  {
+   "name": "Al Masirah",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:almasirah.net+OR+site:masirahtv.net&hl=ar&gl=YE&ceid=YE:ar"
+  },
+  {
+   "name": "Al Mayadeen",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:almayadeen.net+when:2d&hl=ar&gl=LB&ceid=LB:ar"
+  },
+  {
+   "name": "Al-Araby Al-Jadeed",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:5d&hl=ar&gl=QA&ceid=QA:ar"
+  },
+  {
+   "name": "Alsumaria",
+   "platform": "rss",
+   "ok": true,
+   "items": 24,
+   "status": 200,
+   "url": "https://alsumaria.tv/rss/news"
+  },
+  {
+   "name": "Anadolu Agency",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.aa.com.tr/en/rss/"
+  },
+  {
+   "name": "Arab News",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:arabnews.com+when:2d&hl=en&gl=US&ceid=US:en",
+   "fixed": "round3",
+   "note": "پروکسی گوگل — مستقیم 403 (هر دو مسیر)"
+  },
+  {
+   "name": "Asharq Al-Awsat",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:aawsat.com+when:3d&hl=ar&gl=SA&ceid=SA:ar"
+  },
+  {
+   "name": "BBC Persian",
+   "platform": "rss",
+   "ok": true,
+   "items": 29,
+   "status": 200,
+   "url": "https://feeds.bbci.co.uk/persian/rss.xml"
+  },
+  {
+   "name": "BBC Sport",
+   "platform": "rss",
+   "ok": true,
+   "items": 78,
+   "status": 200,
+   "url": "https://feeds.bbci.co.uk/sport/rss.xml"
+  },
+  {
+   "name": "BBC World",
+   "platform": "rss",
+   "ok": true,
+   "items": 26,
+   "status": 200,
+   "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
+  },
+  {
+   "name": "Bloomberg",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:bloomberg.com+when:2d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "CBN.com",
+   "platform": "rss",
+   "ok": true,
+   "items": 3,
+   "status": 200,
+   "url": "https://cbn.com/rss.xml"
+  },
+  {
+   "name": "CBS News",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.cbsnews.com/latest/rss/main/"
+  },
+  {
+   "name": "CGTN",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:cgtn.com+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "CNN World",
+   "platform": "rss",
+   "ok": true,
+   "items": 29,
+   "status": 200,
+   "url": "http://rss.cnn.com/rss/edition_world.rss"
+  },
+  {
+   "name": "China Daily",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "DNE Africa",
+   "platform": "rss",
+   "ok": true,
+   "items": 12,
+   "status": 200,
+   "url": "https://africa.dailynewsegypt.com/feed/"
+  },
+  {
+   "name": "DW English",
+   "platform": "rss",
+   "ok": true,
+   "items": 11,
+   "status": 200,
+   "url": "https://rss.dw.com/rdf/rss-en-world"
+  },
+  {
+   "name": "DW Persian",
+   "platform": "rss",
+   "ok": true,
+   "items": 20,
+   "status": 200,
+   "url": "https://rss.dw.com/rdf/rss-per-all"
+  },
+  {
+   "name": "Dawn",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:dawn.com+when:3d&hl=en&gl=PK&ceid=PK:en"
+  },
+  {
+   "name": "ESPN",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:espn.com+when:2d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Euronews Persian",
+   "platform": "rss",
+   "ok": true,
+   "items": 46,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:parsi.euronews.com+when:30d&hl=fa&gl=IR&ceid=IR:fa",
+   "fixed": "round3",
+   "note": "پروکسی گوگل فارسی site:parsi.euronews.com — مستقیم 406"
+  },
+  {
+   "name": "FAO News",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:fao.org+when:14d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Fox News World",
+   "platform": "rss",
+   "ok": true,
+   "items": 25,
+   "status": 200,
+   "url": "https://feeds.foxnews.com/foxnews/world"
+  },
+  {
+   "name": "France 24 English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:france24.com+when:2d&hl=en&gl=US&ceid=US:en",
+   "fixed": "round3",
+   "note": "پروکسی گوگل — مستقیم 403"
+  },
+  {
+   "name": "Global Times",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Guardian Environment",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:theguardian.com+environment+when:3d&hl=en&gl=US&ceid=US:en",
+   "fixed": "round3",
+   "note": "پروکسی گوگل environment — مستقیم 403"
+  },
+  {
+   "name": "Guardian World",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:theguardian.com+when:2d&hl=en&gl=US&ceid=US:en",
+   "fixed": "round3",
+   "note": "پروکسی گوگل — مستقیم 403 از دیتاسنتر"
+  },
+  {
+   "name": "Gulf News",
+   "platform": "rss",
+   "ok": true,
+   "items": 36,
+   "status": 200,
+   "url": "https://gulfnews.com/feed"
+  },
+  {
+   "name": "Haaretz English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:haaretz.com+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Iran International",
+   "platform": "rss",
+   "ok": true,
+   "items": 50,
+   "status": 200,
+   "url": "https://iranintl.com/feed"
+  },
+  {
+   "name": "Israel Channel 12",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he"
+  },
+  {
+   "name": "Israel National News",
+   "platform": "rss",
+   "ok": true,
+   "items": 20,
+   "status": 200,
+   "url": "https://www.israelnationalnews.com/Rss.aspx?act=.1",
+   "fixed": "round3",
+   "note": "مستقیم — پس از مکث بازیابی شد (نرم‌بلاک موقتی)"
+  },
+  {
+   "name": "MSNBC",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:msnbc.com+OR+site:ms.now+when:7d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Military Times",
+   "platform": "rss",
+   "ok": true,
+   "items": 10,
+   "status": 200,
+   "url": "https://militarytimes.com/feed"
+  },
+  {
+   "name": "NBC News",
+   "platform": "rss",
+   "ok": true,
+   "items": 25,
+   "status": 200,
+   "url": "https://nbcnews.com/feed"
+  },
+  {
+   "name": "NOW14 Israel",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:now14.co.il&hl=he&gl=IL&ceid=IL:he"
+  },
+  {
+   "name": "NPR World",
+   "platform": "rss",
+   "ok": true,
+   "items": 10,
+   "status": 200,
+   "url": "https://feeds.npr.org/1004/rss.xml"
+  },
+  {
+   "name": "NYT World",
+   "platform": "rss",
+   "ok": true,
+   "items": 55,
+   "status": 200,
+   "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+  },
+  {
+   "name": "NewsCord",
+   "platform": "rss",
+   "ok": true,
+   "items": 200,
+   "status": 200,
+   "url": "https://newscord.org/feed.xml"
+  },
+  {
+   "name": "People's Daily English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:en.people.cn+when:5d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Politico",
+   "platform": "rss",
+   "ok": true,
+   "items": 94,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:politico.com+when:2d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Press TV",
+   "platform": "rss",
+   "ok": true,
+   "items": 110,
+   "status": 200,
+   "url": "https://presstv.ir/rss.xml"
+  },
+  {
+   "name": "Press TV (تلگرام)",
+   "platform": "telegram",
+   "ok": true,
+   "items": -1,
+   "status": 200,
+   "url": "presstv"
+  },
+  {
+   "name": "RFI Persian",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:rfi.fr+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+   "fixed": "round3",
+   "note": "پروکسی گوگل — مستقیم Akamai-403"
+  },
+  {
+   "name": "RT",
+   "platform": "rss",
+   "ok": true,
+   "items": 44,
+   "status": 200,
+   "url": "https://www.rt.com/rss/news/"
+  },
+  {
+   "name": "Radio Farda",
+   "platform": "rss",
+   "ok": true,
+   "items": 20,
+   "status": 200,
+   "url": "https://www.radiofarda.com/api/"
+  },
+  {
+   "name": "Radio Zamaneh",
+   "platform": "rss",
+   "ok": true,
+   "items": 50,
+   "status": 200,
+   "url": "https://radiozamaneh.com/feed.xml"
+  },
+  {
+   "name": "Reuters",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "SCMP",
+   "platform": "rss",
+   "ok": true,
+   "items": 50,
+   "status": 200,
+   "url": "https://www.scmp.com/rss/4/feed"
+  },
+  {
+   "name": "Sky News World",
+   "platform": "rss",
+   "ok": true,
+   "items": 10,
+   "status": 200,
+   "url": "https://feeds.skynews.com/feeds/rss/world.xml"
+  },
+  {
+   "name": "Sputnik",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://sputnikglobe.com/export/rss2/archive/index.xml"
+  },
+  {
+   "name": "TASS English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://tass.com/rss/v2.xml"
+  },
+  {
+   "name": "TOLOnews",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "TRT Persian",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://www.trtfarsi.com/feed/rss.xml"
+  },
+  {
+   "name": "The Hill",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://thehill.com/feed/"
+  },
+  {
+   "name": "The Hindu",
+   "platform": "rss",
+   "ok": true,
+   "items": 60,
+   "status": 200,
+   "url": "https://www.thehindu.com/news/international/feeder/default.rss"
+  },
+  {
+   "name": "Times of India",
+   "platform": "rss",
+   "ok": true,
+   "items": 47,
+   "status": 200,
+   "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"
+  },
+  {
+   "name": "Times of Israel",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "WHO News",
+   "platform": "rss",
+   "ok": true,
+   "items": 25,
+   "status": 200,
+   "url": "https://www.who.int/rss-feeds/news-english.xml"
+  },
+  {
+   "name": "WSJ World",
+   "platform": "rss",
+   "ok": true,
+   "items": 20,
+   "status": 200,
+   "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml"
+  },
+  {
+   "name": "Washington Post",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:washingtonpost.com+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "Xinhua English",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:english.news.cn+when:3d&hl=en&gl=US&ceid=US:en"
+  },
+  {
+   "name": "اعتمادآنلاین",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://etemadonline.com/feed"
+  },
+  {
+   "name": "اقتصادآنلاین",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://www.eghtesadonline.com/rss"
+  },
+  {
+   "name": "انتخاب",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://www.entekhab.ir/fa/rss/allnews"
+  },
+  {
+   "name": "انصاف نیوز",
+   "platform": "rss",
+   "ok": true,
+   "items": 10,
+   "status": 200,
+   "url": "https://ensafnews.com/feed"
+  },
+  {
+   "name": "ایلنا",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://ilna.news/rss"
+  },
+  {
+   "name": "باشگاه خبرنگاران جوان (YJC)",
+   "platform": "rss",
+   "ok": true,
+   "items": 20,
+   "status": 200,
+   "url": "https://www.yjc.ir/fa/rss/allnews"
+  },
+  {
+   "name": "تابناک",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.tabnak.ir/fa/rss"
+  },
+  {
+   "name": "تجارت نیوز",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://tejaratnews.com/?feed=rss2"
+  },
+  {
+   "name": "خبرآنلاین",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.khabaronline.ir/rss"
+  },
+  {
+   "name": "خبرنامه ایران (کانال تلگرام)",
+   "platform": "telegram",
+   "ok": true,
+   "items": -1,
+   "status": 200,
+   "url": "khabarnamehir"
+  },
+  {
+   "name": "خبرگزاری ایسنا",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.isna.ir/rss"
+  },
+  {
+   "name": "خبرگزاری ایلنا",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.ilna.ir/rss"
+  },
+  {
+   "name": "خبرگزاری بین المللی قدس",
+   "platform": "rss",
+   "ok": true,
+   "items": 12,
+   "status": 200,
+   "url": "https://qodsna.com/?a=content.q.rss&lang=fa"
+  },
+  {
+   "name": "خبرگزاری تسنیم (کانال تلگرام)",
+   "platform": "telegram",
+   "ok": true,
+   "items": -1,
+   "status": 200,
+   "url": "TasnimNews_Agency"
+  },
+  {
+   "name": "خبرگزاری جمهوری اسلامی (ایرنا)",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.irna.ir/rss"
+  },
+  {
+   "name": "خبرگزاری فارس",
+   "platform": "rss",
+   "ok": true,
+   "items": 3,
+   "status": 200,
+   "url": "https://news.google.com/rss/search?q=site:farsnews.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa"
+  },
+  {
+   "name": "خبرگزاری مهر",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.mehrnews.com/rss"
+  },
+  {
+   "name": "دفتر مقام معظم رهبری (leader.ir)",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.leader.ir/fa/rss"
+  },
+  {
+   "name": "دنیای اقتصاد",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.donya-e-eqtesad.com/rss"
+  },
+  {
+   "name": "دونالد ترامپ — تروث سوشال (بایگانی عمومی)",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://www.trumpstruth.org/feed"
+  },
+  {
+   "name": "عصر ایران (Asr-e Iran)",
+   "platform": "rss",
+   "ok": true,
+   "items": 100,
+   "status": 200,
+   "url": "https://www.asriran.com/fa/rss/allnews"
+  },
+  {
+   "name": "مشرق نیوز",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.mashreghnews.ir/rss"
+  },
+  {
+   "name": "همشهری آنلاین",
+   "platform": "rss",
+   "ok": true,
+   "items": 30,
+   "status": 200,
+   "url": "https://www.hamshahrionline.ir/rss"
+  },
+  {
+   "name": "ورزش۳",
+   "platform": "rss",
+   "ok": true,
+   "items": 40,
+   "status": 200,
+   "url": "https://www.varzesh3.ir/rss/all"
+  }
+ ],
+ "final": "همهٔ ۹۲ منبع پس از سه دور وارسی سالم‌اند — ۲۰۲۵-۱۲-۲۵"
+}

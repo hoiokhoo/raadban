@@ -449,7 +449,7 @@
  {
   "name": "RFI Persian",
   "platform": "rss",
-  "identifier": "https://www.rfi.fr/fa/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:rfi.fr+when:3d&hl=fa&gl=IR&ceid=IR:fa",
   "url": "https://www.rfi.fr/fa/",
   "language": "fa",
   "region": "فرانسه",
@@ -579,7 +579,7 @@
  {
   "name": "France 24 English",
   "platform": "rss",
-  "identifier": "https://www.france24.com/en/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:france24.com+when:2d&hl=en&gl=US&ceid=US:en",
   "url": "https://www.france24.com/en",
   "language": "en",
   "region": "فرانسه",
@@ -671,7 +671,7 @@
  {
   "name": "Guardian World",
   "platform": "rss",
-  "identifier": "https://www.theguardian.com/world/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:theguardian.com+when:2d&hl=en&gl=US&ceid=US:en",
   "url": "https://www.theguardian.com/world",
   "language": "en",
   "region": "بریتانیا",
@@ -680,7 +680,7 @@
  {
   "name": "Guardian Environment",
   "platform": "rss",
-  "identifier": "https://www.theguardian.com/environment/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:theguardian.com+environment+when:3d&hl=en&gl=US&ceid=US:en",
   "url": "https://www.theguardian.com/environment",
   "language": "en",
   "region": "بریتانیا",
@@ -698,7 +698,7 @@
  {
   "name": "Euronews Persian",
   "platform": "rss",
-  "identifier": "https://parsi.euronews.com/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:parsi.euronews.com+when:30d&hl=fa&gl=IR&ceid=IR:fa",
   "url": "https://parsi.euronews.com",
   "language": "fa",
   "region": "فرانسه/اروپا",
@@ -781,7 +781,7 @@
  {
   "name": "ASHARQ AL-AWSAT English",
   "platform": "rss",
-  "identifier": "https://english.aawsat.com/feed",
+  "identifier": "https://news.google.com/rss/search?q=site:english.aawsat.com+when:3d&hl=en&gl=US&ceid=US:en",
   "url": "https://english.aawsat.com",
   "language": "en",
   "region": "بین‌الملل",
@@ -817,7 +817,7 @@
  {
   "name": "Arab News",
   "platform": "rss",
-  "identifier": "https://arabnews.com/rss",
+  "identifier": "https://news.google.com/rss/search?q=site:arabnews.com+when:2d&hl=en&gl=US&ceid=US:en",
   "url": "https://arabnews.com",
   "language": "en",
   "region": "بین‌الملل",

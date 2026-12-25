@@ -84,6 +84,8 @@ jobs:
             && git show FETCH_HEAD:bot/state.json > bot/state.json 2>/dev/null \
             && [ -s bot/state.json ]; then
             echo "state زنده از شاخهٔ bot-state بارگذاری شد ($REF)"
+            # ممیزی ارسال‌ها (۲۶ دسامبر) — همان شاخه؛ نبودش خطا نیست (نخستین اجراها)
+            git show FETCH_HEAD:bot/send-audit.jsonl > bot/send-audit.jsonl 2>/dev/null || true
           else
             echo "::error::شاخهٔ bot-state موجود است اما بارگذاری نشد — برای جلوگیری از ارسال دوباره این اجرا متوقف می‌شود؛ چرخهٔ بعد دوباره تلاش می‌کند"
             exit 1
@@ -225,11 +227,26 @@ jobs:
           BLOB=$(git hash-object -w bot/state.json)
           git fetch --depth=1 origin bot-state 2>/dev/null || true
           PREV=$(git rev-parse FETCH_HEAD:bot/state.json 2>/dev/null || true)
-          if [ "$PREV" = "$BLOB" ]; then
-            echo "state تغییری نکرد — push لازم نیست"
+          # ممیزی ارسال‌ها (۲۶ دسامبر) — bot/send-audit.jsonl blob دومِ همان شاخه:
+          # هر فراخوانی send* بله (زمان/متد/مقصد/نتیجه/متن≤۴۸۰نویسه) — سوخت ممیزی روزانه
+          # خروجی‌ها: تکراری/ترجمه/خبر اشتباه. نبود/خالی → فقط state (رفتار پیشین).
+          BLOB_AUDIT=""
+          if [ -s bot/send-audit.jsonl ]; then
+            BLOB_AUDIT=$(git hash-object -w bot/send-audit.jsonl)
+            PREV_AUDIT=$(git rev-parse FETCH_HEAD:bot/send-audit.jsonl 2>/dev/null || true)
+          fi
+          UNCHANGED=1
+          if [ "$PREV" != "$BLOB" ]; then UNCHANGED=0; fi
+          if [ -n "$BLOB_AUDIT" ] && [ "$PREV_AUDIT" != "$BLOB_AUDIT" ]; then UNCHANGED=0; fi
+          if [ "$UNCHANGED" = "1" ]; then
+            echo "state و ممیزی ارسال‌ها تغییری نکرد — push لازم نیست"
             exit 0
           fi
-          TREE_BOT=$(printf '100644 blob %s\tstate.json\n' "$BLOB" | git mktree)
+          if [ -n "$BLOB_AUDIT" ]; then
+            TREE_BOT=$( { printf '100644 blob %s\tstate.json\n' "$BLOB"; printf '100644 blob %s\tsend-audit.jsonl\n' "$BLOB_AUDIT"; } | git mktree)
+          else
+            TREE_BOT=$(printf '100644 blob %s\tstate.json\n' "$BLOB" | git mktree)
+          fi
           TREE_ROOT=$(printf '040000 tree %s\tbot\n' "$TREE_BOT" | git mktree)
           COMMIT=$(git commit-tree "$TREE_ROOT" -m "state $(date -u +'%Y-%m-%dT%H:%MZ')")
           # ممیزی ۲۷ نوامبر — push سه‌تلاشی: شکست تک‌تلاشیِ push (شبکه/گیت‌هاب لرزشی) یعنی

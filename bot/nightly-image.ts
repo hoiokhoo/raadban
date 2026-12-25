@@ -123,8 +123,10 @@ export function parseNightlySections(body: string): NightlyParsed {
     if (reachedFooter) continue;
     const t = (raw || '').trim();
     if (!t) continue;
-    // Narrowingِ TS برای متغیرِ محصورشده (کلاس شناخته‌شدهٔ TS) — خواندن با نوع اعلان‌شده
-    const cur: NightlySection | null = current;
+    // Narrowingِ TS برای متغیرِ محصورشده (کلاس شناخته‌شدهٔ TS) — گزارهٔ «as» تنهیرِ CFA
+    // (نوع اعلان‌شده به‌تنهایی کافی نبود: TS مقداردهیِ داخل cloure را نمی‌بیند و cur را
+    // null و پس از گارد never می‌گیرد) — خواندن با نوع اعلان‌شده
+    const cur = current as NightlySection | null;
     if (cur) cur.lines.push(t);
     else stray.push(t);
   }

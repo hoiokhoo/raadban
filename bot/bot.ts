@@ -118,7 +118,7 @@ import {
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
 import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
-import { cutAtSentence, needsTranslationLang } from './lang';
+import { cutAtSentence, hasCjkChars, needsTranslationLang } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
   HOURLY_CORPUS_MAX_ITEMS,
@@ -723,7 +723,8 @@ export function needsTranslation(s: string): boolean {
  *  تضمین خواستهٔ کاربر: هیچ خبر انگلیسی/خارجی‌زبان خام به بله نمی‌رود. */
 export function fluentFaText(g: { primary: Pick<BotItem, 'language' | 'content' | 'translationFa'> }): string | null {
   const t = (g.primary.translationFa || '').trim();
-  if (t && !needsTranslation(t)) return t;
+  // (۲۶ دسامبر) خروجیِ آمیخته به نویسهٔ خاوری، فارسیِ روان نیست — صفررواداری CJK
+  if (t && !needsTranslation(t) && !hasCjkChars(t)) return t;
   if (g.primary.language === 'fa' && !needsTranslation(g.primary.content)) return g.primary.content;
   return null;
 }
@@ -1624,6 +1625,7 @@ export function saveState(path: string, s: BotState): void {
   } catch (e) {
     console.error('ثبت state ناموفق بود:', e instanceof Error ? e.message : e);
   }
+  appendSendAuditFile(path); // ممیزی ارسال‌ها (۲۶ دسامبر) — بهترین‌تلاش؛ شکستش state را بی‌اثر می‌کند
 }
 
 export interface StateTextAdds { titleTexts?: string[]; msgTexts?: string[]; maxTexts?: number }
@@ -2002,6 +2004,94 @@ export function splitPhotoCaption(caption: string, maxLen = 1024): { caption: st
 // ---------- API بات بله (بدون بانک اطلاعاتی — توکن فقط از محیط) ----------
 
 export async function baleApi(token: string, method: string, payload?: Record<string, unknown>, timeoutMs = 20000): Promise<{
+  ok: boolean; status?: number; data?: unknown; error?: string; retryAfterSec?: number;
+}> {
+  const r = await baleApiRaw(token, method, payload, timeoutMs);
+  recordSendAudit(method, payload, r.ok, r.error);
+  return r;
+}
+
+// ---------- ممیزی ارسال‌ها — bot/send-audit.jsonl (خواستهٔ ۲۶ دسامبر ۲۰۲۶) ----------
+// «فردا تمامی خروجی‌های ارسالی ربات به بله رو خودت هم بگیر و ایرادات از قبیل تکراری،
+// ترجمه نامفهوم، خبر اشتباه و ... رو بررسی کن» — برای آنکه «تمامی خروجی‌ها» واقعاً در
+// دسترس باشد (لاگ اکشنز فقط خلاصه دارد؛ state فقط متن‌های ۱۶۰نویسه‌ایِ بخشی را نگه
+// می‌دارد)، هر فراخوانی send* در فایل JSONL کنارِ state ثبت می‌شود: زمان، متد، مقصد،
+// نتیجه و متن/کپشن (تا ۴۸۰ نویسه — برای تشخیص تکرار/ترجمه کافی؛ سقف حجمی نگه‌دار).
+// فایل روی شاخهٔ bot-state (همان‌جا که state می‌رود) ماندگار می‌شود و هر ~۱۰ دقیقه
+// تجمیع می‌شود. پوشش کامل: خبر/کپشن عکس‌دار، توییت، تحلیل‌ها، بازار/دارایی، سبدها،
+// هواشناسی/رادار، جمع‌بندی شبانه — چون همه از همین baleApi می‌گذرند. هرگز استثنا
+// نمی‌اندازد و هرگز جریان ارسال را نمی‌شکند (بهترین‌تلاش، بی‌صدا).
+
+export interface SendAuditEntry { t: number; m: string; c: string; ok: boolean; x?: string; e?: string }
+
+const sendAuditBuf: SendAuditEntry[] = [];
+
+/** ثبت یک فراخوانی ارسال — فقط متدهای send* (خوانش‌های getMe/getChat ممیزی نمی‌خواهند).
+ *  خالص (جز بافر ماژول) و تست‌پذیر — بافر تزریقی برای تست. */
+export function recordSendAudit(method: string, payload: Record<string, unknown> | undefined, ok: boolean, error?: string, nowMs = Date.now(), buf: SendAuditEntry[] = sendAuditBuf): void {
+  if (!/^send/i.test(method)) return;
+  const c = String(payload?.chat_id ?? '');
+  const raw = payload?.text ?? payload?.caption;
+  const x = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 480) : undefined;
+  if (!c && !x) return; // sendChatAction و مانند آن — بی‌مقصد/بی‌متن، ثبت نمی‌شود
+  buf.push({ t: nowMs, m: method, c, ok, ...(x ? { x } : {}), ...(error ? { e: String(error).slice(0, 120) } : {}) });
+}
+
+/** برداشت بافر — خالص */
+export function drainSendAudit(buf: SendAuditEntry[] = sendAuditBuf): SendAuditEntry[] {
+  const out = buf.slice();
+  buf.length = 0;
+  return out;
+}
+
+/** هرس خطوط ممیزی — پنجرهٔ زمانی + سقف خط + خط خراب‌ها بی‌سروصدا حذف؛ خالص */
+export function pruneSendAuditLines(lines: readonly string[], nowMs: number, keepMs = 30 * 3600_000, maxLines = 2600): string[] {
+  const out: string[] = [];
+  for (const ln of lines) {
+    const s = ln.trim();
+    if (!s) continue;
+    try {
+      const t = (JSON.parse(s) as { t?: unknown }).t;
+      if (typeof t === 'number' && nowMs - t < keepMs) out.push(s);
+    } catch { /* خط خراب — حذف */ }
+  }
+  return out.length > maxLines ? out.slice(out.length - maxLines) : out;
+}
+
+const SEND_AUDIT_KEEP_MS = 30 * 3600_000; // پنجرهٔ ۳۰ ساعته — ممیزی «یک روز کامل» + حاشیهٔ شب قبل
+const SEND_AUDIT_MAX_LINES = 2600; // سقف ~۱MB فایل (۴۰۰ نویسه/خط) — قطعه‌های تحلیل را هم می‌گیرد
+
+/** نام فایل ممیزی از مسیر state — bot/state.json → bot/send-audit.jsonl. خالص. */
+export function sendAuditPathFor(statePath: string): string {
+  const slash = statePath.lastIndexOf('/');
+  return `${slash >= 0 ? statePath.slice(0, slash + 1) : ''}send-audit.jsonl`;
+}
+
+/** افزوندنِ فراخوانی‌های تازه به فایل ممیزی + هرس پنجره/سقف — بهترین‌تلاش، هرگز نمی‌شکند.
+ *  نوشتن اتمیک (tmp+rename) تا خوانندهٔ هم‌زمان (workflow) فایل نیم‌کاره نبیند. */
+export function appendSendAuditFile(statePath: string, nowMs = Date.now(), entries?: SendAuditEntry[]): number {
+  try {
+    const path = sendAuditPathFor(statePath);
+    let lines: string[] = [];
+    try {
+      lines = pruneSendAuditLines(readFileSync(path, 'utf8').split('\n'), nowMs, SEND_AUDIT_KEEP_MS, SEND_AUDIT_MAX_LINES);
+    } catch { /* فایل نبود/خواندن نشد — از صفر */ }
+    const fresh = (entries ?? drainSendAudit());
+    for (const e of fresh) {
+      const j = JSON.stringify(e);
+      if (lines[lines.length - 1] !== j) lines.push(j); // پشت‌سرهمِ یکسان = همان فراخوانیِ بازنویسی‌شده
+    }
+    const tmp = `${path}.tmp`;
+    writeFileSync(tmp, lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
+    renameSync(tmp, path);
+    return fresh.length;
+  } catch (e) {
+    console.warn('ثبت ممیزی ارسال ناموفق بود (بی‌اثر بر جریان):', e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
+async function baleApiRaw(token: string, method: string, payload?: Record<string, unknown>, timeoutMs = 20000): Promise<{
   ok: boolean; status?: number; data?: unknown; error?: string; retryAfterSec?: number;
 }> {
   const controller = new AbortController();
@@ -3349,7 +3439,10 @@ export async function summarizeBatchFa(
     for (const e of entries) {
       const idx = base + e.n - 1;
       if (idx < 0 || idx >= texts.length) continue;
-      if (!out[idx] && !needsTranslation(e.fa)) { out[idx] = e.fa; translated++; } // فقط فارسیِ واقعی
+      // فقط فارسیِ واقعی — و (۲۶ دسامبر، ممیزی پایلوت) بی هیچ نویسهٔ خاوری: خروجی ترجمه با
+      // چینی/کره‌ای آمیخته («…به دلیل暴雪 لغو شد») هرگز پذیرفته نمی‌شود — مورد در صف می‌ماند
+      // و چرخهٔ بعد دوباره ترجمه می‌شود (هیچ خام‌ارسالی؛ سپر هوشمند نه سطل)
+      if (!out[idx] && !needsTranslation(e.fa) && !hasCjkChars(e.fa)) { out[idx] = e.fa; translated++; }
     }
   }
   return { fa: out, translated, provider: lastProvider };

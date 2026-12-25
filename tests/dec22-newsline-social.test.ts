@@ -334,7 +334,7 @@ describe('آمار خاموشی — منبع degraded شمرده نمی‌شود
     // منبعِ degraded شمارش خاموشی نمی‌گیرد (آخرین سلامتش می‌مانَد؛ اعلان خاموشی نمی‌گیرد)
     expect(alerts.map((a) => a.name)).not.toContain('رویترز (ایکس)');
     expect(alerts.map((a) => a.name)).toContain('فید خراب');
-    expect(h1.lastOkAt['ایرنا']).toBe(iso(T0 + 3 * 86_400_000));
+    expect(h1.lastOkAt?.['ایرنا']).toBe(iso(T0 + 3 * 86_400_000));
   });
 });
 

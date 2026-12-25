@@ -63,6 +63,9 @@ server.log
 # فایل‌های موقت state — ذخیرهٔ اتمیک (نقد ۲۱ نوامبر)
 bot/state.json.tmp
 bot/state.json.bak*
+# ممیزی ارسال‌ها (۲۶ دسامبر) — بار زنده روی شاخهٔ bot-state می‌رود (plumbing)، نه main
+bot/send-audit.jsonl
+bot/send-audit.jsonl.tmp
 
 # ممیزی ۲۵ نوامبر — بهداشت ریپو: خروجی‌های پیش‌نمایشِ نشست‌های توسعه به گیت‌هاب
 # راه پیدا کرده بودند (۴۸ فایل / ۱۱٫۶MB → کندی checkout هر چرخهٔ ۱۰دقیقه‌ای رانر).

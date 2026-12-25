@@ -20,7 +20,16 @@ const LATIN_RE = /[A-Za-z]/;
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
 const HEBREW_RE = /[\u0590-\u05FF]/;
 
-// نویسه‌های انحصاری عربی (در فارسی معیار هرگز به‌کار نمی‌روند) و نویسه‌های انحصاری فارسی
+// نویسه‌های خاوری (چینی/ژاپنی/کره‌ای + تمام‌عرض) — در خروجیِ فارسی هرگز مشروع نیستند
+// (۲۶ دسامبر — یافتهٔ ممیزی پایلوت: «بازگشت های کریسمس به دلیل暴雪 لغو شد» از مسیر ترجمه)
+const CJK_RE = /[\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF01-\uFF60]/;
+
+/** آیا متن نویسهٔ خاوری (CJK) دارد؟ — صفررواداری برای «خروجی» ترجمه؛ ورودی از همین نویسه
+ *  تشخیص ترجمه‌نیافتگی می‌گیرد (سهم other در needsTranslationLang). خالص. */
+export function hasCjkChars(s: string): boolean {
+  return CJK_RE.test(s || '');
+}
+
 const ARABIC_ONLY_RE = /[ةيكٱ]/g;
 const PERSIAN_ONLY_RE = /[پچژگ]/g;
 

@@ -14,6 +14,10 @@
  *  گزارش جامع تحلیل و نتیجه‌گیری می‌شود؛ سوختش «آرشیو روزانهٔ رویدادها» است (state.dailyPool —
  *  خبر + توییت، در همهٔ حالت‌ها) و هر تحلیل با خلاصهٔ تاریخ‌دار روزهای قبل ذخیره می‌شود
  *  (state.nightlyAnalyses — حافظهٔ پایدار ۶۰ روز که با state در ریپو کامیت می‌شود تا هرگز ریست نشود))
+ * (اصلاح ۲۵ دسامبر ۲۰۲۶ — اخبار ده‌دقیقه‌ای تصویری بازگشت: کاربر: «من نگفته بودم اخبار ده دقیقه
+ *  ای عکسدار رو حذف کنی!!!!» — حذفِ ۲۳ دسامبر اشتباه فهمیده شد؛ «کلا بسته خبری رو حذف کن» یعنی
+ *  بستهٔ متنی/کهنه (سحرگاهی ۰۵:۳۰ + تحلیل متنی ژئو ۲۲:۰۰)؛ خبر هر ۱۰ دقیقه تصویری می‌ماند و
+ *  جمع‌بندی یک‌صفحه‌ای ۲۲:۰۰ هم‌زمان زنده است)
  * (به‌روزرسانی ۱۳ نوامبر ۲۰۲۶ — بخش مجزای رصد کانال‌های چپ و راست (bot/geo.ts + bot/geo-channels.json):
  *  کانال‌های ایتا/تلگرام واکشی و تجمیع و اعتبارسنجی چندمنبعی می‌شوند و «تحلیل جامع» با مقایسهٔ
  *  روایت دو طیف ارسال و در state.geoAnalyses ذخیره می‌شود. ۳ دسامبر: اسلات‌های ۰۹ صبحگاهی /
@@ -111,13 +115,15 @@ import {
   type SourceHealth,
   type AdminHealth,
 } from './admin-alerts';
-import { buildBundleChunks, tweetDisplayBody, type BundleItem } from './bundle';
-import { intakeVerdict, filterNewsIntake, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
-import { type JuryCache } from './importance-jury';
+import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
+import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
+import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
 import { cutAtSentence, needsTranslationLang } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
+  HOURLY_CORPUS_MAX_ITEMS,
   mergeSimilarItems,
+  dropAlreadySent,
   isDuplicateText,
   bigramSimilarity,
   nearDuplicateFa,
@@ -7198,14 +7204,16 @@ async function main(): Promise<void> {
   if (bundleMode && !quietNow) await runSaleAlerts(state, summary);
   persistNow(); // خبرهای فوری/جنگ/فروش خودرو ارسال شدند — علامت‌ها بی‌درنگ ذخیره (ممیزی ۲۵ نوامبر)
 
-  // ── بستهٔ خبری حذف شد — خواستهٔ کاربر (۲۳ دسامبر ۲۰۲۶): «کلا بسته خبری رو حذف کن، بجاش
-  //    ساعت ده هر شب کل اخبارهای ارسالی اون روز رو در یک صفحه جمع بندی، یکپارچه و تحلیل کن
-  //    در قالب یه عکس». خبرها در طول روز فقط «آرشیو روزانه» (state.dailyPool) را پر می‌کنند و
-  //    انتشارشان تنها در جمع‌بندی یک‌صفحه‌ای ۲۲:۰۰ است (runNightlyAnalysis در ادامهٔ main).
-  //    میراث: خلاصهٔ سحرگاهی ۰۵:۳۰ و کارت‌های خبری دوره‌ای حذف شدند — هر دو «بستهٔ خبری»
-  //    بودند و ریشهٔ شکایت ۲۳ دسامبر همین بود: خبر «نزدیک شدن به شب چله» دو شب پس از شبِ
-  //    چله با وقفهٔ صف/اسلات منتشر می‌شد. خبر فوری جنگ/زلزله (breaking) و توییت‌های
-  //    کلیدواژه‌ای و اطلاعیه‌های فروش مستقل از این حذفاند و می‌مانند. ──
+  // ── بستهٔ خبری متنی/کهنه حذف ماند؛ اخبار ده‌دقیقه‌ای تصویری بازگشت (۲۵ دسامبر ۲۰۲۶) —
+  //    خواستهٔ ۲۳ دسامبر: «کلا بسته خبری رو حذف کن، بجاش ساعت ده هر شب کل اخبارهای ارسالی
+  //    اون روز رو در یک صفحه جمع بندی، یکپارچه و تحلیل کن در قالب یه عکس» + اصلاح ۲۵ دسامبر:
+  //    کاربر: «من نگفته بودم اخبار ده دقیقه ای عکسدار رو حذف کنی!!!!». پس:
+  //    • حذفِ ماندگار = خلاصهٔ سحرگاهی ۰۵:۳۰ و اسلات تحلیل متنی ژئو ۲۲:۰۰ (بستهٔ متنی/کهنه —
+  //      ریشهٔ شکایت: خبر «نزدیک شدن به شب چله» دو شب پس از شبِ چله با وقفهٔ صف منتشر می‌شد)؛
+  //    • بازگشت = اخبار ده‌دقیقه‌ای تصویری: عکس خود خبر + کپشن خلاصهٔ ۳خطی + کارت‌های تصویری
+  //      ۸ردیفی (خبر تازه، بلافاصله — TTL کهنگی خبر کهنه را هرس می‌کند)؛
+  //    • جمع‌بندی شبانهٔ یک‌صفحه‌ای تصویری ۲۲:۰۰ (runNightlyAnalysis) هم‌زمان زنده است.
+  //    خبر فوری جنگ/زلزله (breaking)، توییت‌های کلیدواژه‌ای و اطلاعیهٔ فروش مستقل‌اند. ──
   if (bundleMode) {
 
     // ── توییت‌های ماندهٔ شب (ممیزی ۵ دسامبر) — تنها مصرف‌کنندهٔ tweetQueue خلاصهٔ سحرگاهی بود؛
@@ -7244,21 +7252,507 @@ async function main(): Promise<void> {
       }
     }
 
-    // ── درین صف انتشار بدون انتشار (۲۳ دسامبر) — «کلا بسته خبری رو حذف کن»: موارد صف
-    //    «مصرف» علامت می‌خورند (ضدتکرارِ واکشی منبع) و صف خالی می‌ماند؛ رویدادها از قبل در
-    //    آرشیو روزانه‌اند (خط لولهٔ دروازهٔ ورودی همین چرخه) و امشب ۲۲:۰۰ در جمع‌بندی
-    //    یک‌صفحه‌ای می‌آیند. هیچ موردی دوباره-صف نمی‌شود؛ هیچ خبری گم نمی‌شود. ──
-    if (queue.length > 0) {
-      for (const q of queue) {
-        for (const id of q.ids || []) sentIds.push(id);
-        for (const tk of q.titleKeys || []) sentTitles.push(tk);
-        for (const tt of q.titleTexts || []) sentTitleTexts.push(tt);
-        if (q.text) sentMsgTexts.push(normalizeTitle(q.text).slice(0, 160));
+    // ── اخبار ده‌دقیقه‌ای تصویری — بازگشت (۲۵ دسامبر ۲۰۲۶): کاربر: «من نگفته بودم اخبار
+    //    ده دقیقه ای عکسدار رو حذف کنی!!!!» — حذفِ ۲۳ دسامبرِ این مسیر اشتباه فهمیده شد؛
+    //    «کلا بسته خبری رو حذف کن» یعنی بستهٔ متنی/کهنه (خلاصهٔ سحرگاهی ۰۵:۳۰ و اسلات تحلیل
+    //    متنی ژئو ۲۲:۰۰ — حذف‌شده و حذفِ‌مانده). خبرِ تازه هر ۱۰ دقیقه با «عکس خود خبر +
+    //    کپشن خلاصهٔ ۳خطی» و کارت‌های تصویری ۸ردیفی می‌ماند؛ جمع‌بندی شبانهٔ یک‌صفحه‌ای ۲۲:۰۰
+    //    (runNightlyAnalysis در ادامهٔ main) هم‌زمان زنده است. ──
+    const pSlot = tehranParts(Date.now());
+    const periodMin = CFG.newsSlotMinutes;
+    // ── بستهٔ خبری — اسلات‌های زوج؛ «خبری از قلم نیفته»: صف تا ارسال موفق می‌ماند و
+    //  ضدتکرار معناییِ زمان جمع‌بندی، خبرِ هم‌مضمونِ ارسال‌شده‌های قبلی را از صف حذف می‌کند ──
+    // ── گیت زبان صف خبری (نقد سخت‌گیرانهٔ ۲۱ نوامبر) — خبرهای RSS از gateFa گذر کرده‌اند
+    //    اما پست‌های کانال‌های ژئو «خام» به صف می‌آیند و مسیر پشتیبانِ بی‌مدل متنشان را
+    //    عیناً می‌فرستاد (نشت عربی/انگلیسی خام به کانال فارسی). هم‌الگوی بستهٔ توییت:
+    //    غیرفارسی‌ها ترجمهٔ دسته‌ای می‌گیرند (سقف ۲۴ مورد در چرخه)؛ ترجمه‌نشده در صف
+    //    می‌مانند و اسلات بعد دوباره — نه متن خام، نه خبر گم‌شده. فقط وقتی اسلات «واقعاً»
+    //    فرا رسیده ترجمه می‌کنیم (ترجمهٔ بی‌ارسال، هر ۱۰ دقیقه تکرار نمی‌شود). ──
+    // ── هرس کهنگی صف انتشار (۱۰ دسامبر) — پیش از گیت: مورد کهنه‌تر از TTL هرگز منتشر
+    //    نمی‌شود (خبر ۲۰+ ساعته دیگر خبر نیست)؛ در آرشیو تحلیل می‌ماند. این هرس بودجهٔ
+    //    اسلات را برای خبر تازه آزاد می‌کند و سرریز سقف ۹۰۰ (splice) را بی‌کار می‌کند. ──
+    if (CFG.newsQueueTtlHours > 0) {
+      const prunedRes = pruneStaleBundleItems(queue, CFG.newsQueueTtlHours);
+      if (prunedRes.dropped > 0) {
+        queue.length = 0;
+        queue.push(...prunedRes.kept);
+        persistNow(); // هرس کهنگی — بی‌درنگ ذخیره
+        console.log(`⌛ هرس صف انتشار: ${enToFaDigits(String(prunedRes.dropped))} مورد کهنه‌تر از ${enToFaDigits(String(CFG.newsQueueTtlHours))} ساعت صادقانه از صف حذف شد (در آرشیو تحلیل باقی‌اند؛ خبر تازه اولویت گرفت) — ${enToFaDigits(String(queue.length))} مورد تازه در صف`);
+        summary.queueStaleDropped = prunedRes.dropped;
       }
-      const drained = queue.length;
+    }
+    // ── گیت صفِ زنده (ممیزی ۲۶ نوامبر) — هر چرخه (نه فقط اسلات): موارد صفِ به‌جامانده
+    //    از پیش از این استقرار هم داوری می‌شوند؛ تبلیغ/بازنشر توییت/ناساز تاریخی/کم‌اهمیت
+    //    با دلیل حذف و دیگر برنمی‌گردند. پیش از محاسبهٔ newsGate می‌دود تا صفِ خالی‌شده
+    //    در همین چرخه «صف خالی» گزارش شود، نه هشدار گمراه‌کنندهٔ «ترجمه‌نشده». ──
+    // وزن‌های آموختهٔ بازخورد دکمه‌ای (۶ دسامبر) — هم‌الگوی گیت صف ژئو؛ پیش از پنجرهٔ
+    // یادگیری عین رفتار قبل است (بدون وزن، همان آستانه).
+    const learnedLive = buildLearnedWeights(state);
+    const effThresholdLive = learnedLive.active
+      ? Math.max(40, Math.min(70, CFG.newsImportanceThreshold + learnedLive.thresholdAdj))
+      : CFG.newsImportanceThreshold;
+    const liveGate = filterNewsIntake(queue, { threshold: effThresholdLive, minKeep: CFG.newsIntakeMinKeep, learned: { topics: learnedLive.topics }, iranFocus: isQuietHour(tehranParts(Date.now()).minutes, CFG.warNightStartHour, CFG.warNightEndHour) ? 'exempt-war-night' : true });
+    const liveDropped = queue.length - liveGate.kept.length;
+    if (liveDropped > 0) {
+      summary.intakeAdsDropped = (summary.intakeAdsDropped || 0) + liveGate.droppedAds.length;
+      summary.intakeTweetRelayDropped = (summary.intakeTweetRelayDropped || 0) + liveGate.droppedTweetRelay.length;
+      summary.intakeHistoryDropped = (summary.intakeHistoryDropped || 0) + liveGate.droppedHistory.length;
+      summary.intakeSportsDropped = (summary.intakeSportsDropped || 0) + liveGate.droppedSports.length;
+      summary.intakeOffTopicDropped = (summary.intakeOffTopicDropped || 0) + liveGate.droppedOffTopic.length;
+      summary.intakeLowImportanceDropped = (summary.intakeLowImportanceDropped || 0) + liveGate.droppedLowImportance.length;
+      console.log(`🛡 گیت صف خبری: ${enToFaDigits(String(liveDropped))} مورد صف حذف شد (تبلیغ ${enToFaDigits(String(liveGate.droppedAds.length))} / بازنشر توییت ${enToFaDigits(String(liveGate.droppedTweetRelay.length))} / ناساز تاریخی ${enToFaDigits(String(liveGate.droppedHistory.length))} / ورزشی ${enToFaDigits(String(liveGate.droppedSports.length))} / غیرمرتبط با ایران ${enToFaDigits(String(liveGate.droppedOffTopic.length))} / کم‌اهمیت ${enToFaDigits(String(liveGate.droppedLowImportance.length))})`);
       queue.length = 0;
-      persistNow(); // مصرف صف — بی‌درنگ ذخیره
-      console.log(`🗑 بستهٔ خبری حذف شد — ${enToFaDigits(String(drained))} مورد صف «مصرف» علامت خورد؛ خبرهای امروز فقط در جمع‌بندی تصویری ۲۲:۰۰ می‌آیند (آرشیو روزانه: ${enToFaDigits(String((state.dailyPool || []).length))} رویداد)`);
+      queue.push(...liveGate.kept);
+      persistNow(); // پاک‌سازی صف — بی‌درنگ ذخیره
+    }
+    // ── سپر سقف روزانهٔ انتشار (ممیزی ۲۷ نوامبر — «حجم اخبارمون خیلی زیاده»): سومین سپر
+    //    پس از گیت اهمیت و سقف هر اسلات؛ شبانه‌روزِ تُند (تخلیهٔ انباشت) دیگر سیل نمی‌سازد.
+    //    مازاد صف «به‌تعویق» می‌ماند نه حذف — «خبری از قلم نمی‌افتد»؛ روز بعد می‌رسد. ──
+    const newsDayKey = pSlot.dateKey;
+    const newsDaySent = state.newsDay && state.newsDay.day === newsDayKey ? state.newsDay.sent : 0;
+    const dailyCapReached = newsDayCapReached(state.newsDay, newsDayKey, CFG.newsDailyMaxItems);
+    const newsSlotKey = dailyCapReached ? null : dueBundleSlotKey(Date.now(), 0, periodMin, state.lastNewsSlotKey, pSlot);
+    if (dailyCapReached) {
+      console.log(`📊 سقف روزانهٔ انتشار خبر (${enToFaDigits(String(CFG.newsDailyMaxItems))} مورد در روز تهران ${enToFaDigits(newsDayKey)}) پر است — ${enToFaDigits(String(queue.length))} مورد صف به اسلات‌های فردا به‌تعویق افتاد (حذف نمی‌شود)`);
+    }
+    // ممیزی ۵ دسامبر — ساعت سکوت در «زمانِ تصمیمِ ارسال» سنجیده می‌شود نه آغاز چرخه:
+    // چرخهٔ آغازشده در ۲۳:۵۰ که ۰۰:۰x به اینجا می‌رسد (چرخه‌ها ۷-۱۷ دقیقه‌اند) نباید بستهٔ
+    // عادی بفرستد؛ و برعکس، گیت قبلاً شب را در زنجیرهٔ ارسال نمی‌دید و هر ~۱۰ دقیقه با
+    // پیکرهٔ «۰ مورد» به زنجیرهٔ مدل می‌رفت (سوز AI تمامِ شب) و گاهی بستهٔ خالی/ساختگی می‌فرستاد.
+    const quietAtGate = isQuietHour(tehranParts(Date.now()).minutes, CFG.quietStartHour, CFG.quietEndHour);
+    const newsGate = Boolean(newsSlotKey) && !quietAtGate && queue.length > 0;
+    const items: HourlyItem[] = [];
+    const newsRetryQueue: BundleItem[] = [];
+    // ── سقف حجم بستهٔ خبری — خواستهٔ ۲۵ نوامبر + نیم ۲۶ نوامبر ──
+    // هر اسلات ≤ CFG.newsBundleMaxItems مورد (پیش‌فرض ۱۶ = ۲ کارت ۸ردیفی — ۲۴→۱۶ خواستهٔ
+    // ۲۶ نوامبر: «حجم اخبارمون خیلی زیاده»؛ گیت اهمیتِ ورودی شانهٔ اول است، این سپر دوم)؛
+    // مازاد به تعویق: به ابتدای صف برمی‌گردد و اسلات بعدی اول ارسال می‌شود — هیچ حذف بی‌صدا
+    // (اصل «خبری از قلم نمی‌افتد» دست‌نخورده، فقط ≤ یک دوره دیرتر). جنگ/ایران هرگز به تعویق نمی‌افتند.
+    // سپر انباشت: صف ≥ ۴۰۰ (از سقف سخت ۶۰۰) یعنی عقب‌افتادگی سنگین — سقف خاموش، تخلیهٔ کامل.
+    // ── ممیزی ۴ دسامبر (رفع بن‌بست زندهٔ تولید): «تخلیهٔ کامل» بدون سقف، تا ۶۰۰ مورد را به
+    //    یک اسلات می‌داد در حالی که پیکرهٔ تحلیل فقط ۷۲ مورد می‌خواند — زنجیرهٔ مدل خفه می‌شد
+    //    (aiFailed)، اسلات علامت نمی‌خورد، صف روی ۶۰۰ سقف سخت گیر می‌کرد و سرریزش با splice
+    //    بی‌صدا حذف می‌شد؛ و در صورت موفقیت مدل هم مابقیِ ناپوشیده با markMsg همهٔ mergedItems
+    //    «ارسال‌شده» علامت و با پاک‌سازیِ کل صف گم می‌شد. حالا maxDrain = ظرفیت واقعی پیکره
+    //    (HOURLY_CORPUS_MAX_ITEMS): هر اسلات ≤ ۷۲ مورد، مازاد به اسلات بعد (نیم‌ساعته) —
+    //    انباشت ۶۰۰تایی در ~۵ ساعت تخلیه می‌شود و هیچ چیزی بی‌صدا گم نمی‌شود. ──
+    const newsBudget = budgetQueueForBundle(queue, { maxItems: CFG.newsBundleMaxItems, isPriority: isPriorityRelated, backlogFlush: 400, maxDrain: HOURLY_CORPUS_MAX_ITEMS });
+    if (newsBudget.deferred.length > 0) {
+      console.log(`📊 سقف حجم بسته: ${enToFaDigits(String(newsBudget.send.length))} مورد این اسلات — ${enToFaDigits(String(newsBudget.deferred.length))} مورد به اسلات بعد به تعویق افتاد (خبری حذف نمی‌شود؛ جنگ/ایران همیشه همراهند)`);
+    }
+    if (newsGate) {
+      // ── گیت ۹ — داوری هوشمند اهمیت (خواستهٔ ۱۴ دسامبر ۲۰۲۶: «برای حذف اخبارهای
+      //    غیرمهم و کاهش انتشار اخبار بی اهمیت یه فکری کن» — bot/importance-jury.ts):
+      //    هشت گیت واژه‌محور مرزشان همین است که «خبر واژه‌مهم‌دارِ بی‌مضمون» (متن استانی
+      //    با یک «قیمت») از آستانهٔ ۵۵ می‌گذرد. اینجا مرز خاکستریِ ۵۵..۷۴ِ همین اسلات به
+      //    یک مدل متنیِ «رایگان» OpenRouter (همان نردبان متنِ اینفوگرافیک — بدون شارژ)
+      //    می‌رود: حکمِ بی‌اهمیت = حذف از انتشار؛ جنگ/ایران (≥۹۵) و چندمنبعی (تیک قطعی)
+      //    مصون‌اند؛ شکست/سکوت مدل = بدون حذف؛ بیش از ۶۰٪ حذف = حکم مردود؛ حکم‌ها ۱۲ ساعت
+      //    کش می‌شوند (خبر مانده در صف دوباره هزینهٔ مدل نمی‌دهد). حذف‌شده‌ها در آرشیو
+      //    تحلیل می‌مانند — داوری «انتشار» است نه «سوخت تحلیل». ──
+      const jpNow = tehranParts(Date.now());
+      const jDay = state.juryDay && state.juryDay.day === jpNow.dateKey ? state.juryDay : { day: jpNow.dateKey, calls: 0, quotaDead: false };
+      state.juryDay = jDay; // شمارندهٔ امروز — روز تازه صفر می‌شود
+      const juryBudgetLeft = (CFG.juryDailyBudget === 0 || jDay.calls < CFG.juryDailyBudget) && !jDay.quotaDead;
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && jDay.quotaDead) {
+        console.log('⚖️ داوری اهمیت: سهمیهٔ رایگان OpenRouter امروز تمام است — داوری تا فردا خاموش (فقط گیت‌های واژه‌ای/کش کار می‌کنند؛ سهم تحلیل ۲۲:۰۰ حفظ می‌شود)');
+      }
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && !juryBudgetLeft) {
+        console.log(`⚖️ داوری اهمیت: بودجهٔ روزانه (${enToFaDigits(String(CFG.juryDailyBudget))} فراخوان) تمام شده — این چرخه فقط گیت‌های واژه‌ای/کش کار می‌کنند؛ سهم تحلیل جامع ۲۲:۰۰ OpenRouter می‌ماند`);
+      }
+      if (CFG.importanceJury && !CFG.dryRun && newsBudget.send.length > 0 && juryBudgetLeft) {
+        const jury = await runImportanceJury(newsBudget.send, {
+          openRouterKey: CFG.openrouterKey,
+          detScoreOf: (t) => importanceScore(t, { topics: learnedLive.topics }),
+          // سپر چندمنبعی — ≥۲ منبع مستقل = تیک قطعیِ سامانه؛ حکمِ مدل هرگز بر آن نمی‌نشیند
+          isProtected: (q) => (((q as BundleItem).ids?.length) || 0) > 1,
+          cache: state.juryCache,
+          maxModels: CFG.importanceJuryMaxModels,
+        });
+        // فراخوان زندهٔ مدل = مصرف سهمیهٔ رایگان OpenRouter (کش مصرف نمی‌کند) — بودجه می‌سوزد
+        if (jury.model && jury.model !== 'cache') state.juryDay = { day: jDay.day, calls: jDay.calls + 1, quotaDead: false };
+        // ۴۲۹ِ همهٔ مدل‌ها = سهمیهٔ امروز تمام — داوری تا فردا خاموش (حفظ سهم تحلیل ۲۲:۰۰)
+        if (jury.quotaDead) state.juryDay = { day: jDay.day, calls: jDay.calls, quotaDead: true };
+        for (const { text, s } of jury.cacheUpdates) state.juryCache = juryCachePut(state.juryCache, text, s);
+        if (jury.dropped.length > 0) {
+          const droppedSet = new Set(jury.dropped);
+          const sendKept = newsBudget.send.filter((q) => !droppedSet.has(q));
+          const slotTotal = newsBudget.send.length;
+          newsBudget.send.length = 0;
+          newsBudget.send.push(...sendKept);
+          // صف انتشار هم پاک شود — موردِ بی‌اهمیت بازچرخه نمی‌شود و بودجهٔ اسلات‌های بعد
+          // برای خبر تازه آزاد می‌ماند (در آرشیو تحلیل همچنان هست؛ حذفِ نشر، حذفِ داده نیست)
+          const queueKept = queue.filter((q) => !droppedSet.has(q));
+          const queueDropped = queue.length - queueKept.length;
+          queue.length = 0;
+          queue.push(...queueKept);
+          persistNow(); // حذف داوری — بی‌درنگ ذخیره (هم‌الگوی گیت صف زنده)
+          summary.intakeJuryDropped = jury.dropped.length;
+          console.log(`⚖️ داوری هوشمند اهمیت: ${enToFaDigits(String(jury.dropped.length))} از ${enToFaDigits(String(slotTotal))} مورد این اسلات بی‌اهمیت تشخیص و از انتشار حذف شد${queueDropped > 0 ? ` — ${enToFaDigits(String(queueDropped))} مورد از صف انتشار خارج شد` : ''} (در آرشیو تحلیل باقی می‌مانند؛ جنگ/ایران و چندمنبعی مصون بودند)${jury.model && jury.model !== 'cache' ? ` — داوری: ${jury.model}` : ''}`);
+        }
+        if (newsBudget.send.length === 0) {
+          // همهٔ موارد اسلات بی‌اهمیت بود — سکوتِ آگاهانه (نه شکست): اسلات انجام می‌شود و
+          // خبرِ تازهٔ اسلات بعدی می‌آید؛ درسِ ۱۳ دسامبر («اخبار بعد از صبح متوقف شدند») —
+          // سکوت عمدی هرگز نباید چرخه‌ها را لال کند.
+          state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
+          persistNow();
+          console.log(`⚖️ اسلات بستهٔ خبری ${newsSlotKey} پس از داوری اهمیت سکوت کرد — همهٔ موارد این بازه بی‌اهمیت بودند و از انتشار حذف شدند (در آرشیو تحلیل می‌مانند؛ خبر تازه اسلات بعدی می‌آید)`);
+        }
+      }
+      const foreignQ: Array<{ q: BundleItem; text: string }> = [];
+      for (const q of newsBudget.send) {
+        const text = q.text.replace(/\n?🖼 عکس خود خبر: \S+/g, '').replace(/^✅$|^⚠️$/gm, '').trim();
+        if (needsTranslation(text)) { foreignQ.push({ q, text }); continue; }
+        items.push({
+          id: q.ids?.[0] || `${q.queuedAt}|${(q.source || q.text.slice(0, 40)).trim()}`,
+          source: (q.source || '').trim(),
+          text,
+          // برچسب دستهٔ خبری — به پیکرهٔ تحلیل می‌رود تا مدل محوربندی درست کند (۱۵ نوامبر)
+          cat: q.cat ? (catTitles.get(q.cat) || undefined) : undefined,
+          // عکس خود خبر — مسیر عکس+کپشن (خواستهٔ ۳ دسامبر ۲۰۲۶)
+          ...(q.imageUrl ? { imageUrl: q.imageUrl } : {}),
+          at: q.queuedAt,
+        });
+      }
+      if (foreignQ.length > 0) {
+        const batch = foreignQ.slice(0, 24); // سقف توان ترجمهٔ هر چرخه — مازاد به اسلات بعد
+        const res = await summarizeBatchFa(batch.map((f) => f.text), { maxPerItem: 900 });
+        let trN = 0;
+        res.fa.forEach((fa, j) => {
+          if (!fa) return;
+          trN++;
+          const b = batch[j]!;
+          items.push({
+            id: b.q.ids?.[0] || `${b.q.queuedAt}|${(b.q.source || 'منبع ناشناس').trim()}`,
+            source: (b.q.source || '').trim(),
+            text: fa,
+            cat: b.q.cat ? (catTitles.get(b.q.cat) || undefined) : undefined,
+            ...(b.q.imageUrl ? { imageUrl: b.q.imageUrl } : {}),
+            at: b.q.queuedAt,
+          });
+        });
+        summary.translated += trN;
+        for (let fi = 0; fi < foreignQ.length; fi++) {
+          const fa = fi < batch.length ? res.fa[fi] : '';
+          if (!fa) newsRetryQueue.push(foreignQ[fi]!.q); // ترجمه‌نشده — در صف می‌ماند
+        }
+        const stuck = foreignQ.length - trN;
+        if (stuck > 0) {
+          summary.skippedUntranslated = (summary.skippedUntranslated || 0) + stuck;
+          console.warn(`⚠️ ${enToFaDigits(String(stuck))} مورد غیرفارسیِ صف ترجمه نشد — در صف می‌مانند و چرخهٔ بعد دوباره (هیچ خام‌ارسالی)`);
+        }
+      }
+    }
+    if (newsGate && items.length === 0) {
+      if (newsBudget.send.length === 0) {
+        // داوری هوشمند اهمیت (۱۴ دسامبر) همهٔ موارد اسلات را بی‌اهمیت گفت و اسلات را ساکت کرد —
+        // بالاتر لاگ شد و اسلات علامت خورد؛ اینجا فقط گارد است تا هشدارِ گمراه‌کنندهٔ «ترجمه‌نشده» نیاید
+      } else {
+        console.warn(`⚠️ اسلات بستهٔ خبری ${newsSlotKey}: صف ${enToFaDigits(String(queue.length))} مورد دارد اما همهٔ غیرفارسیِ هنوز-ترجمه‌نشده‌اند — اسلات علامت نمی‌خورد و چرخهٔ بعد دوباره تلاش می‌کند (هیچ خام‌ارسالی/بستهٔ خالی)`);
+      }
+    } else if (newsGate && !overBudget() && newsBudget.send.length > 0) {
+      // (ممیزی ۵ دسامبر) شاخهٔ ارسال فقط با newsGate — قبلاً فقط «اسلات + صف + بودجه» بود و
+      // ساعت سکوت را دور می‌زد: شب‌ها پیکرهٔ خالی به زنجیرهٔ مدل می‌رفت و بستهٔ عادی ارسال می‌شد.
+      // رویدادهای بازه — ضدتکرار معنایی با تاریخچهٔ ارسال‌شده‌ها (خواستهٔ ۱۲ نوامبر) +
+      // تجمیع مشابه‌ها + شمار منابع مستقل (تیک اعتبارسنجی قطعی از دادهٔ سامانه، نه حدس مدل)
+      // ضدتکرار با تاریخچه + علامت‌های همین چرخه (بستهٔ توییت همین چرخه ممکن است پیش از این
+      // اسلات اجرا شده باشد) — قبلاً فقط state پیشین دیده می‌شد
+      const sentMsgSets = Object.keys(state.sentMsgTexts).map((t) => tokensOf(t));
+      const dedup = dropAlreadySent(items, [...titleSets, ...sentMsgSets]);
+      // ── لایهٔ دوگرامی ضدتکرار (۱۰ دسامبر چهارمای: «فیلتر محکم بزار که اخبار تکراری حتی با
+      //    تغییر چندین کلمه اما محتوی یکسان فقط یه بار منتشر بشن») — مقایسهٔ متنِ خام هر مورد
+      //    با متنِ خام ارسال‌شده‌های ۳۶ ساعت اخیر (sentMsgTexts + sentTitleTexts): دوگرامِ
+      //    جفت‌واژه‌های مجاور، بازنویسیِ کمی‌تغییر را می‌گیرد که ژاکاردِ توکن‌هایش زیر آستانه است. ──
+      const rawSentTexts = [...Object.keys(state.sentMsgTexts), ...Object.keys(state.sentTitleTexts)];
+      const kept2: typeof dedup.kept = [];
+      let rawDupDropped = 0;
+      for (const it of dedup.kept) {
+        const dup = rawSentTexts.some((s) => nearDuplicateFa(it.text, s, { jaccard: 0.55 }));
+        if (dup) rawDupDropped++;
+        else kept2.push(it);
+      }
+      if (rawDupDropped > 0) console.log(`🛡 ضدتکرار دوگرامی: ${enToFaDigits(String(rawDupDropped))} مورد با محتویِ یکسانِ کمی‌تغییر (تغییر چند واژه) حذف شد (خواستهٔ ۱۰ دسامبر)`);
+      const mergedItems = mergeSimilarItems(kept2);
+      // ── موتور حقیقت‌سنجی ارجاع‌ها (خواستهٔ ۲۶ نوامبر: «اگر زده به نقل از بلومبرگ، برنامه بره
+      //    سایت بلومبرگ رو چک کنه اگر درست بود همون خبر از خبرگزاری اصلی رو بفرسته»):
+      //    موردِ تک‌منبعیِ دارای ارجاع به رسانهٔ مرجع → جست‌وجوی خبری وب؛ یافتهٔ هم‌موضوع
+      //    (تطبیق چندسیگنالی attributionMatch: عدد مشترک / ≥۲ نام لاتین مشترک / ژاکارد)
+      //    = تأیید → برچسب منبع = رسانهٔ اصلی («همون خبر از خبرگزاری اصلی»)
+      //    + تیک قطعی (تأیید وب ≥ دو منبع مستقل)؛ نتیجه‌ای نیامد = همین موردِ تک‌منبعی
+      //    می‌ماند (شکست شبکه ≠ خبر ساختگی — هیچ خبر واقعی حذف نمی‌شود؛ قانون آهنین).
+      //    سقف CFG.attributionVerifyMax بررسی در هر اسلات (بودجهٔ شبکه/زمان چرخه). ──
+      if (CFG.attributionVerifyMax > 0 && !CFG.dryRun) {
+        let attrChecks = 0;
+        for (const m of mergedItems) {
+          if (attrChecks >= CFG.attributionVerifyMax) break;
+          const attr = attributionOf(m.text);
+          if (!attr || m.sources.length > 1) continue; // چندمنبعی از پیش معتبر است؛ تک‌منبعیِ بی‌ارجاع موضوع ندارد
+          attrChecks++;
+          const q = trimFa(m.text, 90);
+          const found = await searchWeb(`${attr.outletEn} ${q}`).catch((e: unknown) => {
+            // ممیزی ۲۷ نوامبر — شکست شبکه هرگز بی‌صدا نیست (و هیچ دادهٔ ساختگی هم نمی‌سازد)
+            console.warn(`⚠️ حقیقت‌سنجی ارجاع — جست‌وجوی وب خطا داد: ${e instanceof Error ? e.message : 'خطای ناشناخته'}`);
+            return [] as WebEvidence[];
+          });
+          const hit = found.find((f) => attributionMatch(f.title, m.text));
+          if (hit) {
+            // ممیزی ۲۷ نوامبر — «همون خبر از خبرگزاری اصلی» یعنی برچسب منبع = رسانهٔ اصلی؛
+            // اما تیک قطعی (✅ = ≥۲ منبع مستقل) از یک هیتِ وب داده نمی‌شود — تطبیقِ چندسیگنالیِ
+            // سخت‌گیرانه (عدد ≥۳رقمی / ≥۲ نام لاتین / ژاکارد+سیگنال) دیگر تصادفیِ کامل را
+            // تأیید نمی‌کند و تک‌هیتِ بینگ ≠ دو منبع مستقل.
+            m.source = attr.outlet;
+            m.sources = [attr.outlet];
+            summary.attributionVerified = (summary.attributionVerified || 0) + 1;
+          }
+          await sleep(400);
+        }
+        if (summary.attributionVerified) {
+          console.log(`🔎 حقیقت‌سنجی ارجاع‌ها: ${enToFaDigits(String(summary.attributionVerified))} مورد «به نقل از رسانهٔ مرجع» با وب تأیید و به رسانهٔ اصلی نسبت داده شد (${enToFaDigits(String(attrChecks))} بررسی)`);
+        }
+      }
+      const history = Array.isArray(state.hourlyAnalyses) ? state.hourlyAnalyses : [];
+      const userMsg = [
+        'تحلیل‌های ساعات پیشین (تازه‌ترین اول — برای پیوستگی روایت بخوانید):',
+        buildHistoryBlock(history),
+        '',
+        `رویدادهای این بازه (${enToFaDigits(String(mergedItems.length))} مورد پس از ضدتکرار و تجمیع اولیهٔ سامانه):`,
+        buildHourlyCorpus(mergedItems),
+      ].join('\n');
+      const t0 = Date.now();
+      // ضدحلقهٔ تکرار — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ («الآن یه پیام اومده اینطوری!!! اینجوری دیگه نیاد»)
+      const hourlySources = mergedItems.map((m) => m.sources[0] || '');
+      const sanitizeHourlyCandidate = (content: string | undefined | null): { text: string | null; loop: boolean } => {
+        // ممیزی ۵ دسامبر — کفِ اعتبارسنجی با شمار رویداد مقیاس می‌شود (بستهٔ تک‌موردیِ ~۱۱۰نویسه‌ای
+        // با کفِ ثابت ۲۰۰ هرگز رد نمی‌آمد → گرسنگی + فراخوانِ تکراریِ زنجیرهٔ مدل هر ~۱۰ دقیقه)
+        const v = validateHourlyText(content, 9000, Math.max(1, mergedItems.length));
+        if (!v) return { text: null, loop: false };
+        const s = sanitizeDigestRepetition(v, { sources: hourlySources });
+        return { text: s.text || null, loop: s.loop };
+      };
+      let r = await chainCall(getHourlyPrompt(), userMsg, { maxTokens: 8000 });
+      let cand = r.ok ? sanitizeHourlyCandidate(r.content) : { text: null, loop: false };
+      let aiText = cand.text;
+      // پاسخ نامعتبر یا با حلقهٔ تکرار از یک تأمین‌کننده → تلاش از تأمین‌کنندهٔ بعدی زنجیره؛
+      // پیش‌تر چنین پاسخی «موفق» شمرده می‌شد و بسته بدون تحلیل هوشمند به مسیر خام می‌افتاد
+      if (r.ok && (!aiText || cand.loop) && r.providerId) {
+        console.log(cand.loop
+          ? `حلقهٔ تکرار در خروجی ${r.providerId} شناسایی شد — تلاش از تأمین‌کنندهٔ بعدی زنجیره (خواستهٔ ۲۰ نوامبر: «اینجوری دیگه نیاد»)`
+          : `متن ${r.providerId} اعتبارسنجی نشد — تلاش از تأمین‌کنندهٔ بعدی زنجیره`);
+        const r2 = await chainCall(getHourlyPrompt(), userMsg, { maxTokens: 8000, skipIds: [r.providerId] });
+        const cand2 = r2.ok ? sanitizeHourlyCandidate(r2.content) : { text: null, loop: false };
+        if (cand2.text) { r = r2; cand = cand2; aiText = cand2.text; }
+        else if (aiText) console.log('تأمین‌کنندهٔ دوم هم متن معتبر نداد — نسخهٔ پاک‌شدهٔ تأمین‌کنندهٔ نخست (بدون تکرار) ارسال می‌شود');
+      }
+      summary.hourlyProvider = r.providerId;
+      // ── قفل تیک به جملهٔ منبع — مقایسهٔ اجباری خروجی/منبع (رفع ریشه‌ای ⑨؛ خواستهٔ ۱۵ نوامبر) ──
+      // تیک ✅ مدل در هیچ حالتی زنده نمی‌ماند؛ هر مورد با خوشهٔ منبع تطبیق می‌شود؛ مورد بی‌خاستگاه
+      // یا با عدد بیگانه حذف می‌شود (هالوسینیشن — نمونهٔ ۱۴ نوامبر)؛ تیک نهایی فقط از دادهٔ
+      // «≥۲ منبع مستقل» همان خوشه می‌آید. همهٔ موارد حذف شوند → مسیر خام صادقانه (بدون تحلیل).
+      let grounded: GroundResult | null = null;
+      if (aiText) {
+        grounded = groundAiBundle(aiText, mergedItems);
+        if (!grounded.text) {
+          console.warn(`⚠️ مقایسهٔ اجباری با منبع: هر ${enToFaDigits(String(grounded.total))} مورد خروجی بی‌خاستگاه بود — مسیر خام صادقانه؛ نمونه: ${grounded.droppedSamples.join(' | ')}`);
+          summary.groundDropped = grounded.dropped;
+          aiText = null;
+          grounded = null;
+        } else {
+          aiText = grounded.text;
+          if (grounded.dropped > 0) {
+            summary.groundDropped = grounded.dropped;
+            console.warn(`🛡 قفل تیک به منبع: ${grounded.dropped} مورد از ${grounded.total} حذف شد (بی‌خاستگاه/عدد بیگانه) — نمونه: ${grounded.droppedSamples.join(' | ')}`);
+          }
+        }
+      }
+      console.log(`بستهٔ بازه‌ای هوشمند: ${aiText ? 'موفق' : 'ناموفق'} — ${((Date.now() - t0) / 1000).toFixed(1)}s${r.ok && !aiText ? ' (متن مدل اعتبارسنجی نشد — اسلات می‌ماند و چرخهٔ بعد دوباره؛ هیچ خام‌ارسالی)' : ''}${grounded ? ` — تطبیق منبع: ${grounded.kept}/${grounded.total} نگه داشته، ${grounded.ticked} تیک قطعی` : ''}`);
+      // ── بستهٔ تصویری ۳۰دقیقه‌ای (خواستهٔ ۳ دسامبر ۲۰۲۶): «اخبار دسته‌ای و باهم و به شکل
+      //    عکسی … هر خبری از منابع میاد که شامل همون کلیدواژه‌هاست رو خلاصه ۳خطی کنی با
+      //    هوش مصنوعی … با عکس اون خبر منتشر کنی» — دو مسیر، هر دو تصویری:
+      //    (۱) خبرِ دارای عکس خودِ منبع → همان عکس + کپشنِ خلاصهٔ ۳خطی و منبع و تیک؛
+      //    (۲) بی‌عکس‌ها → کارت خبری ۸ردیفی (سرمه‌ای) با همان خلاصه‌ها.
+      //    هیچ بست متنی، هیچ کارت بنفش «متن کامل»، هیچ خبر خام — شکست مدل = صف می‌ماند و
+      //    چرخهٔ بعدِ همین اسلات دوباره (خواستهٔ ۳ دسامبر: بازنشر عینا حذف؛ هیچ کلیدواژه‌ای گم نمی‌شود).
+      //    سپر «…» (۳ دسامبر): خلاصهٔ مدل باید در ۳ خطِ ۵۶نویسه‌ای جا شود؛ جا نشد → بلندترین
+      //    جملهٔ کامل جاشونده؛ نبود → ۳ خط اول + «…» (آخرین سپر — خبرِ کلیدواژه‌دار هرگز حذف نمی‌شود). ──
+      let ok = false;
+      let newsCardSent = false;
+      let newsCardsCount = 0;
+      let newsPhotosSent = 0;
+      const deliveredIdx = new Set<number>(); // اندیس‌های mergedItems واقعاً تحویل‌شده (ممیزی ۵ دسامبر)
+      if (!grounded || grounded.items.length === 0) {
+        // مدل موردی نساخت یا اعتبارسنجی نشد — اسلات علامت نمی‌خورد؛ صف همان‌جا می‌ماند
+        console.warn(`⚠️ بستهٔ ${newsSlotKey}: مدل خلاصهٔ موردی معتبر نساخت — اسلات می‌ماند و چرخهٔ بعد دوباره (هیچ خام‌ارسالی؛ ${enToFaDigits(String(mergedItems.length))} رویداد صف)`);
+      } else {
+        // تفکیک عکس‌دار/بی‌عکس — عکس از خوشهٔ منبعِ همان مورد (matchIdx → mergedItems)
+        const photoQueue: Array<{ text: string; tick: boolean; source: string; imageUrl: string; matchIdx: number }> = [];
+        const cardRaw: Array<{ text: string; tick: boolean; source: string; matchIdx: number }> = [];
+        for (const g of grounded.items) {
+          const img = mergedItems[g.matchIdx]?.imageUrl;
+          if (img) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: img, matchIdx: g.matchIdx });
+          else cardRaw.push({ text: g.text.trim(), tick: g.tick, source: g.source, matchIdx: g.matchIdx });
+        }
+        // ── تحویلِ مورد-به‌مورد (ممیزی ۵ دسامبر): قبلاً «یک عکسِ موفق» کل اسلات را ok می‌کرد و
+        //    شکست رندر کارت‌ها همهٔ ردیف‌های کارتی را «ارسال‌شده» علامت و پاک می‌کرد — با
+        //    لاگِ دروغینِ «اسلات می‌ماند». حالا فقط مواردِ واقعاً تحویل‌شده علامت می‌خورند؛
+        //    نرسیده‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خبری گم نمی‌شود). ──
+        // ── (۱) عکس خود خبر + کپشن خلاصهٔ ۳خطی — «با عکس اون خبر منتشر کنی» ──
+        // ۱۰ دسامبر (اولای کاربر: «تمامی اخباری که منبع داخلی دارند، نقل منبعشون رو حذف کن») —
+        // کپشنِ خبرِ داخلی بدون خطِ منبع؛ خبرِ خارجی/مخلوط همان «منبع: خلاصه» را دارد.
+        for (const ph of photoQueue) {
+          if (CFG.dryRun) break;
+          const srcLine = isDomesticSourceName(ph.source) ? '' : `${ph.tick ? '✅ ' : ''}<b>${esc(ph.source)}</b>\n\n`;
+          const cap = `${srcLine}${esc(ph.text.slice(0, 880))}`.slice(0, 1024);
+          let phOk = false;
+          for (const t of CFG.targets) {
+            const r2 = await sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap);
+            if (r2.ok) phOk = true;
+            else console.error(`❌ ارسال عکس خود خبر به ${t} ناموفق: ${r2.error} — مورد به کارت خبری می‌رود (هیچ خبری گم نمی‌شود)`);
+          }
+          if (phOk) await mirrorEitaaPhotoUrl(ph.imageUrl, cap); // آینهٔ ایتا
+          if (phOk) {
+            ok = true;
+            newsPhotosSent++;
+            deliveredIdx.add(ph.matchIdx);
+            persistNow(); // عکس ارسال‌شده = مصرف‌شده (ممیزی ۲۵ نوامبر)
+          } else {
+            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفق — کارت می‌گیردش
+          }
+          await sleep(700);
+        }
+        if (newsPhotosSent > 0) console.log(`🖼 عکس خودِ ${enToFaDigits(String(newsPhotosSent))} خبر با کپشن خلاصهٔ ۳خطی ارسال شد (بلافاصله)`);
+        // ── (۲) کارت خبری — بی‌عکس‌ها و عکس‌ناموفق‌ها؛ ۸ ردیف هر کارت (خواستهٔ ۲۵ نوامبر) ──
+        if (cardRaw.length > 0 && !CFG.dryRun) {
+          // سپر ۳خطی — جاشونده در ۳ خط؛ جا نشد → بلندترین جملهٔ کامل؛ نبود → ۳ خط + «…»
+          // ۱۰ دسامبر (اولای کاربر) — ردیفِ خبرِ داخلی در کارت هم بدون منبع (بدون خط «منبع: …»)
+          const fittedItems: Array<{ text: string; tick: boolean; source: string; crIdx: number }> = [];
+          let hardTrimmed = 0;
+          for (let cri = 0; cri < cardRaw.length; cri++) {
+            const it = cardRaw[cri]!;
+            const fitted = finalizeNewsCardText(it.text);
+            const srcShown = isDomesticSourceName(it.source) ? '' : it.source;
+            if (fitted !== null) { fittedItems.push({ ...it, text: fitted, source: srcShown, crIdx: cri }); continue; }
+            hardTrimmed++;
+            const lines = wrapFaFull(stripCardEmoji(it.text), MAX_CHARS_PER_LINE).slice(0, NEWS_MAX_LINES).join(' ').trim();
+            fittedItems.push({ ...it, text: lines.length < it.text.trim().length ? `${lines}…` : lines, source: srcShown, crIdx: cri });
+          }
+          if (hardTrimmed > 0) console.warn(`⚠️ سپر ۳خطی: ${enToFaDigits(String(hardTrimmed))} خلاصه از ۳ خط بلندتر بود — فشرده‌سازی اضطراری ۳خطی (حذف نمی‌شود؛ خواستهٔ ۳ دسامبر)`);
+          // دسته‌بندی + اولویت‌بندی (خواستهٔ ۱۹ نوامبر) — بنر دسته پیش از نخستین مورد هر دسته؛
+          // crIdx = ردگیریِ هر ردیف نصرف به cardRaw (ممیزی ۵ دسامبر — علامتِ مورد-به‌مورد)
+          const cardItems = groupByCategory(fittedItems, (it) => categorizeFa(it.text)).flatMap((sec) => sec.items.map((it) => ({ ...it, section: sec.label })));
+          const pCard = tehranParts(Date.now());
+          const cardDate = tripleDateOf(pCard.dateKey, 'Asia/Tehran', 'umalqura');
+          // صفحه‌بندی مربعی ارتفاع‌آگاه (خواستهٔ ۱۱ دسامبر: عکس داخل کادر پیش‌نمایش بی‌برص)
+          // — هر صفحه در ۱۰۸۰×۱۰۸۰ جا می‌شود؛ «هر صفحه چه ردیف‌هایی دارد» برای علامت‌گذاری معلوم می‌ماند.
+          const pageRows = paginateNewsItemsForSquare(cardItems, NEWS_CARD_MAX_PAGES);
+          const totalAll = mergedItems.length;
+          if (pageRows.length === 0) {
+            console.error(`❌ رندر کارت‌های بستهٔ خبری ناموفق — ${enToFaDigits(String(cardItems.length))} ردیف؛ ردیف‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خام‌ارسالی)`);
+          }
+          let shownRows = 0;
+          for (let pi = 0; pi < pageRows.length; pi++) {
+            const isLastPage = pi === pageRows.length - 1;
+            shownRows += pageRows[pi]!.length;
+            const shownThrough = Math.min(totalAll, shownRows);
+            const cardPage = await renderNewsCardPng({
+              date: cardDate,
+              items: pageRows[pi]!,
+              total: totalAll,
+              dropped: grounded.dropped,
+              part: { no: pi + 1, of: pageRows.length },
+              moreAfter: Math.max(0, totalAll - shownThrough),
+              moreLabel: isLastPage ? 'بلندتر در کارت‌های «متن کامل»' : 'دیگر در کارت‌های بعدی',
+            }).catch(() => null);
+            if (!cardPage) {
+              console.error(`❌ رندر کارت خبری ${enToFaDigits(String(pi + 1))} ناموفق — ردیف‌هایش در صف می‌مانند؛ چرخهٔ بعدِ همین اسلات دوباره`);
+              continue;
+            }
+            // فقط عکس — کپشن زیر عکس حذف (خواستهٔ ۱۹ نوامبر)
+            let pageAnyOk = false;
+            for (const t of CFG.targets) {
+              const s2 = await sendBalePhotoBytes(CFG.token, t, cardPage.png, `raadban-news-${pi + 1}.png`);
+              if (s2.ok) { newsCardSent = true; pageAnyOk = true; ok = true; }
+              else console.error(`❌ ارسال کارت خبری ${enToFaDigits(String(pi + 1))} به ${t}: ${s2.error}`);
+            }
+            if (pageAnyOk) await mirrorEitaaFile(cardPage.png, `raadban-news-${pi + 1}.png`); // آینهٔ ایتا
+            if (pageAnyOk) {
+              newsCardsCount++;
+              for (const row of pageRows[pi]!) if (typeof (row as { crIdx?: number }).crIdx === 'number') deliveredIdx.add(cardRaw[(row as { crIdx: number }).crIdx]!.matchIdx);
+              // ممیزی ۲۷ نوامبر + ۵ دسامبر — ذخیرهٔ بی‌درنگ پس از هر کارتِ ارسال‌شده (کارت ارسال‌شده = مصرف‌شده)
+              persistNow();
+            }
+            await sleep(700);
+          }
+        }
+      }
+      if (ok) {
+        // ── علامتِ فقطِ تحویل‌شده‌ها (ممیزی ۵ دسامبر): مواردِ بی‌خاستگاه (grounding) و کارت‌های
+        //    ناموفق دیگر «ارسال‌شده» علامت نمی‌خورند — در صف می‌مانند و چرخهٔ بعدِ همین اسلات
+        //    دوباره (ضدتکرارِ معنایی مبنای «ارسال‌شده‌های واقعی» را می‌سنجد، پس بی‌دوباره‌ارسالی). ──
+        const groundedItemsCount = grounded?.items.length ?? 0;
+        const deliveredMerged = mergedItems.filter((_, mi) => deliveredIdx.has(mi));
+        if (deliveredIdx.size > 0 && deliveredIdx.size < groundedItemsCount) {
+          console.log(`📦 تحویل جزئی — ${enToFaDigits(String(deliveredIdx.size))} از ${enToFaDigits(String(groundedItemsCount))} مورد این اسلات رفت؛ بقیه در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره`);
+        }
+        const deliveredFirstIds = new Set(deliveredMerged.map((m) => m.id));
+        summary.bundleSent = true;
+        summary.bundleItems = Math.max(0, queue.length - deliveredFirstIds.size);
+        console.log(`🕒 بستهٔ خبری ۳۰دقیقه‌ای ارسال شد (اسلات ${newsSlotKey}) — ${queue.length} مورد صف (پس از ضدتکرار و تجمیع: ${mergedItems.length})${newsBudget.deferred.length > 0 ? ` — ${enToFaDigits(String(newsBudget.deferred.length))} مورد به اسلات بعد به تعویق (سقف حجم)` : ''} — ${newsPhotosSent > 0 ? `${enToFaDigits(String(newsPhotosSent))} عکس خودِ خبر + ` : ''}${newsCardsCount > 0 ? `${enToFaDigits(String(newsCardsCount))} کارت تصویری` : 'بدون کارت (همه با عکس خود خبر)'}${summary.groundDropped ? ` — ${summary.groundDropped} مورد بی‌خاستگاه حذف` : ''}`);
+        // ذخیرهٔ تحلیل برای حافظهٔ تاریخچهٔ چرخه‌های بعد — state در شاخهٔ bot-state کامیت می‌شود (پس از ری‌استارت هم می‌ماند)
+        if (aiText) {
+          state.hourlyAnalyses = appendAnalysis(history, {
+            hourKey: newsSlotKey!, // newsGate تضمین می‌کند اسلات نرسیده (غیر null)
+            at: new Date().toISOString(),
+            text: aiText,
+            provider: r.providerId,
+            items: mergedItems.length,
+          });
+        }
+        // علامت متن‌های واقعاً ارسال‌شده — ضدتکرار معناییِ چرخه‌های بعد فقط با «ارسال‌شده‌های
+        // واقعی» بسنجد نه با آیتم‌های صف (اشکال خودحذفی ۱۲ نوامبر)
+        if (aiText && deliveredIdx.size > 0) markMsg(aiText);
+        for (const m of deliveredMerged) markMsg(m.text);
+        // ── ۱۱ دسامبر (چهارمای — نمونهٔ سرمای آذربایجان‌غربی): خلاصهٔ سه‌خطیِ «واقعاً
+        //    دیده‌شده» هم ثبت شود. تا پیش از این فقط متن خام صف علامت می‌خورد؛ اگر همان
+        //    رویداد با بازنویسیِ منبع دوباره وارد صف شود (متن خامِ کمی‌تغییر)، مقایسهٔ
+        //    خام-با-خام می‌گذراند و مدل دوباره همان رویداد را خلاصه می‌کرد → تکراریِ
+        //    دیده‌شده در کانال. خلاصهٔ مدل هم سیگنال دیدور است (خام + خلاصه = دو شانس). ──
+        if (grounded) {
+          for (const g of grounded.items) {
+            if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text);
+          }
+        }
+        // صفِ صادقانه: فقط ردیف‌های تحویل‌شده حذف؛ نرسیده‌ها (کارت ناموفق/بی‌خاستگاه/عکس‌ناموفق)
+        // می‌مانند و اسلات بعد دوباره — ضدتکرار معناییِ زمان جمع‌بندی تکراری‌ها را می‌گیرد
+        const keptQueue = queue.filter((q) => {
+          const id = q.ids?.[0];
+          return !(id && deliveredFirstIds.has(id));
+        });
+        queue.length = 0;
+        for (const k of keptQueue) queue.push(k);
+        // غیرفارسی‌های بی‌ترجمه به صف برمی‌گردند — اسلات بعد دوباره ترجمه/ارسال (نقد ۲۱ نوامبر)
+        for (const r of newsRetryQueue) queue.push(r);
+        // به‌تعویق‌افتاده‌های سقف حجم — ابتدای صف اسلات بعد (خبری حذف نمی‌شود؛ فقط ≤ یک دوره دیرتر)
+        for (const d of newsBudget.deferred) queue.push(d);
+        // شمارندهٔ سقف روزانهٔ انتشار (ممیزی ۲۷ نوامبر + ۵ دسامبر) — فقط مواردِ «واقعاً منتشرشده»
+        state.newsDay = { day: newsDayKey, sent: Math.min(CFG.newsDailyMaxItems, newsDaySent + deliveredIdx.size) };
+        // اسلات فقط وقتی «تمام» می‌شود که همهٔ خطوط مدلِ قابلِ تحویل، تحویل شده باشند —
+        // تحویل جزئی یعنی چرخهٔ بعدِ همین اسلات ادامه می‌دهد (همان پنجرهٔ ۳۰دقیقه‌ای)
+        if (groundedItemsCount > 0 && deliveredIdx.size >= groundedItemsCount) state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
+        persistNow(); // بستهٔ خبری ارسال شد — علامت‌ها/اسلات بی‌درنگ ذخیره (ممیزی ۲۵ نوامبر)
+      } else {
+        console.warn('⚠️ ارسال بستهٔ خبری ناموفق — اسلات علامت نمی‌خورد تا چرخهٔ بعدِ همین اسلات دوباره تلاش کند (خبری از قلم نمی‌افتد)');
+      }
+    } else if (newsSlotKey && quietAtGate && queue.length > 0) {
+      // ساعت سکوت (۱ دسامبر) — اسلات شب ارسال نمی‌شود؛ صف می‌ماند و نخستین اسلات پس از
+      // ۰۶:۰۰ تحویل می‌دهد (خلاصهٔ سحرگاهی ۰۵:۳۰ با بستهٔ خبری حذف شد — ۲۳ دسامبر؛ اسلات
+      // علامت نمی‌خورد — خبرِ درصف‌مانده گم نمی‌شود)
+      console.log(`🌙 ساعت سکوت — بستهٔ خبری اسلات ${newsSlotKey} ارسال نمی‌شود؛ ${enToFaDigits(String(queue.length))} مورد صف تا نخستین اسلات پس از ۰۶:۰۰ می‌ماند`);
+    } else if (newsSlotKey && queue.length > 0) {
+      // مهلت چرخه تمام شده — اسلات علامت نمی‌خورد؛ چرخهٔ بعدِ همین اسلات دوباره می‌گیرد
+      console.warn(`⏱️ مهلت چرخه (${Math.round(CYCLE_BUDGET_MS / 60_000)} دقیقه) تمام شد — بستهٔ خبری اسلات ${newsSlotKey} به چرخهٔ بعد می‌ماند؛ state سالم ذخیره می‌شود (نقد ۲۱ نوامبر)`);
+    } else if (newsSlotKey && !quietNow) {
+      state.lastNewsSlotKey = newsSlotKey; // صف خالی — سکوت؛ خبرهای تازه در اسلات بعدی می‌آیند
+      console.log(`اسلات بستهٔ خبری ${newsSlotKey} — صف خالی بود، پیامی فرستاده نمی‌شود`);
     }
 
 

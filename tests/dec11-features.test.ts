@@ -113,6 +113,6 @@ describe('۱۱ دسامبر — تحلیل‌ها در قالب تصویری —
     // بستهٔ خبری حذف شد؛ ضدتکرارِ سامانه = مصرف روزانهٔ آرشیو (state.dailyPool = []) در
     // runNightlyAnalysis — خبر امروز فردا ۲۲:۰۰ دوباره پیکره نمی‌شود؛ حافظه شبانه جای متن خام را می‌گیرد
     expect(BOT_SRC).toContain('state.dailyPool = [];');
-    expect(BOT_SRC).not.toContain('if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text)');
+    expect(BOT_SRC).toContain('if (deliveredIdx.has(g.matchIdx) && g.text) markMsg(g.text)'); // بازگشت ۲۵ دسامبر — علامت خلاصهٔ دیده‌شده
   });
 });

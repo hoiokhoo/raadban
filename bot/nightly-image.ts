@@ -123,7 +123,9 @@ export function parseNightlySections(body: string): NightlyParsed {
     if (reachedFooter) continue;
     const t = (raw || '').trim();
     if (!t) continue;
-    if (current) current.lines.push(t);
+    // Narrowingِ TS برای متغیرِ محصورشده (کلاس شناخته‌شدهٔ TS) — خواندن با نوع اعلان‌شده
+    const cur: NightlySection | null = current;
+    if (cur) cur.lines.push(t);
     else stray.push(t);
   }
 

@@ -295,12 +295,13 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(src).not.toContain('flushSpecialNightQueue');
   });
 
-  test('بستهٔ خبری حذف شد (۲۳ دسامبر) — دیگر اسلات/گیت انتشار خبری وجود ندارد؛ صف بدون انتشار درین می‌شود', () => {
-    // خواستهٔ ۲۳ دسامبر: «کلا بسته خبری رو حذف کن، بجاش ساعت ده هر شب کل اخبارهای اون روز
-    // رو در یک صفحه جمع بندی، یکپارچه و تحلیل کن در قالب یه عکس»
-    expect(src).not.toContain('Boolean(newsSlotKey) && !quietAtGate && queue.length > 0');
-    expect(src).not.toContain('if (newsSlotKey &&');
-    expect(src).toContain('بستهٔ خبری حذف شد');
+  test('اخبار ده‌دقیقه‌ای تصویری بازگشت (۲۵ دسامبر) — اسلات/گیت انتشار خبری زنده؛ درین‌صف حذف', () => {
+    // اصلاح ۲۵ دسامبر: «من نگفته بودم اخبار ده دقیقه ای عکسدار رو حذف کنی!!!!» — حذفِ ماندگار
+    // فقط بستهٔ متنی/کهنه است (سحرگاهی ۰۵:۳۰ + تحلیل متنی ژئو ۲۲:۰۰)
+    expect(src).toContain('Boolean(newsSlotKey) && !quietAtGate && queue.length > 0');
+    expect(src).toContain('if (newsSlotKey &&');
+    expect(src).not.toContain('درین صف انتشار بدون انتشار');
+    expect(src).toContain('بستهٔ خبری متنی/کهنه حذف ماند'); // یادداشت اصلاح در bot.ts
     expect(src).toContain('if (bundleMode && !quietNow) await runSaleAlerts(state, summary);'); // اطلاعیهٔ فروش خودرو مستقل ماند
   });
 
@@ -329,7 +330,7 @@ describe('یکپارچگی خط لوله (ساختاری)', () => {
     expect(yml).toContain("QUIET_START_HOUR: '0'");
     expect(yml).toContain("QUIET_END_HOUR: '6'");
     expect(yml).not.toContain("DAWN_SUMMARY_HHMM: '"); // خلاصهٔ سحرگاهی با بستهٔ خبری حذف شد (۲۳ دسامبر)
-    expect(yml).not.toContain("NEWS_SLOT_MINUTES: '"); // اسلات انتشار خبر حذف — خبر فقط ۲۲:۰۰
+    expect(yml).toContain("NEWS_SLOT_MINUTES: '10'"); // بازگشت ۲۵ دسامبر — اخبار ده‌دقیقه‌ای تصویری
     expect(yml).toContain("NIGHTLY_HOURS: '22:00'"); // جمع‌بندی یک‌صفحه‌ای تصویری
     expect(yml).toContain("GEO_HOURS: 'none'"); // جمع‌آوری هرچرخه‌ای جایگزین اسلات تحلیل ژئو
   });

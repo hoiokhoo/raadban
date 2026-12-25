@@ -122,8 +122,8 @@ describe('خط لولهٔ توییت — کلیدواژه‌ای بلافاصل�
 
 describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خود خبر + خلاصهٔ ۳خطی (خواستهٔ ۳ دسامبر)', () => {
   test('دورهٔ اسلات ۱۰ دقیقه — تخلیهٔ صف هر ۱۰ دقیقه (خواستهٔ ۱۰ دسامبر؛ ۳۰دقیقه‌ایِ ۳ دسامبر بازطراحی شد)', () => {
-    expect(SRC).toContain('newsSlotMinutes'); // config خالص مانده (مرده) — انتشار حذف شد (۲۳ دسامبر)
-    expect(YML).not.toContain("NEWS_SLOT_MINUTES: '"); // «کلا بسته خبری رو حذف کن» — ۲۳ دسامبر (کامنتِ یادداشت می‌ماند)
+    expect(SRC).toContain('newsSlotMinutes'); // دورهٔ اسلات — زنده (بازگشت ۲۵ دسامبر)
+    expect(YML).toContain("NEWS_SLOT_MINUTES: '10'"); // بازگشت ۲۵ دسامبر — حذف ۲۳ دسامبر اشتباه بود
     expect(periodicSlotKey('2026-12-03', 10, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 29, 0, 30)).toBe('2026-12-03T00:00');
     expect(periodicSlotKey('2026-12-03', 31, 0, 30)).toBe('2026-12-03T00:30');
@@ -132,19 +132,19 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
     expect(periodicSlotKey('2026-12-03', 90, 0, 30)).toBe('2026-12-03T01:30');
   });
 
-  test('مسیر عکس خودِ خبر حذف شد (۲۳ دسامبر) — با بستهٔ خبری؛ جمع‌بندی ۲۲:۰۰ تنها انتشار خبری است', () => {
-    // «کلا بسته خبری رو حذف کن» — عکس خودِ خبر جزو آن بسته بود؛ توییتهای کلیدواژه‌ای/فوری
-    // و اطلاعیهٔ فروش (عکس‌دار) مستقل ماندند.
-    expect(SRC).not.toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
-    expect(SRC).not.toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
-    expect(SRC).toContain('renderNightlyImagePng('); // انتشار تصویری یک‌صفحه‌ای ۲۲:۰۰
+  test('مسیر عکس خودِ خبر بازگشت (۲۵ دسامبر) — «من نگفته بودم اخبار ده دقیقه ای عکسدار رو حذف کنی»', () => {
+    // عکس خودِ خبر + کپشن خلاصهٔ ۳خطی — مسیر اصلی اخبار ده‌دقیقه‌ای؛ توییتهای کلیدواژه‌ای/فوری
+    // و اطلاعیهٔ فروش (عکس‌دار) نیز مستقل ماندند.
+    expect(SRC).toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
+    expect(SRC).toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
+    expect(SRC).toContain('renderNightlyImagePng('); // انتشار تصویری یک‌صفحه‌ای ۲۲:۰۰ — هم‌زمان
   });
 
-  test('هیچ بست خام در مسیر خبر (۲۳ دسامبر) — بستهٔ خبری کلاً حذف؛ درین صف بی‌انتشار، تحلیل مدل فقط ۲۲:۰۰', () => {
+  test('هیچ بست خام در مسیر خبر — اسلات انتشار زنده؛ تحلیل مدل هر اسلات + کارت‌های تصویری', () => {
     const saleStart = SRC.indexOf('export async function runSaleAlerts');
-    expect(SRC).not.toContain('const newsSlotKey = dailyCapReached'); // اسلات انتشار حذف شد
-    expect(SRC).not.toContain('renderFullTextCardPages(overview'); // کارت بنفش سرریز بسته حذف
-    expect(SRC).toContain('«مصرف» علامت خورد'); // درین صف بدون هیچ خام‌ارسالی
+    expect(SRC).toContain('const newsSlotKey = dailyCapReached'); // اسلات انتشار زنده (بازگشت ۲۵ دسامبر)
+    expect(SRC).not.toContain('renderFullTextCardPages(overview'); // کارت بنفش سرریز بسته حذف ماند
+    expect(SRC).not.toContain('درین صف انتشار بدون انتشار'); // درین‌صف (مصرف بی‌انتشار) حذف شد
     expect(saleStart).toBeGreaterThan(0); // اطلاعیهٔ فروش مستقل ماند
   });
 

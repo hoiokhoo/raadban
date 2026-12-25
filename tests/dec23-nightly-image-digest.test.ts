@@ -219,12 +219,13 @@ describe('renderNightlyImagePng — رندر واقعی', () => {
 // ---------- حذف بستهٔ خبری + جایگزین ۲۲:۰۰ — سیم‌کشی bot.ts و ورک‌فلو ----------
 
 describe('حذف کامل بستهٔ خبری (۲۳ دسامبر) — «کلا بسته خبری رو حذف کن»', () => {
-  test('درین صف انتشار بدون انتشار — صف هر چرخه «مصرف» علامت و خالی می‌ماند', () => {
-    expect(SRC).toContain('درین صف انتشار بدون انتشار');
-    expect(SRC).toContain('queue.length = 0');
-    expect(SRC).not.toContain('const newsSlotKey = dailyCapReached');
-    expect(SRC).not.toContain('if (newsGate &&');
-    expect(SRC).not.toContain('runImportanceJury(newsBudget.send');
+  test('اخبار ده‌دقیقه‌ای تصویری بازگشت (۲۵ دسامبر) — اسلات/گیت/داوری زنده؛ درین‌صف حذف', () => {
+    expect(SRC).not.toContain('درین صف انتشار بدون انتشار'); // بلوک «مصرف بی‌انتشار» حذف شد
+    expect(SRC).toContain('queue.length = 0'); // بازسازی صادقانهٔ صف پس از تحویل
+    expect(SRC).toContain('const newsSlotKey = dailyCapReached');
+    expect(SRC).toContain('if (newsGate &&');
+    expect(SRC).toContain('runImportanceJury(newsBudget.send');
+    expect(SRC).toContain('اخبار ده‌دقیقه‌ای تصویری — بازگشت (۲۵ دسامبر');
   });
 
   test('خلاصهٔ سحرگاهی حذف شد (جزو خانوادهٔ بستهٔ خبری)؛ توییت‌های شبِ مانده می‌مانند', () => {
@@ -242,11 +243,11 @@ describe('حذف کامل بستهٔ خبری (۲۳ دسامبر) — «کلا �
     expect(SRC).toContain('آرشیو روزانه از کانال‌های چپ و راست: +');
   });
 
-  test('ورک‌فلو — خبر فقط ۲۲:۰۰؛ اسلات خبر/سحرگاهی/ژئو حذف', () => {
+  test('ورک‌فلو — جمع‌بندی ۲۲:۰۰ + اخبار ده‌دقیقه‌ای؛ سحرگاهی/ژئوِ متنی حذف', () => {
     expect(YML).toContain("NIGHTLY_HOURS: '22:00'");
     expect(YML).toContain("GEO_HOURS: 'none'");
     expect(YML).not.toContain("DAWN_SUMMARY_HHMM: '");
-    expect(YML).not.toContain("NEWS_SLOT_MINUTES: '");
+    expect(YML).toContain("NEWS_SLOT_MINUTES: '10'"); // بازگشت ۲۵ دسامبر — حذفِ ۲۳ دسامبر اشتباه بود
   });
 
   test('پرامپت شبانه — صفحهٔ تصویری + تضاد دو طیف چپ/راست (میراث ژئو)', () => {

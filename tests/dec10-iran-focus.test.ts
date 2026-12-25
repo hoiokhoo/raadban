@@ -159,8 +159,8 @@ describe('geoDaypartLabel — پنج بخش: سحرگاهی/صبحگاهی/ظه�
 
 describe('پیکربندی ورک‌فلو — تخلیهٔ ۱۰دقیقه‌ای + پنج تحلیل + گیت ایران', () => {
   const wf = readFileSync(resolve(__dirname, '../.github/workflows/bale-bot.yml'), 'utf-8');
-  test('بستهٔ خبری حذف شد (۲۳ دسامبر) — NEWS_SLOT_MINUTES دیگر نیست؛ خبر فقط جمع‌بندی ۲۲:۰۰', () => {
-    expect(wf).not.toContain("NEWS_SLOT_MINUTES: '"); // «کلا بسته خبری رو حذف کن»
+  test('اخبار ده‌دقیقه‌ای بازگشت (۲۵ دسامبر) — NEWS_SLOT_MINUTES=10؛ جمع‌بندی ۲۲:۰۰ هم‌زمان', () => {
+    expect(wf).toContain("NEWS_SLOT_MINUTES: '10'"); // «من نگفته بودم اخبار ده دقیقه ای عکسدار رو حذف کنی!!!!»
     expect(wf).toContain("NIGHTLY_HOURS: '22:00'"); // «بجاش ساعت ده هر شب … در قالب یه عکس»
   });
   test('GEO_HOURS خاموش — جمع‌آوری هرچرخه‌ای کانال‌های چپ و راست جایگزین اسلات تحلیل ژئو (۲۳ دسامبر)', () => {

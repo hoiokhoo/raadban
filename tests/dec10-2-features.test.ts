@@ -60,10 +60,10 @@ describe('حذف نقل منبع داخلی — خواستهٔ ۱۰ دسامبر
     expect(msg).not.toContain('منبع ناشناس');
   });
 
-  test('سیم‌کشی کپشن عکس خود خبر حذف شد (۲۳ دسامبر) — با بستهٔ خبری؛ قرارداد منبع داخلی در تابع می‌ماند', () => {
-    expect(BOT_SRC).not.toContain('isDomesticSourceName(ph.source)'); // مسیر عکس خودِ خبر حذف شد
-    expect(BOT_SRC).not.toContain('const srcShown = isDomesticSourceName(it.source)');
-    expect(BOT_SRC).toContain('isDomesticSourceName'); // تابع خالص صادرشده می‌ماند
+  test('سیم‌کشی کپشن عکس خود خبر بازگشت (۲۵ دسامبر) — قرارداد منبع داخلی زنده', () => {
+    expect(BOT_SRC).toContain('isDomesticSourceName(ph.source)'); // مسیر عکس خودِ خبر — بازگشت
+    expect(BOT_SRC).toContain('const srcShown = isDomesticSourceName(it.source)');
+    expect(BOT_SRC).toContain('isDomesticSourceName'); // تابع خالص صادرشده
   });
 });
 
@@ -229,8 +229,8 @@ describe('فیلتر ضدتکرار محکم — خواستهٔ ۱۰ دسامب�
     expect(r2.fresh.length).toBe(1);
   });
 
-  test('سیم‌کشی — لایهٔ دوگرامی: صف خبر حذف شد (۲۳ دسامبر)؛ توییت همان دوگرامی را دارد', () => {
-    expect(BOT_SRC).not.toContain('nearDuplicateFa(it.text, s, { jaccard: 0.55 })'); // مسیر بستهٔ خبری حذف
+  test('سیم‌کشی — لایهٔ دوگرامی: صف خبر زنده (بازگشت ۲۵ دسامبر)؛ توییت همان دوگرامی را دارد', () => {
+    expect(BOT_SRC).toContain('nearDuplicateFa(it.text, s, { jaccard: 0.55 })'); // مسیر بستهٔ خبری — بازگشت
     expect(BOT_SRC).toContain('nearDuplicateFa(tw.text, sent, { jaccard: 0.55 })'); // توییت — زنده
     expect(BOT_SRC).toContain('bigramSimilarity(m.content, it.content) >= 0.46');
   });

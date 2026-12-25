@@ -40,8 +40,8 @@
  {
   "name": "TRT Persian",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:trt.net.tr+when:7d&hl=fa&gl=TR&ceid=TR:fa",
-  "url": "https://www.trt.net.tr/persian",
+  "identifier": "https://www.trtfarsi.com/feed/rss.xml",
+  "url": "https://www.trtfarsi.com",
   "language": "fa",
   "region": "ترکیه",
   "priority": "عادی",
@@ -68,7 +68,7 @@
  {
   "name": "Anadolu Agency",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:aa.com.tr+when:2d&hl=en&gl=US&ceid=US:en",
+  "identifier": "https://www.aa.com.tr/en/rss/",
   "url": "https://www.aa.com.tr/en",
   "language": "en",
   "region": "ترکیه",
@@ -77,7 +77,7 @@
  {
   "name": "Israel National News",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:israelnationalnews.com+when:1d&hl=en&gl=US&ceid=US:en",
+  "identifier": "https://www.israelnationalnews.com/Rss.aspx?act=.1",
   "url": "https://www.israelnationalnews.com",
   "language": "en",
   "region": "اسرائیل",
@@ -86,7 +86,7 @@
  {
   "name": "Sputnik",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:sputnikglobe.com+when:3d&hl=en&gl=US&ceid=US:en",
+  "identifier": "https://sputnikglobe.com/export/rss2/archive/index.xml",
   "url": "https://sputnikglobe.com",
   "language": "en",
   "region": "روسیه",
@@ -104,7 +104,7 @@
  {
   "name": "اعتمادآنلاین",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:etemadonline.com+when:5d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://etemadonline.com/feed",
   "url": "https://etemadonline.com",
   "language": "fa",
   "region": "ایران",
@@ -141,7 +141,7 @@
  {
   "name": "Alsumaria",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:alsumaria.tv+when:5d&hl=ar&gl=IQ&ceid=IQ:ar",
+  "identifier": "https://alsumaria.tv/rss/news",
   "url": "https://www.alsumaria.tv",
   "language": "ar",
   "region": "عراق",
@@ -195,7 +195,7 @@
  {
   "name": "MSNBC",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "identifier": "https://news.google.com/rss/search?q=site:msnbc.com+OR+site:ms.now+when:7d&hl=en&gl=US&ceid=US:en",
   "url": "https://www.msnbc.com",
   "language": "en",
   "region": "آمریکا",
@@ -222,7 +222,7 @@
  {
   "name": "Iran International",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:iranintl.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://iranintl.com/feed",
   "url": "https://www.iranintl.com",
   "language": "fa",
   "region": "بریتانیا",
@@ -232,7 +232,7 @@
  {
   "name": "باشگاه خبرنگاران جوان (YJC)",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:yjc.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://www.yjc.ir/fa/rss/allnews",
   "url": "https://www.yjc.ir",
   "language": "fa",
   "region": "ایران",
@@ -298,7 +298,7 @@
  {
   "name": "تجارت نیوز",
   "platform": "rss",
-  "identifier": "https://tejaratnews.com/feed",
+  "identifier": "https://tejaratnews.com/?feed=rss2",
   "url": "https://tejaratnews.com",
   "language": "fa",
   "region": "ایران",
@@ -440,7 +440,7 @@
  {
   "name": "Radio Zamaneh",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:radiozamaneh.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://radiozamaneh.com/feed.xml",
   "url": "https://radiozamaneh.com",
   "language": "fa",
   "region": "هلند",
@@ -459,7 +459,7 @@
  {
   "name": "Radio Farda",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:radiofarda.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://www.radiofarda.com/api/",
   "url": "https://www.radiofarda.com",
   "language": "fa",
   "region": "چک/آمریکا",
@@ -560,7 +560,7 @@
  {
   "name": "عصر ایران (Asr-e Iran)",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:asriran.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://www.asriran.com/fa/rss/allnews",
   "url": "https://www.asriran.com",
   "language": "fa",
   "region": "ایران",
@@ -633,8 +633,8 @@
  {
   "name": "ورزش۳",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:varzesh3.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
-  "url": "https://www.varzesh3.com",
+  "identifier": "https://www.varzesh3.ir/rss/all",
+  "url": "https://www.varzesh3.ir",
   "language": "fa",
   "region": "ایران",
   "priority": "عادی",
@@ -643,7 +643,7 @@
  {
   "name": "Press TV",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:presstv.ir+when:3d&hl=en&gl=US&ceid=US:en",
+  "identifier": "https://presstv.ir/rss.xml",
   "url": "https://www.presstv.ir",
   "language": "en",
   "region": "ایران",
@@ -726,7 +726,7 @@
  {
   "name": "انتخاب",
   "platform": "rss",
-  "identifier": "https://news.google.com/rss/search?q=site:entekhab.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "identifier": "https://www.entekhab.ir/fa/rss/allnews",
   "url": "https://www.entekhab.ir",
   "language": "fa",
   "region": "ایران",

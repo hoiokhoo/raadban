@@ -1,0 +1,6449 @@
+[
+ {
+  "name": "AP News",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:apnews.com+when:2d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:apnews.com+when:2d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://apnews.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://apnews.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:apnews.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:apnews.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:apnews.com+when:2d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "ASHARQ AL-AWSAT English",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://english.aawsat.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.aawsat.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.aawsat.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:english.aawsat.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:english.aawsat.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:english.aawsat.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-fallback",
+  "items": 100
+ },
+ {
+  "name": "Al Arabiya",
+  "region": "عربستان سعودی",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:alarabiya.net+when:1d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 86,
+    "final": "https://news.google.com/rss/search?q=site:alarabiya.net+when:1d&hl=ar&gl=SA&ceid=SA:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://alarabiya.net/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alarabiya.net/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:alarabiya.net+when:7d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 87,
+    "final": "https://news.google.com/rss/search?q=site:alarabiya.net+when:7d&hl=ar&gl=SA&ceid=SA:ar"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:alarabiya.net+when:1d&hl=ar&gl=SA&ceid=SA:ar",
+  "method": "google-current",
+  "items": 87
+ },
+ {
+  "name": "Al Jazeera Arabic",
+  "region": "قطر",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b1f0-c3e0a0a1e579",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9"
+   }
+  ],
+  "choice": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b1f0-c3e0a0a1e579",
+  "method": "current-verified",
+  "items": 25,
+  "final": "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9"
+ },
+ {
+  "name": "Al Jazeera English",
+  "region": "قطر",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://www.aljazeera.com/xml/rss/all.xml"
+   }
+  ],
+  "choice": "https://www.aljazeera.com/xml/rss/all.xml",
+  "method": "current-verified",
+  "items": 25,
+  "final": "https://www.aljazeera.com/xml/rss/all.xml"
+ },
+ {
+  "name": "Al Masirah",
+  "region": "یمن",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:almasirah.net+OR+site:masirahtv.net&hl=ar&gl=YE&ceid=YE:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:almasirah.net+OR+site:masirahtv.net&hl=ar&gl=EG&ceid=EG:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://almasirah.net/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almasirah.net/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:almasirah.net+when:7d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:almasirah.net+when:7d&hl=ar&gl=SA&ceid=SA:ar"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:almasirah.net+OR+site:masirahtv.net&hl=ar&gl=YE&ceid=YE:ar",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "Al Mayadeen",
+  "region": "لبنان",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:almayadeen.net+when:2d&hl=ar&gl=LB&ceid=LB:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:almayadeen.net+when:2d&hl=ar&gl=LB&ceid=LB:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://almayadeen.net/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://almayadeen.net/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:almayadeen.net+when:7d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:almayadeen.net+when:7d&hl=ar&gl=SA&ceid=SA:ar"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:almayadeen.net+when:2d&hl=ar&gl=LB&ceid=LB:ar",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Al-Araby Al-Jadeed",
+  "region": "قطر/بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:5d&hl=ar&gl=QA&ceid=QA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:5d&hl=ar&gl=EG&ceid=EG:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/rss.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/feed.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/atom.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/feeds",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/index.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/en/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/fa/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/en/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/fa/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/rss/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/feed/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://alaraby.co.uk/arc/outboundfeeds/rss/",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://alaraby.co.uk/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:7d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:7d&hl=ar&gl=SA&ceid=SA:ar"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:alaraby.co.uk+when:5d&hl=ar&gl=QA&ceid=QA:ar",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Alsumaria",
+  "region": "عراق",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:alsumaria.tv+when:5d&hl=ar&gl=IQ&ceid=IQ:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:alsumaria.tv+when:5d&hl=ar&gl=EG&ceid=EG:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.alsumaria.tv/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://alsumaria.tv/rss/news",
+    "status": 200,
+    "ok": true,
+    "items": 24,
+    "final": "https://www.alsumaria.tv/rss/news"
+   }
+  ],
+  "choice": "https://alsumaria.tv/rss/news",
+  "method": "guess",
+  "items": 24,
+  "final": "https://www.alsumaria.tv/rss/news"
+ },
+ {
+  "name": "Anadolu Agency",
+  "region": "ترکیه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:aa.com.tr+when:2d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:aa.com.tr+when:2d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.aa.com.tr/en/rss/",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.aa.com.tr/tr/rss/default?cat=guncel"
+   }
+  ],
+  "choice": "https://www.aa.com.tr/en/rss/",
+  "method": "autodiscovery",
+  "items": 30,
+  "final": "https://www.aa.com.tr/tr/rss/default?cat=guncel"
+ },
+ {
+  "name": "Arab News",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://arabnews.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://www.arabnews.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://www.arabnews.com/feeds/rss/all",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/feeds/rss/all"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://arabnews.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.arabnews.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:arabnews.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:arabnews.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:arabnews.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-fallback",
+  "items": 100
+ },
+ {
+  "name": "Asharq Al-Awsat",
+  "region": "عربستان سعودی",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:aawsat.com+when:3d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:aawsat.com+when:3d&hl=ar&gl=SA&ceid=SA:ar"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://aawsat.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://aawsat.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:aawsat.com+when:7d&hl=ar&gl=SA&ceid=SA:ar",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:aawsat.com+when:7d&hl=ar&gl=SA&ceid=SA:ar"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:aawsat.com+when:3d&hl=ar&gl=SA&ceid=SA:ar",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "BBC Persian",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.bbci.co.uk/persian/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 29,
+    "final": "https://feeds.bbci.co.uk/persian/rss.xml"
+   }
+  ],
+  "choice": "https://feeds.bbci.co.uk/persian/rss.xml",
+  "method": "current-verified",
+  "items": 29,
+  "final": "https://feeds.bbci.co.uk/persian/rss.xml"
+ },
+ {
+  "name": "BBC Sport",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 74,
+    "final": "https://feeds.bbci.co.uk/sport/rss.xml"
+   }
+  ],
+  "choice": "https://feeds.bbci.co.uk/sport/rss.xml",
+  "method": "current-verified",
+  "items": 74,
+  "final": "https://feeds.bbci.co.uk/sport/rss.xml"
+ },
+ {
+  "name": "BBC World",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 26,
+    "final": "https://feeds.bbci.co.uk/news/world/rss.xml"
+   }
+  ],
+  "choice": "https://feeds.bbci.co.uk/news/world/rss.xml",
+  "method": "current-verified",
+  "items": 26,
+  "final": "https://feeds.bbci.co.uk/news/world/rss.xml"
+ },
+ {
+  "name": "Bloomberg",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:bloomberg.com+when:2d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:bloomberg.com+when:2d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://bloomberg.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.bloomberg.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:bloomberg.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:bloomberg.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:bloomberg.com+when:2d&hl=en&gl=US&ceid=US:en",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "CBN.com",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://cbn.com/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 3,
+    "final": "https://secure.cbn.com/rss.xml"
+   }
+  ],
+  "choice": "https://cbn.com/rss.xml",
+  "method": "current-verified",
+  "items": 3,
+  "final": "https://secure.cbn.com/rss.xml"
+ },
+ {
+  "name": "CBS News",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.cbsnews.com/latest/rss/main/",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.cbsnews.com/latest/rss/main"
+   }
+  ],
+  "choice": "https://www.cbsnews.com/latest/rss/main/",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.cbsnews.com/latest/rss/main"
+ },
+ {
+  "name": "CGTN",
+  "region": "چین",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:cgtn.com+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:cgtn.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://cgtn.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.cgtn.com:443/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:cgtn.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:cgtn.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:cgtn.com+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "CNN World",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "http://rss.cnn.com/rss/edition_world.rss",
+    "status": 200,
+    "ok": true,
+    "items": 29,
+    "final": "http://rss.cnn.com/rss/edition_world.rss"
+   }
+  ],
+  "choice": "http://rss.cnn.com/rss/edition_world.rss",
+  "method": "current-verified",
+  "items": 29,
+  "final": "http://rss.cnn.com/rss/edition_world.rss"
+ },
+ {
+  "name": "China Daily",
+  "region": "چین",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/rss.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/feed.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/atom.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/feeds",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/index.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/en/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/fa/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/en/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/fa/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/rss/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/feed/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "guess",
+    "url": "https://chinadaily.com.cn/arc/outboundfeeds/rss/",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.chinadaily.com.cn"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "DNE Africa",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://africa.dailynewsegypt.com/feed/",
+    "status": 200,
+    "ok": true,
+    "items": 12,
+    "final": "https://africa.dailynewsegypt.com/feed/"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://africa.dailynewsegypt.com/comments/feed/",
+    "status": 200,
+    "ok": true,
+    "items": 12,
+    "final": "https://africa.dailynewsegypt.com/comments/feed/"
+   }
+  ],
+  "choice": "https://africa.dailynewsegypt.com/feed/",
+  "method": "current-verified",
+  "items": 12,
+  "final": "https://africa.dailynewsegypt.com/feed/"
+ },
+ {
+  "name": "DW English",
+  "region": "آلمان",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://rss.dw.com/rdf/rss-en-world",
+    "status": 200,
+    "ok": true,
+    "items": 11,
+    "final": "https://rss.dw.com/rdf/rss-en-world"
+   }
+  ],
+  "choice": "https://rss.dw.com/rdf/rss-en-world",
+  "method": "current-verified",
+  "items": 11,
+  "final": "https://rss.dw.com/rdf/rss-en-world"
+ },
+ {
+  "name": "DW Persian",
+  "region": "آلمان",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://rss.dw.com/rdf/rss-per-all",
+    "status": 200,
+    "ok": true,
+    "items": 20,
+    "final": "https://rss.dw.com/rdf/rss-per-all"
+   }
+  ],
+  "choice": "https://rss.dw.com/rdf/rss-per-all",
+  "method": "current-verified",
+  "items": 20,
+  "final": "https://rss.dw.com/rdf/rss-per-all"
+ },
+ {
+  "name": "Dawn",
+  "region": "پاکستان",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:dawn.com+when:3d&hl=en&gl=PK&ceid=PK:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:dawn.com+when:3d&hl=en-PK&gl=PK&ceid=PK:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://dawn.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://dawn.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:dawn.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:dawn.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:dawn.com+when:3d&hl=en&gl=PK&ceid=PK:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "ESPN",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:espn.com+when:2d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:espn.com+when:2d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://espn.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://espn.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:espn.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:espn.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:espn.com+when:2d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Euronews Persian",
+  "region": "فرانسه/اروپا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://parsi.euronews.com/rss",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/rss.xml",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/feed",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/feed.xml",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/atom.xml",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/feeds",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/index.xml",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/?feed=rss2",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/en/rss",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/fa/rss",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/en/feed",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/fa/feed",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/rss/news",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/feed/news",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://parsi.euronews.com/arc/outboundfeeds/rss/",
+    "status": 406,
+    "ok": false,
+    "items": 0,
+    "final": "https://parsi.euronews.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:parsi.euronews.com+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 1,
+    "final": "https://news.google.com/rss/search?q=site:parsi.euronews.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:parsi.euronews.com+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+  "method": "google-fallback",
+  "items": 1
+ },
+ {
+  "name": "FAO News",
+  "region": "ایتالیا/جهانی",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:fao.org+when:14d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:fao.org+when:14d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.fao.org/home/en/"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://fao.org/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "http://www.fao.org/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:fao.org+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 429,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:fao.org+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:fao.org+when:14d&hl=en&gl=US&ceid=US:en",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "Fox News World",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.foxnews.com/foxnews/world",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://moxie.foxnews.com/google-publisher/world.xml"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://moxie.foxnews.com/google-publisher/world.xml",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://moxie.foxnews.com/google-publisher/world.xml"
+   }
+  ],
+  "choice": "https://feeds.foxnews.com/foxnews/world",
+  "method": "current-verified",
+  "items": 25,
+  "final": "https://moxie.foxnews.com/google-publisher/world.xml"
+ },
+ {
+  "name": "France 24 English",
+  "region": "فرانسه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.france24.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://france24.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.france24.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:france24.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:france24.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:france24.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-fallback",
+  "items": 100
+ },
+ {
+  "name": "Global Times",
+  "region": "چین",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/rss/"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/rss/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/feed/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://globaltimes.cn/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.globaltimes.cn/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Guardian Environment",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.theguardian.com/environment/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/environment/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-fallback",
+  "items": 100
+ },
+ {
+  "name": "Guardian World",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.theguardian.com/world/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/world/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://theguardian.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.theguardian.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:theguardian.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-fallback",
+  "items": 100
+ },
+ {
+  "name": "Gulf News",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://gulfnews.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 29,
+    "final": "https://gulfnews.com/stories.rss"
+   }
+  ],
+  "choice": "https://gulfnews.com/feed",
+  "method": "current-verified",
+  "items": 29,
+  "final": "https://gulfnews.com/stories.rss"
+ },
+ {
+  "name": "Haaretz English",
+  "region": "اسرائیل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:haaretz.com+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:haaretz.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/rss/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/feed/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://haaretz.com/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.haaretz.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:haaretz.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:haaretz.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:haaretz.com+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Iran International",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:iranintl.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:iranintl.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://iranintl.com/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.iranintl.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://iranintl.com/rss.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.iranintl.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://iranintl.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 50,
+    "final": "https://www.iranintl.com/feed"
+   }
+  ],
+  "choice": "https://iranintl.com/feed",
+  "method": "guess",
+  "items": 50,
+  "final": "https://www.iranintl.com/feed"
+ },
+ {
+  "name": "Israel Channel 12",
+  "region": "اسرائیل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='mvap.mako.co.il', port=443): Max retries exceeded with url: /rss/Article-64159d874b70221004.ht"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/rss/news",
+    "status": 500,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/feed/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://mako.co.il/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.mako.co.il/arc/outboundfeeds/rss"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:mako.co.il+when:7d&hl=he&gl=IL&ceid=IL:he",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Israel National News",
+  "region": "اسرائیل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:israelnationalnews.com+when:1d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:israelnationalnews.com+when:1d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.israelnationalnews.com/Rss.aspx?act=.1",
+    "status": 200,
+    "ok": true,
+    "items": 20,
+    "final": "https://www.israelnationalnews.com/Rss.aspx?act=.1"
+   }
+  ],
+  "choice": "https://www.israelnationalnews.com/Rss.aspx?act=.1",
+  "method": "autodiscovery",
+  "items": 20,
+  "final": "https://www.israelnationalnews.com/Rss.aspx?act=.1"
+ },
+ {
+  "name": "MSNBC",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 2,
+    "final": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.ms.now/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/rss.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/feed.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/atom.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/feeds",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/index.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/en/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/fa/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/en/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/fa/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/rss/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/feed/news",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "guess",
+    "url": "https://msnbc.com/arc/outboundfeeds/rss/",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.ms.now/content-unavailable"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 429,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:msnbc.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "Military Times",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://militarytimes.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://www.militarytimes.com/feed/"
+   }
+  ],
+  "choice": "https://militarytimes.com/feed",
+  "method": "current-verified",
+  "items": 10,
+  "final": "https://www.militarytimes.com/feed/"
+ },
+ {
+  "name": "NBC News",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://nbcnews.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://feeds.nbcnews.com/nbcnews/public/news"
+   }
+  ],
+  "choice": "https://nbcnews.com/feed",
+  "method": "current-verified",
+  "items": 25,
+  "final": "https://feeds.nbcnews.com/nbcnews/public/news"
+ },
+ {
+  "name": "NOW14 Israel",
+  "region": "اسرائیل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:now14.co.il&hl=he&gl=IL&ceid=IL:he",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:now14.co.il&hl=he&gl=IL&ceid=IL:he"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://now14.co.il/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://now14.co.il/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:now14.co.il+when:7d&hl=he&gl=IL&ceid=IL:he",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:now14.co.il+when:7d&hl=he&gl=IL&ceid=IL:he"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:now14.co.il&hl=he&gl=IL&ceid=IL:he",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "NPR World",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.npr.org/1004/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://feeds.npr.org/1004/rss.xml"
+   }
+  ],
+  "choice": "https://feeds.npr.org/1004/rss.xml",
+  "method": "current-verified",
+  "items": 10,
+  "final": "https://feeds.npr.org/1004/rss.xml"
+ },
+ {
+  "name": "NYT World",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+    "status": 200,
+    "ok": true,
+    "items": 52,
+    "final": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+   }
+  ],
+  "choice": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+  "method": "current-verified",
+  "items": 52,
+  "final": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+ },
+ {
+  "name": "NewsCord",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://newscord.org/feed.xml",
+    "status": 200,
+    "ok": true,
+    "items": 200,
+    "final": "https://newscord.org/feed.xml"
+   }
+  ],
+  "choice": "https://newscord.org/feed.xml",
+  "method": "current-verified",
+  "items": 200,
+  "final": "https://newscord.org/feed.xml"
+ },
+ {
+  "name": "People's Daily English",
+  "region": "چین",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:en.people.cn+when:5d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:en.people.cn+when:5d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "http://en.people.cn/rss/index.html"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/rss/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/feed/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://en.people.cn/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://en.people.cn/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "http://en.people.cn/arc/outboundfeeds/rss/index.html"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:en.people.cn+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:en.people.cn+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:en.people.cn+when:5d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Politico",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:politico.com+when:2d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:politico.com+when:2d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://politico.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.politico.com:443/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:politico.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:politico.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:politico.com+when:2d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "Press TV",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:presstv.ir+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:presstv.ir+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://presstv.ir/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.presstv.co.uk/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://presstv.ir/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 110,
+    "final": "https://www.presstv.co.uk/rss.xml"
+   }
+  ],
+  "choice": "https://presstv.ir/rss.xml",
+  "method": "guess",
+  "items": 110,
+  "final": "https://www.presstv.co.uk/rss.xml"
+ },
+ {
+  "name": "Press TV (تلگرام)",
+  "region": "ایران",
+  "platform": "telegram",
+  "tried": [
+   {
+    "path": "telegram-web",
+    "url": "https://t.me/s/presstv",
+    "status": 200,
+    "ok": true,
+    "items": 0,
+    "final": "https://t.me/s/presstv"
+   }
+  ],
+  "choice": "presstv",
+  "method": "telegram",
+  "items": 0
+ },
+ {
+  "name": "RFI Persian",
+  "region": "فرانسه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.rfi.fr/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://rfi.fr/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.rfi.fr/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:rfi.fr+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 429,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:rfi.fr+when:7d&hl=fa&gl=IR&ceid=IR:fa"
+   }
+  ],
+  "choice": "https://www.rfi.fr/fa/rss",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "RT",
+  "region": "روسیه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.rt.com/rss/news/",
+    "status": 200,
+    "ok": true,
+    "items": 44,
+    "final": "https://rt-english.com/rss/news/"
+   }
+  ],
+  "choice": "https://www.rt.com/rss/news/",
+  "method": "current-verified",
+  "items": 44,
+  "final": "https://rt-english.com/rss/news/"
+ },
+ {
+  "name": "Radio Farda",
+  "region": "چک/آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:radiofarda.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 46,
+    "final": "https://news.google.com/rss/search?q=site:radiofarda.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.radiofarda.com/api/",
+    "status": 200,
+    "ok": true,
+    "items": 20,
+    "final": "https://www.radiofarda.com/api/"
+   }
+  ],
+  "choice": "https://www.radiofarda.com/api/",
+  "method": "autodiscovery",
+  "items": 20,
+  "final": "https://www.radiofarda.com/api/"
+ },
+ {
+  "name": "Radio Zamaneh",
+  "region": "هلند",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:radiozamaneh.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 429,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:radiozamaneh.com+when:3d&hl=fa&gl=IR&ceid=IR:fa"
+   },
+   {
+    "path": "guess",
+    "url": "https://radiozamaneh.com/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.radiozamaneh.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://radiozamaneh.com/rss.xml",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://zamaneh.cloudflareaccess.com/cdn-cgi/access/login/prod.radiozamaneh.org?kid=efdb03a8294ffcd77ac51e54e21933959f610eedbd9be393dd9abb9fbe6badde&meta=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6IjgyYmM5OTU1NmI1MGQzMTllZGM0Y2E2ZjliYWRlYTc5YjFhYjMxOGEyOTgxMjdkZDI4Y2JmNjcxYTc5ZWExNTkifQ.eyJ0eXBlIjoibWV0YSIsImF1ZCI6ImVmZGIwM2E4Mjk0ZmZjZDc3YWM1MWU1NGUyMTkzMzk1OWY2MTBlZWRiZDliZTM5M2RkOWFiYjlmYmU2YmFkZGUiLCJob3N0bmFtZSI6InByb2QucmFkaW96YW1hbmVoLm9yZyIsInJlZGlyZWN0X3VybCI6Ii9mZWVkIiwic2VydmljZV90b2tlbl9zdGF0dXMiOmZhbHNlLCJpc193YXJwIjpmYWxzZSwiaXNfZ2F0ZXdheSI6ZmFsc2UsImV4cCI6MTc5ODE4NTkwNywibmJmIjoxNzk4MTg1NjA3LCJpYXQiOjE3OTgxODU2MDcsImF1dGhfc3RhdHVzIjoiTk9ORSIsIm10bHNfYXV0aCI6eyJjZXJ0X2lzc3Vlcl9kbiI6IiIsImNlcnRfc2VyaWFsIjoiIiwiY2VydF9pc3N1ZXJfc2tpIjoiIiwiY2VydF9wcmVzZW50ZWQiOmZhbHNlLCJjb21tb25fbmFtZSI6IiIsImF1dGhfc3RhdHVzIjoiTk9ORSJ9LCJyZWFsX2NvdW50cnkiOiJISyIsImFwcF9zZXNzaW9uX2hhc2giOiIxNzJhYzYxNWI2ZWE1Y2RkNDkwNTZiYWI4Mjk5Y2Y2MzcyMzVjZmM5YTFlODUzNzU0YWEzMTE2MzRjMjg0MzA2In0.Co_Gqu1T0uTvkAFQ7LoB7gY3T6L59F5uKySQnJUEdRaQCSLAwcTvx561YZOt0siVfRKJLUTk2HAsUh9FklG8aRVYa9fdSc2C_D3DVKzK9dDf9C0pQiW-2AaHvSnyYzPeM7e0EM2A_V4FmLkbTN59ChBP4dW1E-RvKAfLa1iAbxZ6AYeyHJ7eJKdRhCUSfysn741fGm05nzBRXiwm9KE7T02BgdGRUTyQYPyHflmOTnTsPmgKdy7sCIrDQh7HhbsJSBG5JLjy-Y2kaN4R0x8Uw0WFWel564T-PZzst7r4Vw5xWjG2DNRRhoJuCdAcjgEHKMkx7xkd17vz4rEesJG7IQ&redirect_url=%2Ffeed"
+   },
+   {
+    "path": "guess",
+    "url": "https://radiozamaneh.com/feed",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://zamaneh.cloudflareaccess.com/cdn-cgi/access/login/prod.radiozamaneh.org?kid=efdb03a8294ffcd77ac51e54e21933959f610eedbd9be393dd9abb9fbe6badde&meta=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6IjgyYmM5OTU1NmI1MGQzMTllZGM0Y2E2ZjliYWRlYTc5YjFhYjMxOGEyOTgxMjdkZDI4Y2JmNjcxYTc5ZWExNTkifQ.eyJ0eXBlIjoibWV0YSIsImF1ZCI6ImVmZGIwM2E4Mjk0ZmZjZDc3YWM1MWU1NGUyMTkzMzk1OWY2MTBlZWRiZDliZTM5M2RkOWFiYjlmYmU2YmFkZGUiLCJob3N0bmFtZSI6InByb2QucmFkaW96YW1hbmVoLm9yZyIsInJlZGlyZWN0X3VybCI6Ii9mZWVkIiwic2VydmljZV90b2tlbl9zdGF0dXMiOmZhbHNlLCJpc193YXJwIjpmYWxzZSwiaXNfZ2F0ZXdheSI6ZmFsc2UsImV4cCI6MTc5ODE4NTkwOSwibmJmIjoxNzk4MTg1NjA5LCJpYXQiOjE3OTgxODU2MDksImF1dGhfc3RhdHVzIjoiTk9ORSIsIm10bHNfYXV0aCI6eyJjZXJ0X2lzc3Vlcl9kbiI6IiIsImNlcnRfc2VyaWFsIjoiIiwiY2VydF9pc3N1ZXJfc2tpIjoiIiwiY2VydF9wcmVzZW50ZWQiOmZhbHNlLCJjb21tb25fbmFtZSI6IiIsImF1dGhfc3RhdHVzIjoiTk9ORSJ9LCJyZWFsX2NvdW50cnkiOiJISyIsImFwcF9zZXNzaW9uX2hhc2giOiIyZGEyMWIyZTVkY2RkZjJiYTRhM2Y1MjM5ODQ3NzMyZTdjMDgwZWIzMmVkMWViNGEwN2VhMzJiZDIyNzA3ZTYzIn0.Kdg6oIOPHVZyz1LaMQz9krmMn4fz-X5DouMv5d053Ic_LOsdjEbhGoFh9xlNV1eo3RD76jrOEM7PiJ39vK6eW3glJBb_AIJHoC5rfNeIruXmXGkHJ2cvce7thmQoXxgLz148sfjVPCw3GYfOIX1fRoI22I1EwvcifumUBfOGv8ppLb_Pps8-Dy39bKx47m2LPzNV1mwDuPfp1eRST478I8gJiG_tWf0TQLaMhXIczRn3uXCr8suFn3z1oy4iB8aYsSeZNtyZAV5lowjEPC-w9EZAr5U3Iw6OtwFrESIznkViGEzjyt6ZGm7juQDjoD1pnTIPB0dqriqTLgPZ6Xps1A&redirect_url=%2Ffeed"
+   },
+   {
+    "path": "guess",
+    "url": "https://radiozamaneh.com/feed.xml",
+    "status": 200,
+    "ok": true,
+    "items": 50,
+    "final": "https://www.radiozamaneh.com/feed.xml"
+   }
+  ],
+  "choice": "https://radiozamaneh.com/feed.xml",
+  "method": "guess",
+  "items": 50,
+  "final": "https://www.radiozamaneh.com/feed.xml"
+ },
+ {
+  "name": "Reuters",
+  "region": "بریتانیا/کانادا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/rss",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/rss.xml",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/feed",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/feed.xml",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/atom.xml",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/feeds",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/index.xml",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/?feed=rss2",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/en/rss",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/fa/rss",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/en/feed",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/fa/feed",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/rss/news",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/feed/news",
+    "status": 401,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://reuters.com/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.reuters.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:reuters.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:reuters.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "SCMP",
+  "region": "هنگ‌کنگ",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.scmp.com/rss/4/feed",
+    "status": 200,
+    "ok": true,
+    "items": 50,
+    "final": "https://www.scmp.com/rss/4/feed/"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.scmp.com/rss/feed",
+    "status": 200,
+    "ok": true,
+    "items": 50,
+    "final": "https://www.scmp.com/rss/feed/"
+   }
+  ],
+  "choice": "https://www.scmp.com/rss/4/feed",
+  "method": "current-verified",
+  "items": 50,
+  "final": "https://www.scmp.com/rss/4/feed/"
+ },
+ {
+  "name": "Sky News World",
+  "region": "بریتانیا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.skynews.com/feeds/rss/world.xml",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://feeds.skynews.com/feeds/rss/world.xml"
+   }
+  ],
+  "choice": "https://feeds.skynews.com/feeds/rss/world.xml",
+  "method": "current-verified",
+  "items": 10,
+  "final": "https://feeds.skynews.com/feeds/rss/world.xml"
+ },
+ {
+  "name": "Sputnik",
+  "region": "روسیه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:sputnikglobe.com+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 84,
+    "final": "https://news.google.com/rss/search?q=site:sputnikglobe.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://sputnikglobe.com/export/rss2/archive/index.xml",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://sputnikglobe.com/export/rss2/archive/index.xml"
+   }
+  ],
+  "choice": "https://sputnikglobe.com/export/rss2/archive/index.xml",
+  "method": "autodiscovery",
+  "items": 100,
+  "final": "https://sputnikglobe.com/export/rss2/archive/index.xml"
+ },
+ {
+  "name": "TASS English",
+  "region": "روسیه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://tass.com/rss/v2.xml",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://tass.com/rss/v2.xml"
+   }
+  ],
+  "choice": "https://tass.com/rss/v2.xml",
+  "method": "current-verified",
+  "items": 100,
+  "final": "https://tass.com/rss/v2.xml"
+ },
+ {
+  "name": "TOLOnews",
+  "region": "افغانستان",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://tolonews.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://tolonews.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:tolonews.com+when:7d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "TRT Persian",
+  "region": "ترکیه",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:trt.net.tr+when:7d&hl=fa&gl=TR&ceid=TR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 4,
+    "final": "https://news.google.com/rss/search?q=site:trt.net.tr+when:7d&hl=tr&gl=TR&ceid=TR:tr"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.trtfarsi.com/feed/rss.xml",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.trtfarsi.com/feed/rss.xml"
+   }
+  ],
+  "choice": "https://www.trtfarsi.com/feed/rss.xml",
+  "method": "autodiscovery",
+  "items": 100,
+  "final": "https://www.trtfarsi.com/feed/rss.xml"
+ },
+ {
+  "name": "The Hill",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://thehill.com/feed/",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://thehill.com/feed/?feed=partnerfeed-news-feed&format=rss"
+   }
+  ],
+  "choice": "https://thehill.com/feed/",
+  "method": "current-verified",
+  "items": 100,
+  "final": "https://thehill.com/feed/?feed=partnerfeed-news-feed&format=rss"
+ },
+ {
+  "name": "The Hindu",
+  "region": "هند",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.thehindu.com/news/international/feeder/default.rss",
+    "status": 200,
+    "ok": true,
+    "items": 60,
+    "final": "https://www.thehindu.com/news/international/feeder/default.rss"
+   }
+  ],
+  "choice": "https://www.thehindu.com/news/international/feeder/default.rss",
+  "method": "current-verified",
+  "items": 60,
+  "final": "https://www.thehindu.com/news/international/feeder/default.rss"
+ },
+ {
+  "name": "Times of India",
+  "region": "هند",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+    "status": 200,
+    "ok": true,
+    "items": 48,
+    "final": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"
+   }
+  ],
+  "choice": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+  "method": "current-verified",
+  "items": 48,
+  "final": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"
+ },
+ {
+  "name": "Times of Israel",
+  "region": "اسرائیل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/rss.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/feed.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/atom.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/feeds",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/index.xml",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/?feed=rss2",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/en/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/fa/rss",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/en/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/fa/feed",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/rss/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/feed/news",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://timesofisrael.com/arc/outboundfeeds/rss/",
+    "status": 403,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.timesofisrael.com/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:timesofisrael.com+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "WHO News",
+  "region": "سوئیس/جهانی",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.who.int/rss-feeds/news-english.xml",
+    "status": 200,
+    "ok": true,
+    "items": 25,
+    "final": "https://www.who.int/rss-feeds/news-english.xml"
+   }
+  ],
+  "choice": "https://www.who.int/rss-feeds/news-english.xml",
+  "method": "current-verified",
+  "items": 25,
+  "final": "https://www.who.int/rss-feeds/news-english.xml"
+ },
+ {
+  "name": "WSJ World",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+    "status": 200,
+    "ok": true,
+    "items": 20,
+    "final": "https://feeds.a.dj.com/rss/RSSWorldNews.xml"
+   }
+  ],
+  "choice": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+  "method": "current-verified",
+  "items": 20,
+  "final": "https://feeds.a.dj.com/rss/RSSWorldNews.xml"
+ },
+ {
+  "name": "Washington Post",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:washingtonpost.com+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:washingtonpost.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /rss (Caused by ConnectTimeoutEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/rss.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /rss.xml (Caused by ConnectTimeo"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /feed (Caused by ConnectTimeoutE"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/feed.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /feed.xml (Caused by ConnectTime"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/atom.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /atom.xml (Caused by ConnectTime"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/feeds",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /feeds (Caused by ConnectTimeout"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/index.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /index.xml (Caused by ConnectTim"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/?feed=rss2",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /?feed=rss2 (Caused by ConnectTi"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/en/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /en/rss (Caused by ConnectTimeou"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/fa/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /fa/rss (Caused by ConnectTimeou"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/en/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /en/feed (Caused by ConnectTimeo"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/fa/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /fa/feed (Caused by ConnectTimeo"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/rss/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /rss/news (Caused by ConnectTime"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/feed/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /feed/news (Caused by ConnectTim"
+   },
+   {
+    "path": "guess",
+    "url": "https://ashingtonpost.com/arc/outboundfeeds/rss/",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='ashingtonpost.com', port=443): Max retries exceeded with url: /arc/outboundfeeds/rss/ (Caused "
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:ashingtonpost.com+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:ashingtonpost.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:washingtonpost.com+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "FAILED",
+  "items": 0
+ },
+ {
+  "name": "Xinhua English",
+  "region": "چین",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:english.news.cn+when:3d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:english.news.cn+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/rss",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "http://english.news.cn/rss/"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/atom.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/atom.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/feeds",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/feeds"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/?feed=rss2",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/?feed=rss2"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/en/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/en/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/fa/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/fa/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/en/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/en/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/fa/feed",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/fa/feed"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/rss/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/rss/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/feed/news",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/feed/news"
+   },
+   {
+    "path": "guess",
+    "url": "https://english.news.cn/arc/outboundfeeds/rss/",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://english.news.cn/arc/outboundfeeds/rss/"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:english.news.cn+when:7d&hl=en&gl=US&ceid=US:en",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:english.news.cn+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:english.news.cn+when:3d&hl=en&gl=US&ceid=US:en",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "اعتمادآنلاین",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:etemadonline.com+when:5d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 3,
+    "final": "https://news.google.com/rss/search?q=site:etemadonline.com+when:5d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://etemadonline.com/rss",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.etemadonline.com/rss"
+   },
+   {
+    "path": "guess",
+    "url": "https://etemadonline.com/rss.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://www.etemadonline.com/rss.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://etemadonline.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.etemadonline.com/feeds"
+   }
+  ],
+  "choice": "https://etemadonline.com/feed",
+  "method": "guess",
+  "items": 30,
+  "final": "https://www.etemadonline.com/feeds"
+ },
+ {
+  "name": "اقتصادآنلاین",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.eghtesadonline.com/rss",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.eghtesadonline.com/fa/updates/allnews"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.eghtesadonline.com/fa/updates/allnews",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.eghtesadonline.com/fa/updates/allnews"
+   }
+  ],
+  "choice": "https://www.eghtesadonline.com/rss",
+  "method": "current-verified",
+  "items": 100,
+  "final": "https://www.eghtesadonline.com/fa/updates/allnews"
+ },
+ {
+  "name": "انتخاب",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:entekhab.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:entekhab.ir+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.entekhab.ir/fa/rss/allnews",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.entekhab.ir/fa/rss/allnews"
+   }
+  ],
+  "choice": "https://www.entekhab.ir/fa/rss/allnews",
+  "method": "autodiscovery",
+  "items": 100,
+  "final": "https://www.entekhab.ir/fa/rss/allnews"
+ },
+ {
+  "name": "انصاف نیوز",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://ensafnews.com/feed",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://ensafnews.com/feed/"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://ensafnews.com/feed/",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://ensafnews.com/feed/"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://ensafnews.com/comments/feed/",
+    "status": 200,
+    "ok": true,
+    "items": 10,
+    "final": "https://ensafnews.com/comments/feed/"
+   }
+  ],
+  "choice": "https://ensafnews.com/feed",
+  "method": "current-verified",
+  "items": 10,
+  "final": "https://ensafnews.com/feed/"
+ },
+ {
+  "name": "ایلنا",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://ilna.news/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.ilna.ir/feeds"
+   }
+  ],
+  "choice": "https://ilna.news/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.ilna.ir/feeds"
+ },
+ {
+  "name": "باشگاه خبرنگاران جوان (YJC)",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:yjc.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:yjc.ir+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.yjc.ir/fa/rss/allnews",
+    "status": 200,
+    "ok": true,
+    "items": 20,
+    "final": "https://www.yjc.ir/fa/rss/allnews"
+   }
+  ],
+  "choice": "https://www.yjc.ir/fa/rss/allnews",
+  "method": "autodiscovery",
+  "items": 20,
+  "final": "https://www.yjc.ir/fa/rss/allnews"
+ },
+ {
+  "name": "تابناک",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.tabnak.ir/fa/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://tabnak.ir/fa/rss/"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://tabnak.ir/rss/",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://tabnak.ir/rss/"
+   }
+  ],
+  "choice": "https://www.tabnak.ir/fa/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://tabnak.ir/fa/rss/"
+ },
+ {
+  "name": "تجارت نیوز",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://tejaratnews.com/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='tejaratnews.com', port=443): Max retries exceeded with url: /feed (Caused by ConnectTimeoutErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='tejaratnews.com', port=443): Max retries exceeded with url: /rss (Caused by ConnectTimeoutErro"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/rss.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='tejaratnews.com', port=443): Max retries exceeded with url: /rss.xml (Caused by ConnectTimeout"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/feed.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://tejaratnews.com/feed.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/atom.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='tejaratnews.com', port=443): Max retries exceeded with url: /atom.xml (Caused by ConnectTimeou"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/feeds",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='tejaratnews.com', port=443): Max retries exceeded with url: /feeds (Caused by ConnectTimeoutEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/index.xml",
+    "status": 404,
+    "ok": false,
+    "items": 0,
+    "final": "https://tejaratnews.com/index.xml"
+   },
+   {
+    "path": "guess",
+    "url": "https://tejaratnews.com/?feed=rss2",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://tejaratnews.com/feed"
+   }
+  ],
+  "choice": "https://tejaratnews.com/?feed=rss2",
+  "method": "guess",
+  "items": 100,
+  "final": "https://tejaratnews.com/feed"
+ },
+ {
+  "name": "خبرآنلاین",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.khabaronline.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.khabaronline.ir/rss"
+   }
+  ],
+  "choice": "https://www.khabaronline.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.khabaronline.ir/rss"
+ },
+ {
+  "name": "خبرنامه ایران (کانال تلگرام)",
+  "region": "ایران",
+  "platform": "telegram",
+  "tried": [
+   {
+    "path": "telegram-web",
+    "url": "https://t.me/s/khabarnamehir",
+    "status": 200,
+    "ok": true,
+    "items": 0,
+    "final": "https://t.me/s/khabarnamehir"
+   }
+  ],
+  "choice": "khabarnamehir",
+  "method": "telegram",
+  "items": 0
+ },
+ {
+  "name": "خبرگزاری ایسنا",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.isna.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.isna.ir/rss"
+   }
+  ],
+  "choice": "https://www.isna.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.isna.ir/rss"
+ },
+ {
+  "name": "خبرگزاری ایلنا",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.ilna.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.ilna.ir/feeds"
+   }
+  ],
+  "choice": "https://www.ilna.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.ilna.ir/feeds"
+ },
+ {
+  "name": "خبرگزاری بین المللی قدس",
+  "region": "بین‌الملل",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://qodsna.com/?a=content.q.rss&lang=fa",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=12)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/rss.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/feed.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/atom.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/feeds",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/index.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/?feed=rss2",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/en/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/fa/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/en/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/fa/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/rss/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/feed/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "guess",
+    "url": "https://qodsna.com/arc/outboundfeeds/rss/",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='qodsna.com', port=443): Read timed out. (read timeout=10)"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:qodsna.com+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 22,
+    "final": "https://news.google.com/rss/search?q=site:qodsna.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:qodsna.com+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+  "method": "google-fallback",
+  "items": 22
+ },
+ {
+  "name": "خبرگزاری تسنیم (کانال تلگرام)",
+  "region": "ایران",
+  "platform": "telegram",
+  "tried": [
+   {
+    "path": "telegram-web",
+    "url": "https://t.me/s/TasnimNews_Agency",
+    "status": 200,
+    "ok": true,
+    "items": 0,
+    "final": "https://t.me/s/TasnimNews_Agency"
+   }
+  ],
+  "choice": "TasnimNews_Agency",
+  "method": "telegram",
+  "items": 0
+ },
+ {
+  "name": "خبرگزاری جمهوری اسلامی (ایرنا)",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.irna.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.irna.ir/rss"
+   }
+  ],
+  "choice": "https://www.irna.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.irna.ir/rss"
+ },
+ {
+  "name": "خبرگزاری فارس",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:farsnews.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 3,
+    "final": "https://news.google.com/rss/search?q=site:farsnews.ir+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /rss (Caused by ConnectTimeoutError(<H"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/rss.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /rss.xml (Caused by ConnectTimeoutErro"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /feed (Caused by SSLError(SSLEOFError("
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/feed.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /feed.xml (Caused by SSLError(SSLEOFEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/atom.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /atom.xml (Caused by ConnectTimeoutErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/feeds",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /feeds (Caused by SSLError(SSLEOFError"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/index.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /index.xml (Caused by SSLError(SSLEOFE"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/?feed=rss2",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /?feed=rss2 (Caused by SSLError(SSLEOF"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/en/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /en/rss (Caused by ConnectTimeoutError"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/fa/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /fa/rss (Caused by SSLError(SSLEOFErro"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/en/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /en/feed (Caused by SSLError(SSLEOFErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/fa/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /fa/feed (Caused by SSLError(SSLEOFErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/rss/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /rss/news (Caused by SSLError(SSLEOFEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/feed/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /feed/news (Caused by SSLError(SSLEOFE"
+   },
+   {
+    "path": "guess",
+    "url": "https://farsnews.ir/arc/outboundfeeds/rss/",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='farsnews.ir', port=443): Max retries exceeded with url: /arc/outboundfeeds/rss/ (Caused by SSL"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:farsnews.ir+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://news.google.com/rss/search?q=site:farsnews.ir+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:farsnews.ir+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "method": "google-current",
+  "items": 100
+ },
+ {
+  "name": "خبرگزاری مهر",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.mehrnews.com/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.mehrnews.com/rss"
+   }
+  ],
+  "choice": "https://www.mehrnews.com/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.mehrnews.com/rss"
+ },
+ {
+  "name": "دفتر مقام معظم رهبری (leader.ir)",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.leader.ir/fa/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.leader.ir/fa/rss"
+   }
+  ],
+  "choice": "https://www.leader.ir/fa/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.leader.ir/fa/rss"
+ },
+ {
+  "name": "دنیای اقتصاد",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.donya-e-eqtesad.com/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://donya-e-eqtesad.com/feeds"
+   }
+  ],
+  "choice": "https://www.donya-e-eqtesad.com/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://donya-e-eqtesad.com/feeds"
+ },
+ {
+  "name": "دونالد ترامپ — تروث سوشال (بایگانی عمومی)",
+  "region": "آمریکا",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.trumpstruth.org/feed",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.trumpstruth.org/feed"
+   }
+  ],
+  "choice": "https://www.trumpstruth.org/feed",
+  "method": "current-verified",
+  "items": 100,
+  "final": "https://www.trumpstruth.org/feed"
+ },
+ {
+  "name": "عصر ایران (Asr-e Iran)",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:asriran.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": true,
+    "items": 1,
+    "final": "https://news.google.com/rss/search?q=site:asriran.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "autodiscovery",
+    "url": "https://www.asriran.com/fa/rss/allnews",
+    "status": 200,
+    "ok": true,
+    "items": 100,
+    "final": "https://www.asriran.com/fa/rss/allnews"
+   }
+  ],
+  "choice": "https://www.asriran.com/fa/rss/allnews",
+  "method": "autodiscovery",
+  "items": 100,
+  "final": "https://www.asriran.com/fa/rss/allnews"
+ },
+ {
+  "name": "مشرق نیوز",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.mashreghnews.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.mashreghnews.ir/rss"
+   }
+  ],
+  "choice": "https://www.mashreghnews.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.mashreghnews.ir/rss"
+ },
+ {
+  "name": "همشهری آنلاین",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://www.hamshahrionline.ir/rss",
+    "status": 200,
+    "ok": true,
+    "items": 30,
+    "final": "https://www.hamshahrionline.ir/rss"
+   }
+  ],
+  "choice": "https://www.hamshahrionline.ir/rss",
+  "method": "current-verified",
+  "items": 30,
+  "final": "https://www.hamshahrionline.ir/rss"
+ },
+ {
+  "name": "ورزش۳",
+  "region": "ایران",
+  "platform": "rss",
+  "tried": [
+   {
+    "path": "current",
+    "url": "https://news.google.com/rss/search?q=site:varzesh3.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:varzesh3.com+when:3d&hl=en-US&gl=US&ceid=US:en"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /rss (Caused by NameResolutionError(\""
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/rss.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /rss.xml (Caused by NameResolutionErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/feed.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /feed.xml (Caused by NameResolutionEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/atom.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /atom.xml (Caused by NameResolutionEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/feeds",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /feeds (Caused by NameResolutionError"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/index.xml",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /index.xml (Caused by NameResolutionE"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/?feed=rss2",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /?feed=rss2 (Caused by NameResolution"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/en/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /en/rss (Caused by NameResolutionErro"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/fa/rss",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /fa/rss (Caused by NameResolutionErro"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/en/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /en/feed (Caused by NameResolutionErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/fa/feed",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /fa/feed (Caused by NameResolutionErr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/rss/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /rss/news (Caused by NameResolutionEr"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/feed/news",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /feed/news (Caused by NameResolutionE"
+   },
+   {
+    "path": "guess",
+    "url": "https://varzesh3.com/arc/outboundfeeds/rss/",
+    "status": 0,
+    "ok": false,
+    "items": 0,
+    "err": "HTTPSConnectionPool(host='varzesh3.com', port=443): Max retries exceeded with url: /arc/outboundfeeds/rss/ (Caused by Na"
+   },
+   {
+    "path": "google-fallback",
+    "url": "https://news.google.com/rss/search?q=site:varzesh3.com+when:7d&hl=fa&gl=IR&ceid=IR:fa",
+    "status": 200,
+    "ok": false,
+    "items": 0,
+    "final": "https://news.google.com/rss/search?q=site:varzesh3.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+   }
+  ],
+  "choice": "https://news.google.com/rss/search?q=site:varzesh3.com+when:3d&hl=fa&gl=IR&ceid=IR:fa",
+  "method": "FAILED",
+  "items": 0
+ }
+]

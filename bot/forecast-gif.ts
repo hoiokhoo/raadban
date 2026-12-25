@@ -15,11 +15,16 @@
  * یک بار ساخته می‌شوند و بزرگ‌ترین تراکمی که حجم گیف را در سقف نگه دارد برنده است؛
  * نقشه/متن برداری است و تراکم بالاتر واقعاً شارپ‌تر رندر می‌شود.
  *
- * خواستهٔ ۲۵ دسامبر ۲۰۲۶: «ساعت رو هم بزرگ‌تر نشون بده» (فونت ۵۸) و «کنار نقشه یه
+ * خواستهٔ ۲۵ دسامبر ۲۰۲۶: «ساعت رو هم بزرگ‌تر نشون بده» و «کنار نقشه یه
  * راهنمایی — سبز بارندگی، آبی برف، سبز کم‌رنگ بارش کمتر، سفید ابر و… یه نمودار
  * تصویری برای راهنمای نقشه» → پنل عمودی «راهنمای نقشه» کنار نقشه (LEGEND_W) با
  * مقیاس سه‌پله‌ای برف/بارش + ابر/آفتابی + میلهٔ گرادیان شدت؛ زبان رنگ نقشه هم‌زمان
  * سبز شد (radarColor) تا با راهنما یکی باشد.
+ *
+ * خواستهٔ ۲۵ دسامبر (بعدازظهر): «ساعت رو بزرگتر کن و ببرش سمت اون ور» → ساعتِ فریم
+ * با فونت ۷۲ به سمت راستِ سربرگ می‌رود (عنوان/تاریخ به چپ). «پیکسل های رادار رو هم ریز
+ * تر کن تا کیفیت پیشبینی جزییات بیشتری داشته باشه» → گرید ۰٫۲۵° در صدر نردبان +
+ * مقیاسِ لکه/ابر/تاری با گام گرید (blobScaleFor/blurStdDevFor).
  */
 import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
@@ -68,6 +73,21 @@ export function blobRadius(level: 0 | 1 | 2): number {
   return [28, 34, 40][level]!;
 }
 
+/** مقیاس لکه/ابر/تاری برای گام گرید — خواستهٔ ۲۵ دسامبر (بعدازظهر): «پیکسل های رادار
+ *  رو هم ریز تر کن». اعداد blobRadius «شعاع مرجع در گام ۰٫۴°»اند و در رندر با
+ *  min(1, گام/۰٫۴) مقیاس می‌شوند — گرید ریزترِ ۰٫۲۵° → لکه‌های ~۶۲٪ ضلع و ~۲٫۶ برابر
+ *  شمار = پیکسل‌های ریزتر با جزئیات بیشتر؛ گام ≥۰٫۴° همان رفتار پیشین. خالص. */
+export function blobScaleFor(gridStepDeg: number): number {
+  return Math.min(1, Math.max(0.25, gridStepDeg) / 0.4);
+}
+
+/** انحراف معیار تارِ گاوسی متناسب با ریز‌بودن پیکسل‌ها — همان نسبتِ طراحی (۶ در ۰٫۴°)
+ *  اما هرگز کمتر از ۳٫۵ و بیشتر از ۶: با لکه‌های ریزِ ۰٫۲۵° تاری هم کوچک می‌شود تا
+ *  جزئیاتِ تازه دیده شود، نه اینکه تارِ پیشین پوشاننده‌اش کند. خالص. */
+export function blurStdDevFor(gridStepDeg: number): number {
+  return Math.min(6, Math.max(3.5, 6 * blobScaleFor(gridStepDeg)));
+}
+
 /** پله‌های تفکیک گرید — خواستهٔ ۲۰ دسامبر ۲۰۲۶: «رادار بارشی هیچی نمایش نمیده!»
  * ریشه: Open-Meteo درخواست چندنقطه‌ای را «به‌ازای هر نقطه» می‌شمارد (وزن = max(vars/10, …) ×
  * locations)؛ گرید ۰٫۴° = ۹۷۴ نقطه ≈ ۳۹۰ فراخوانیِ سهمیه — روی IP مشترک رانر (که دیگران
@@ -77,7 +97,11 @@ export function blobRadius(level: 0 | 1 | 2): number {
  * شهری که همان شب جواب می‌گیرند). هر پله فقط یک درخواست HTTP باقی می‌ماند و شانس عبور
  * از سهمیهٔ باقی‌ماندهٔ IP چند برابر می‌شود؛ رندر لکه‌ها با فاصلهٔ گرید مقیاس می‌شود تا
  * پوشش پیوسته بماند (نرمی نهایی کار فیلتر تار است). خالص و تست‌پذیر. */
-export const FORECAST_GRID_LADDER: readonly number[] = [0.4, 0.8, 1.2];
+/** (۲۵ دسامبر بعدازظهر) خواستهٔ «پیکسل های رادار رو هم ریز تر کن تا کیفیت پیشبینی
+ *  جزییات بیشتری داشته باشه»: پلهٔ ریزِ ۰٫۲۵° (~۲٬۴۰۰ نقطه، وزن سهمیه ~۹۶۰) در صدر
+ *  نردبان می‌نشیند؛ اگر Open-Meteo به‌خاطر سهمیهٔ IP مشترک ۴۲۹ داد، همان نردبان
+ *  به ۰٫۴° و درشت‌تر برمی‌گردد — ریزترین کیفیتِ ممکن در هر چرخه. */
+export const FORECAST_GRID_LADDER: readonly number[] = [0.25, 0.4, 0.8, 1.2];
 
 /** فاصلهٔ گرید به پیکسل بوم — بدترین محور (شمالی‌ترین عرض — مرکاتور شمال را می‌کشد).
  *  ضلعِ لکه ≥ این فاصله ⇒ هم‌پوشانی پیوسته در هر تفکیکی. خالص. */
@@ -146,17 +170,19 @@ export function makeForecastCellsSvg(cells: RadarCell[], gridStepDeg = 0.4): str
   const clouds: string[] = [];
   const rainSnow: string[] = [];
   const spacing = gridSpacingPx(gridStepDeg);
+  const scale = blobScaleFor(gridStepDeg);
   for (const c of cells) {
     const [x, y] = mercProject(c.lon, c.lat);
     const cur = classifyRadarSample(c.cur);
     if (cur.kind === 'cloud') {
-      const cs = Math.max(34, spacing);
+      const cs = Math.max(34 * scale, spacing);
+      const rx = Math.max(4, Math.round(cs * 0.3));
       // سفیدِ محو — «سفید ابر» (خواستهٔ ۲۵ دسامبر)؛ گروه‌آلفای 0.22 پایین‌تر همان حس مه را می‌سازد
-      clouds.push(`<rect x="${(x - cs / 2).toFixed(1)}" y="${(y - cs / 2).toFixed(1)}" width="${cs}" height="${cs}" rx="10" fill="#e8f1f8"/>`);
+      clouds.push(`<rect x="${(x - cs / 2).toFixed(1)}" y="${(y - cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${rx}" fill="#e8f1f8"/>`);
     } else if (cur.kind === 'rain' || cur.kind === 'snow') {
       const fill = radarColor(cur.kind, cur.level);
-      const s = Math.max(blobRadius(cur.level), spacing);
-      rainSnow.push(`<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" rx="${Math.round(s * 0.32)}" fill="${fill}"/>`);
+      const s = Math.max(blobRadius(cur.level) * scale, spacing);
+      rainSnow.push(`<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(Math.round(s * 0.32)).toFixed(1)}" fill="${fill}"/>`);
     }
   }
   const cloudBlock = clouds.length ? `<g opacity="0.22">\n  ${clouds.join('\n  ')}\n  </g>` : '';
@@ -244,26 +270,28 @@ export function legendPanelSvg(w: number, h: number): string {
 /** SVG کامل یک فریم پیش‌بینی — خالص. capsBlock اختیاری: برچسب‌های اندازه‌گیری‌شده
  *  (capitalsSvgMeasured) — در نبودش همان چینش تخمینی. provBlock اختیاری: لایهٔ نام
  *  استان‌ها درون قلمرو خویش (provinceNamesSvgMeasured).
- *  ساعت (خواستهٔ ۲۵ دسامبر: «ساعت رو هم بزرگ‌تر نشون بده») — ساعتِ فریم درشت
- *  (فونت ۵۸) در سمت چپ سربرگ؛ برچسب گام زمانی زیرش. نقشه همان توابع پیشین است و
+ *  ساعت (۲۵ دسامبر بعدازظهر: «ساعت رو بزرگتر کن و ببرش سمت اون ور») — ساعتِ فریم
+ *  درشت‌تر (فونت ۷۲) در سمت راستِ سربرگ؛ عنوان/تاریخ سمت چپ. نقشه همان توابع پیشین است و
  *  فقط با LEGEND_W به راست جابه‌جا می‌شود تا پنل «راهنمای نقشه» (نمودار تصویری
  *  رنگ‌ها) کنارش بنشیند. gridStepDeg (۲۰ دسامبر): به makeForecastCellsSvg می‌رود. */
 export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clockFa: string, label: string, capsBlock?: string, provBlock?: string, gridStepDeg = 0.4): string {
-  // ساعت فریم — درشت و سمت چپ (کنار عنوانِ سمت راست)
+  // ساعت فریم — (۲۵ دسامبر بعدازظهر: «ساعت رو بزرگتر کن و ببرش سمت اون ور») درشت‌تر (فونت ۷۲)
+  // در سمت راستِ سربرگ؛ عنوان/تاریخ به سمت چپ می‌روند — RTL: ساعت اول دیده می‌شود
   const clockText = clockFa ? `ساعت ${clockFa}` : label;
+  const blurStd = blurStdDevFor(gridStepDeg);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME_W}" height="${TOTAL_H}" viewBox="0 0 ${FRAME_W} ${TOTAL_H}">
   <defs>
     ${iranPlusSeasClipPath()}
     <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="6"/>
+      <feGaussianBlur stdDeviation="${blurStd.toFixed(1)}"/>
     </filter>
   </defs>
   <rect width="${FRAME_W}" height="${TOTAL_H}" fill="#0a1c30"/>
   <rect width="${FRAME_W}" height="${HEADER_H}" fill="#122f4f"/>
-  <text x="${FRAME_W - 24}" y="58" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('پیش‌بینی ۲۴ ساعتهٔ بارش ایران')}</text>
-  <text x="${FRAME_W - 24}" y="106" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="end">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
-  <text x="24" y="84" font-family="${FONT_FA}" font-size="58" font-weight="700" fill="#8ef0c0" text-anchor="start">${rtl(esc(clockText))}</text>
-  <text x="24" y="126" font-family="${FONT_FA}" font-size="22" fill="#cde4f5" text-anchor="start">${rtl(esc(label))}</text>
+  <text x="24" y="58" font-family="${FONT_FA}" font-size="40" font-weight="700" fill="#ffffff" text-anchor="start">${rtl('پیش‌بینی ۲۴ ساعتهٔ بارش ایران')}</text>
+  <text x="24" y="106" font-family="${FONT_FA}" font-size="24" fill="#9fc3e8" text-anchor="start">${rtl(esc(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}`))}</text>
+  <text x="${FRAME_W - 24}" y="96" font-family="${FONT_FA}" font-size="72" font-weight="700" fill="#8ef0c0" text-anchor="end">${rtl(esc(clockText))}</text>
+  <text x="${FRAME_W - 24}" y="134" font-family="${FONT_FA}" font-size="22" fill="#cde4f5" text-anchor="end">${rtl(esc(label))}</text>
   <text x="24" y="${HEADER_H - 16}" font-family="${FONT_FA}" font-size="20" fill="#8fb8d9" text-anchor="start">${rtl(esc('گام ساعتی تا ۲۴ ساعت'))}</text>
   <g transform="translate(${LEGEND_W}, ${HEADER_H})">
     ${seasSvg()}

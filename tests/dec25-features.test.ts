@@ -45,16 +45,19 @@ describe('پیش‌بینی ۲۴ ساعت آتی — از ساعت جاری تا
   });
 });
 
-// ---------- (۲) ساعت درشت‌تر ----------
+// ---------- (۲) ساعت درشت‌تر — ۲۵ دسامبر بعدازظهر: فونت ۷۲ و سمت راست ----------
 
-describe('ساعت فریم — درشت‌تر (خواستهٔ ۲۵ دسامبر)', () => {
+describe('ساعت فریم — درشت‌تر و سمت راست (خواستهٔ ۲۵ دسامبر بعدازظهر)', () => {
   const cells: RadarCell[] = [
     { lat: 35.7, lon: 51.4, cur: { precipitation: 2, rain: 2, snowfall: 0 }, fc: null },
   ];
-  test('فونت ساعت ۵۸ است — از ۴۰ دسامبرِ پیشین درشت‌تر', () => {
+  test('فونت ساعت ۷۲ است — از ۵۸ پیشین درشت‌تر؛ سمت راستِ سربرگ (لبهٔ فریم)', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۲۲:۰۰', stepLabelFa(0));
-    expect(svg).toMatch(/font-size="58" font-weight="700" fill="#8ef0c0"/);
+    expect(svg).toMatch(/font-size="72" font-weight="700" fill="#8ef0c0"/);
+    expect(svg).toMatch(new RegExp(`<text x="${FRAME_W - 24}"[^>]*font-size="72"[^>]*text-anchor="end">`));
     expect(svg).toContain('ساعت ۲۲:۰۰');
+    // عنوان و تاریخ به سمت چپ رفته‌اند — جابه‌جایی دو طرفِ سربرگ
+    expect(svg).toMatch(/<text x="24" y="58"[^>]*font-size="40"[^>]*text-anchor="start">/);
   });
 });
 

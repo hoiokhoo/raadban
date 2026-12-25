@@ -17,7 +17,7 @@ import {
 } from '../bot/iran-map-base';
 import { IRAN_PROVINCES } from '../bot/iran-provinces';
 import {
-  makeForecastFrameSvg, makeForecastCellsSvg, stepLabelFa, blobRadius, FORECAST_STEPS,
+  makeForecastFrameSvg, makeForecastCellsSvg, stepLabelFa, blobRadius, FORECAST_STEPS, FRAME_W,
 } from '../bot/forecast-gif';
 import { buildIranGrid } from '../bot/iran-radar';
 import type { RadarCell } from '../bot/iran-radar';
@@ -71,27 +71,28 @@ describe('پیکسل‌های ریزتر — گرید ۰٫۴° و لکه‌ها�
   });
 });
 
-// ---------- (۲) ساعت بزرگ سمت چپ ----------
+// ---------- (۲) ساعت بزرگ — ۲۵ دسامبر بعدازظهر: بزرگ‌تر (۷۲) و سمت راست ----------
 
-describe('ساعت فریم — درشت (۵۸ — خواستهٔ ۲۵ دسامبر: «ساعت رو هم بزرگ‌تر نشون بده») و سمت چپ سربرگ', () => {
+describe('ساعت فریم — درشت‌تر (۷۲ — «ساعت رو بزرگتر کن و ببرش سمت اون ور») و سمت راستِ سربرگ', () => {
   const cells: RadarCell[] = [
     { lat: 35.7, lon: 51.4, cur: { precipitation: 2, rain: 2, snowfall: 0 }, fc: null },
   ];
 
-  test('ساعت با فونت ۵۸ و text-anchor=start در x=24 (سمت چپ) رندر می‌شود', () => {
+  test('ساعت با فونت ۷۲ و text-anchor=end در سمت راستِ سربرگ (x=FRAME_W-24) رندر می‌شود', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(3));
-    expect(svg).toMatch(/<text x="24" y="\d+" [^>]*font-size="58"[^>]*text-anchor="start">/);
+    expect(svg).toMatch(new RegExp(`<text x="${FRAME_W - 24}"`)); // لبهٔ راست فریم
+    expect(svg).toMatch(/<text x="\d+" y="96" [^>]*font-size="72"[^>]*text-anchor="end">/);
     expect(svg).toContain('ساعت ۱۸:۰۰');
   });
 
-  test('دیگر ساعتِ ریز سمت راست وجود ندارد — خط ساعت قبلی (فونت ۲۳، سمت راست) حذف شد', () => {
+  test('دیگر ساعتِ درشت سمت چپ وجود ندارد — خط ساعت قبلی (فونت ۵۸، سمت چپ) حذف شد', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(0));
-    expect(svg).not.toMatch(/font-size="23"[^>]*text-anchor="end"[^>]*>[^<]*ساعت/);
-    const big = svg.match(/font-size="58" font-weight="700" fill="#8ef0c0"/);
+    expect(svg).not.toMatch(/font-size="58"[^>]*text-anchor="start"[^>]*>[^<]*ساعت/);
+    const big = svg.match(/font-size="72" font-weight="700" fill="#8ef0c0"/);
     expect(big).not.toBeNull();
   });
 
-  test('برچسب گام زمانی زیر ساعت بزرگ (سمت چپ) — ردیف راهنماکنار نقشه جایگزین چیپ‌های سربرگ شد', () => {
+  test('برچسب گام زمانی زیر ساعت بزرگ (سمت راست) — ردیف راهنماکنار نقشه جایگزین چیپ‌های سربرگ شد', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '۱۸:۰۰', stepLabelFa(7));
     expect(svg).toContain('+۷ ساعت'); // برچسب گام زیر ساعت
     expect(svg).toContain('گام ساعتی تا ۲۴ ساعت');
@@ -101,7 +102,7 @@ describe('ساعت فریم — درشت (۵۸ — خواستهٔ ۲۵ دسام�
 
   test('در نبود ساعت (دادهٔ زمانی نیامد) برچسب گام جای ساعت بزرگ می‌نشیند', () => {
     const svg = makeForecastFrameSvg(DATE, cells, '', stepLabelFa(0));
-    expect(svg).toMatch(/font-size="58"[^>]*text-anchor="start">[^<]*همین حالا/);
+    expect(svg).toMatch(/font-size="72"[^>]*text-anchor="end">[^<]*همین حالا/);
   });
 
   test('۲۵ گام ساعتی دست‌نخورده — پیش‌بینی هنوز ۲۴ ساعته است', () => {

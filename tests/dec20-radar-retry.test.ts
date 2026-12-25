@@ -17,7 +17,7 @@
  */
 import { describe, test, expect } from 'bun:test';
 import {
-  FORECAST_GRID_LADDER, gridSpacingPx, makeForecastCellsSvg, blobRadius,
+  FORECAST_GRID_LADDER, gridSpacingPx, makeForecastCellsSvg, blobRadius, blobScaleFor, blurStdDevFor,
 } from '../bot/forecast-gif';
 import { buildIranGrid, classifyRadarSample, type RadarCell } from '../bot/iran-radar';
 import { forecastMapAction } from '../bot/bot';
@@ -25,10 +25,11 @@ import { forecastMapAction } from '../bot/bot';
 // ── ۱ — نردبان تفکیک ─────────────────────────────────────────────────
 
 describe('۲۰ دسامبر — نردبان تفکیک در برابر سهمیهٔ Open-Meteo', () => {
-  test('پله‌ها: سه پلهٔ نزولیِ معقول (ریز → متوسط → درشت)', () => {
+  test('پله‌ها: نزولیِ معقول (ریز → متوسط → درشت) — پلهٔ ریز ۰٫۲۵ در صدر (۲۵ دسامبر)', () => {
     expect(FORECAST_GRID_LADDER.length).toBeGreaterThanOrEqual(3);
     expect(FORECAST_GRID_LADDER).toEqual([...FORECAST_GRID_LADDER].sort((a, b) => a - b));
-    expect(FORECAST_GRID_LADDER[0]).toBe(0.4); // کیفیتِ خواستهٔ ۴ دسامبر محفوظ
+    expect(FORECAST_GRID_LADDER[0]).toBe(0.25); // «پیکسل های رادار رو هم ریز تر کن»
+    expect(FORECAST_GRID_LADDER).toContain(0.4); // کیفیتِ خواستهٔ ۴ دسامبر محفوظ (پلهٔ دوم)
     expect(FORECAST_GRID_LADDER![FORECAST_GRID_LADDER.length - 1]).toBeLessThanOrEqual(1.2);
   });
 
@@ -47,8 +48,31 @@ describe('۲۰ دسامبر — نردبان تفکیک در برابر سهمی
     }
     // پلهٔ آخر هم‌قدِ درخواست‌های تک‌شهری است که همان شب روی IP فرسوده جواب می‌گیرند
     expect(weights[weights.length - 1]).toBeLessThan(60);
-    // و پلهٔ اول همان کیفیت پیشین (۰٫۴°) است — ~۹۷۴ نقطه
-    expect(counts[0]).toBeGreaterThan(900);
+    // و پلهٔ اول گرید ریزِ ۲۵ دسامبر است — ~۲٬۴۰۰ نقطه (۰٫۴° ~۹۷۴ به‌عنوان پلهٔ دوم)
+    expect(counts[0]).toBeGreaterThan(2000);
+    expect(counts[1]).toBeGreaterThan(900);
+  });
+
+  test('۲۵ دسامبر — پیکسل‌های ریزتر: مقیاس لکه/تاری با گام گرید کوچک می‌شود', () => {
+    // مقیاس: ۱ در ۰٫۴° و بالاتر (رفتار پیشین)، ۰٫۶۲۵ در ۰٫۲۵°
+    expect(blobScaleFor(0.4)).toBe(1);
+    expect(blobScaleFor(0.8)).toBe(1);
+    expect(blobScaleFor(1.2)).toBe(1);
+    expect(blobScaleFor(0.25)).toBeCloseTo(0.625, 5);
+    // تاری متناسب: ۶ در ۰٫۴°، ۳٫۷۵ در ۰٫۲۵° — جزئیات ریز دیده می‌شود
+    expect(blurStdDevFor(0.4)).toBe(6);
+    expect(blurStdDevFor(0.25)).toBeCloseTo(3.75, 5);
+    // لکهٔ ۰٫۲۵° ریزتر از لکهٔ ۰٫۴° است و همچنان ≥ فاصلهٔ گرید (پوشش پیوسته)
+    const cell = {
+      lat: 35.7, lon: 51.4,
+      cur: { precipitation: 0.4, rain: 0.4, snowfall: 0, cloudCover: 10 },
+      fc: null,
+    } as RadarCell;
+    const w = (s: string) => Number(s.match(/width="(\d+(?:\.\d+)?)" height/)![1]);
+    const w025 = w(makeForecastCellsSvg([cell], 0.25));
+    const w04 = w(makeForecastCellsSvg([cell], 0.4));
+    expect(w025).toBeLessThan(w04); // پیکسل ریزتر
+    expect(w025).toBeGreaterThanOrEqual(gridSpacingPx(0.25) - 0.5); // اما پیوسته
   });
 });
 
@@ -74,12 +98,12 @@ describe('۲۰ دسامبر — پوشش پیوسته در هر تفکیک', () 
       fc: null,
     } as RadarCell;
     const level = classifyRadarSample(cell.cur).level; // ۰٫۴mm/h = سبک
-    for (const step of [0.4, 0.8, 1.2]) {
+    for (const step of [0.25, 0.4, 0.8, 1.2]) {
       const svg = makeForecastCellsSvg([cell], step);
       const m = svg.match(/width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)"/);
       expect(m).toBeTruthy();
       const side = Number(m![1]);
-      const want = Math.max(blobRadius(level), gridSpacingPx(step));
+      const want = Math.max(blobRadius(level) * blobScaleFor(step), gridSpacingPx(step));
       expect(side).toBeGreaterThanOrEqual(want - 0.5);
       expect(side).toBeLessThanOrEqual(want + 0.5);
     }

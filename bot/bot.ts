@@ -7235,12 +7235,21 @@ async function main(): Promise<void> {
         if (kwTweets.length > budget.length) console.log(`📊 سقف کارت توییت: ${enToFaDigits(String(budget.length))} مورد این چرخه — ${enToFaDigits(String(kwTweets.length - budget.length))} مورد به چرخهٔ بعد می‌ماند (علامت نمی‌خورند)`);
         const pKw = tehranParts(Date.now());
         const kwDate = tripleDateOf(pKw.dateKey, 'Asia/Tehran', 'umalqura');
-        // فقط فارسی روان + نام توییت‌کننده — همان قالب کارت توییت (خواستهٔ ۱۹ نوامبر)
-        const kwCardItems = budget.map((b) => ({
+        // ۲۷ دسامبر — آواتار توییت‌زننده روی کارت توییت عادی: «توییت‌های عادی الآن فاقد
+        // عکس هستند؛ به اینها هم سمت راست خبر عکس شخص توییت‌زننده رو اضافه کن». دانلود
+        // موازی با مهلت کوتاه؛ هر شکست → نگهدارندهٔ برداری حرف اول نام (هیچ ردیف بدون آواتار نمی‌ماند)
+        const kwAvatars = await Promise.all(budget.map(async (b) => {
+          const u = (b.c.avatarUrl || '').trim();
+          if (!u) return undefined;
+          try { return (await fetchAvatarDataUri(u, 9_000)) ?? undefined; } catch { return undefined; }
+        }));
+        // فقط فارسی روان + نام توییت‌کننده + آواتار — همان قالب کارت توییت (خواستهٔ ۱۹ نوامبر)
+        const kwCardItems = budget.map((b, i) => ({
           source: b.c.label,
           fa: b.fa,
           faName: b.c.faName,
           verified: false,
+          avatarDataUri: kwAvatars[i],
         }));
         const { paged, overflow } = splitTweetItemsForCards(kwCardItems);
         const kwPages: CardPng[] = [];

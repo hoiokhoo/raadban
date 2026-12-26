@@ -30,6 +30,7 @@ import {
 import {
   splitTweetItemsByLineCap,
   splitTweetItemsForCards,
+  tweetRowHeight,
   breakingPngTooTall,
   BREAKING_PNG_MAX_HEIGHT,
   TW_MAX_LINES,
@@ -168,8 +169,14 @@ describe('نقد ۲۱ نوامبر — سپر سرریز کارت توییت', (
   });
   test('صفحه‌بندی سازگار (paginateTweetItems) همان صفحات را می‌دهد', () => {
     const { paged } = splitTweetItemsForCards([twItem('یک'), twItem('دو'), twItem('سه')]);
-    expect(paged.length).toBe(1);
-    expect(paged[0]!.length).toBe(3);
+    // ۲۷ دسامبر — ردیف توییت درشت‌تر شد (آواتار ۱۲۸px + خط ۶۲px + فونت ۴۲): سه توییتِ
+    // یک‌خطی با هم از سقف ۱۰۸۰ صفحه می‌زنند (۲+۱) — همهٔ موارد سر جایشان، هیچ حذف بی‌صدا
+    expect(paged.flat().length).toBe(3);
+    expect(paged.length).toBe(2);
+    for (const p of paged) {
+      const h = 304 + p.map((x) => tweetRowHeight(x.fa)).reduce((a, b) => a + b, 0);
+      expect(h).toBeLessThanOrEqual(1080);
+    }
   });
 });
 

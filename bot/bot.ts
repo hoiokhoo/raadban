@@ -118,7 +118,7 @@ import {
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
 import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
-import { cutAtSentence, hasCjkChars, needsTranslationLang } from './lang';
+import { cutAtSentence, hasCjkChars, hasMixedLatinSentences, needsTranslationLang, stripLatinSentences } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
   HOURLY_CORPUS_MAX_ITEMS,
@@ -724,7 +724,14 @@ export function needsTranslation(s: string): boolean {
 export function fluentFaText(g: { primary: Pick<BotItem, 'language' | 'content' | 'translationFa'> }): string | null {
   const t = (g.primary.translationFa || '').trim();
   // (۲۶ دسامبر) خروجیِ آمیخته به نویسهٔ خاوری، فارسیِ روان نیست — صفررواداری CJK
-  if (t && !needsTranslation(t) && !hasCjkChars(t)) return t;
+  if (t && !needsTranslation(t) && !hasCjkChars(t)) {
+    // (۲۷ دسامبر) ترجمهٔ ناقص دوزبانه: «فؤاد حسین: … قائل. Minister of Foreign
+    // Affairs announced: …» — جمله‌های تمام‌لاتین حذف، فارسیِ همان متن می‌ماند
+    if (!hasMixedLatinSentences(t)) return t;
+    const stripped = stripLatinSentences(t);
+    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
+    return null;
+  }
   if (g.primary.language === 'fa' && !needsTranslation(g.primary.content)) return g.primary.content;
   return null;
 }
@@ -1453,7 +1460,10 @@ const STATE_KEEP_MS = 36 * 3600_000;
 export const CYCLE_BUDGET_MS = 25 * 60_000;
 const STATE_MAX_IDS = 1200;
 const STATE_MAX_TITLES = 600;
-const STATE_MAX_TEXTS = 600;
+// ممیزی ۲۷ دسامبر — ۶۰۰ متن فقط ~۸ ساعتِ روزِ پرحجم را نگه می‌داشت و علامت‌های صبح در
+// عصر (زمان بازنشر همان رویداد از منبع دیگر) می‌پریدند؛ پنجرهٔ ۳۶ساعتهٔ خواسته‌شدهٔ
+// ضدتکرار باید واقعاً ۳۶ ساعت بماند: ۱۴۰۰ متن (~+۳۰۰KB state) حتی در تخلیهٔ انباشت.
+const STATE_MAX_TEXTS = 1400;
 
 export function emptyState(): BotState {
   return { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {} };
@@ -2001,6 +2011,27 @@ export function splitPhotoCaption(caption: string, maxLen = 1024): { caption: st
   return { caption: c.slice(0, cut), rest: c.slice(cut).trim() };
 }
 
+/** پله‌های کوتاه‌شوندهٔ کپشن — ممیزی ۲۷ دسامبر ۲۰۲۶: سقف واقعی کپشنِ sendPhoto بله از
+ *  ۱۰۲۴ کمتر است و ۳۱ عکسِ شب ۲۶ دسامبر با «message is too long» گیر کردند (متن در
+ *  کارت پایین‌تر سقوط می‌کرد؛ عکس خودِ خبر گم می‌شد). ورودی = کپشنِ ساده (بدون تگ)؛
+ *  خروجی = کپشن‌های ۶۴۰/۳۲۰/۱۲۰ با برش در مرز جمله/واژه + «…» و پلهٔ پایانی «بی‌کپشن».
+ *  خالص و تست‌پذیر — سنجیده در tests/dec27-audit-fixes.test.ts. */
+export function shortenCaptionSteps(plainCaption: string): string[] {
+  const plain = (plainCaption || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if (!plain) return [''];
+  const steps: string[] = [];
+  for (const n of [640, 320, 120]) {
+    if (plain.length <= n) break;
+    let cut = plain.lastIndexOf('. ', n);
+    if (cut < n * 0.4) cut = plain.lastIndexOf('؟ ', n);
+    if (cut < n * 0.4) cut = plain.lastIndexOf(' ', n);
+    if (cut < n * 0.4) cut = n;
+    steps.push(`${plain.slice(0, cut).trim()} …`);
+  }
+  steps.push(''); // آخرین پله — عکس بدون کپشن (عکسِ بدون متن بهتر از عکسِ هرگز‌نرسیده است)
+  return steps;
+}
+
 // ---------- API بات بله (بدون بانک اطلاعاتی — توکن فقط از محیط) ----------
 
 export async function baleApi(token: string, method: string, payload?: Record<string, unknown>, timeoutMs = 20000): Promise<{
@@ -2255,6 +2286,18 @@ export async function sendBalePhoto(token: string, chatId: string, imageUrl: str
       if (r2.ok) return { ok: true };
       return { ok: false, error: r2.error };
     }
+    // ممیزی ۲۷ دسامبر — «message is too long»: سقف واقعی کپشن بله از ۱۰۲۴ کمتر است؛
+    // پله‌های کوتاه‌شوندهٔ ۶۴۰/۳۲۰/۱۲۰/بی‌کپشن (عکس بدون متن بهتر از عکسِ هرگز‌نرسیده)
+    if (cap && /too long/i.test(String(r.error || ''))) {
+      for (const short of shortenCaptionSteps(plainCap)) {
+        const r2 = await baleApi(token, 'sendPhoto', {
+          chat_id: chatId, photo: imageUrl,
+          ...(short ? { caption: short } : {}),
+        });
+        if (r2.ok) return { ok: true };
+        if (!/too long/i.test(String(r2.error || ''))) return { ok: false, error: r2.error };
+      }
+    }
     return { ok: false, error: r.error };
   }
   return { ok: false, error: 'نامشخص' };
@@ -2269,14 +2312,30 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
   if (!dl.ok || !dl.bytes) {
     return { ok: false, error: `ارسال با URL ناموفق (${byUrl.error}) و دریافت تصویر هم ناموفق: ${dl.error || 'نامشخص'}` };
   }
+  // ممیزی ۲۷ دسامبر — قالب‌های ناپذیرفت (webp/avif/heif → UNSUPPORTED_FILE در شب ۲۶
+  // دسامبر ۶ بار) به JPEG ترنسکد می‌شوند؛ شکست ترنسکد = همان بایت‌ها (مسیر قبل).
+  let upBytes: Uint8Array = dl.bytes;
+  let upMime = (dl.contentType || 'image/jpeg').toLowerCase();
+  if (/^(image\/(webp|avif|heif|heic))/.test(upMime)) {
+    try {
+      const sharp = (await import('sharp')).default;
+      const jpeg = await sharp(Buffer.from(dl.bytes)).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+      if (jpeg.length > 0) { upBytes = new Uint8Array(jpeg); upMime = 'image/jpeg'; console.log(`🗜 تصویر ${upMime} به JPEG ترنسکد شد — بله قالب اصلی را نمی‌پذیرد (ممیزی ۲۷ دسامبر)`); }
+    } catch { /* ترنسکد ناموفق — همان قالب خام */ }
+  }
+  // ممیزی ۲۷ دسامبر — پلهٔ کوتاه‌شوندهٔ کپشن در آپلود هم (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن)
+  const capFirst = (caption || '').trim().slice(0, 1024);
+  const capSteps = capFirst ? shortenCaptionSteps(capFirst.replace(/<[^>]+>/g, '')) : [];
+  let capCur = capFirst;
+  let capStepIdx = 0;
   // نقد سخت‌گیرانهٔ ۲۱ نوامبر: این پله تک‌تلاش بود در حالی که sendBalePhotoBytes برای
   // همین مسیر ۳تلاشی با backoff شده بود (یافتهٔ ۱۶ نوامبر: ۵۰۰ گذرای آپلود) — حالا هم‌الگو.
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  const MAX_LADDER_TRIES = 3 + capSteps.length;
+  for (let attempt = 1; attempt <= MAX_LADDER_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
-    const cap = (caption || '').trim().slice(0, 1024);
-    if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
-    form.append('photo', new Blob([dl.bytes as BlobPart], { type: dl.contentType || 'image/jpeg' }), 'photo.jpg');
+    if (capCur) form.append('caption', capCur.replace(/<[^>]+>/g, ''));
+    form.append('photo', new Blob([upBytes as BlobPart], { type: upMime }), 'photo.jpg');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60_000); // (۱۰ دسامبر) ۳۰→۶۰ — آپلود به بله از رانر آمریکا در پیک کند است
     try {
@@ -2285,18 +2344,19 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
       if (res.ok) return { ok: true, mode: 'upload' };
       let retryAfterSec: number | undefined;
       try { retryAfterSec = (JSON.parse(text) as { parameters?: { retry_after?: number } })?.parameters?.retry_after; } catch { /* بدون JSON */ }
-      if (retryAfterSec && attempt < 3) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
-      if (res.status >= 500 && attempt < 3) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
+      if (retryAfterSec && attempt < MAX_LADDER_TRIES) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
+      if (res.status >= 500 && attempt < MAX_LADDER_TRIES) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
+      if (/too long/i.test(text) && capStepIdx < capSteps.length) { capCur = capSteps[capStepIdx++]!; continue; } // کپشن پله‌ای کوتاه
       return { ok: false, error: `آپلود عکس ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}` };
     } catch (e) {
       const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود عکس' : e.message) : 'خطای ناشناخته';
-      if (attempt < 3) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
+      if (attempt < MAX_LADDER_TRIES) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
       return { ok: false, error: msg };
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, error: 'آپلود عکس پس از ۳ تلاش ناموفق بود' };
+  return { ok: false, error: 'آپلود عکس پس از تلاش‌های نردبان ناموفق بود' };
 }
 
 /** آستانهٔ ترنسکد PNG→JPEG — کارت‌های ۲×/۳× (خواستهٔ کیفیت ۲۴-۲۵ نوامبر) تا ~۶MB PNG
@@ -2325,7 +2385,9 @@ export function planPhotoTranscode(byteLength: number, mime: string): boolean {
 export async function sendBalePhotoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, mime = 'image/png', replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   if (bytes.length < 1000) return { ok: false, error: `تصویر خیلی کوچک است (${bytes.length} بایت)` };
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'تصویر بزرگ‌تر از ۱۰ مگابایت است' };
-  const cap = (caption || '').trim().slice(0, 1024);
+  let cap = (caption || '').trim().slice(0, 1024);
+  const capSteps = cap ? shortenCaptionSteps(cap.replace(/<[^>]+>/g, '')) : []; // ممیزی ۲۷ دسامبر — پلهٔ «message is too long»
+  let capStepIdx = 0;
   let lastErr = '';
   let markupDropped = false; // بلهٔ قدیمی markup را نپذیرفت → آپلود بدون دکمه
   // ── ترنسکد یک‌باره پیش از حلقهٔ تلاش — یک بار تبدیل، سه بار استفاده ──
@@ -2349,7 +2411,7 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
       // ترنسکد ناموفق → همان PNG آپلود می‌شود (مسیر قبل از این تغییر)
     }
   }
-  const MAX_TRIES = 3;
+  const MAX_TRIES = 3 + capSteps.length; // ۳ تلاش اصلی + پله‌های کوتاه‌شوندهٔ کپشن (ممیزی ۲۷ دسامبر)
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
@@ -2377,6 +2439,13 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
       const waitSec = retryAfter ? Math.min(retryAfter, 30) : res.status >= 500 ? attempt * 2.5 : 0;
       if ((retryAfter || res.status >= 500) && attempt < MAX_TRIES) {
         await sleep(waitSec * 1000);
+        continue;
+      }
+      // ممیزی ۲۷ دسامبر — «message is too long»: کپشن پله‌ای کوتاه می‌شود و همین تلاش
+      // ادامه می‌یابد (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن) — عکس هرگز به‌خاطر متن قربانی نمی‌شود
+      if (/too long/i.test(text) && capStepIdx < capSteps.length) {
+        cap = capSteps[capStepIdx++]!;
+        lastErr = `کپشن طولانی — پلهٔ ${capStepIdx} کوتاه‌شده تلاش شد`;
         continue;
       }
       return { ok: false, error: lastErr };
@@ -3333,9 +3402,20 @@ export function validateBatchTranslation(x: unknown): BatchTranslationEntry[] | 
  *  ۱) بازرسی قطعی (needsTranslation) — فارسی بود → همان برمی‌گردد؛
  *  ۲) ترجمه با کل زنجیرهٔ مدل (OpenRouter اگر کلید داشت → Gemini → Pollinations)؛
  *  ۳) ترجمهٔ حاصل هم دوباره بازرسی می‌شود؛ فارسی نشد → null (ارسال ممنوع، صادقانه).
- *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند. */
+ *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند.
+ *  ممیزی ۲۷ دسامبر — قاعدهٔ ۱ب: توییت «دوزبانه» (فارسی + دمِ جمله‌های تمام‌لاتین)
+ *  سهم لاتین‌اش زیر ۳۵٪ می‌ماند و خام می‌گذشت («فؤاد حسین: … قائل Minister of
+ *  Foreign Affairs announced: …»). حالا: ترجمهٔ کاملِ دوزبانه؛ نشد → جمله‌های
+ *  تمام‌لاتین حذف (فارسیِ سالمِ همان توییت می‌ماند؛ نام/تیکرِ کوتاه دست‌نخورده). */
 export async function gateFa(text: string): Promise<string | null> {
-  if (!needsTranslation(text)) return text;
+  if (!needsTranslation(text)) {
+    if (!hasMixedLatinSentences(text)) return text; // تک‌زبانهٔ سالم — همین
+    const trMixed = await translateOne(text);
+    if (trMixed && !needsTranslation(trMixed)) return trMixed;
+    const stripped = stripLatinSentences(text);
+    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
+    return null; // ترجمه نشد و فارسیِ قابل‌ارسال هم نماند — چرخهٔ بعد دوباره
+  }
   const tr = await translateOne(text);
   if (!tr || needsTranslation(tr)) return null;
   return tr;
@@ -3990,7 +4070,7 @@ export async function collectFreshTweets(
     const dedupHandle = isTruth ? `truth/${acc.handle.toLowerCase()}` : acc.handle;
     const label = isTruth
       ? `${acc.name || `@${acc.handle}`} — تروث‌سوشال` // 🅣 حذف شد — فونت سرور گلیف ندارد و توافقی می‌شد (ممیزی ۲۷ نوامبر)
-      : `𝕏 ${acc.name || `@${acc.handle}`}`;
+      : `ایکس ${acc.name || `@${acc.handle}`}`; // 𝕏 حذف شد — همان داستان گلیف (ممیزی ۲۷ دسامبر: نویسهٔ ریاضی‌نما در متن کپشن/پیام با فونت بله توافقی رندر می‌شد)
     if (isTruth && acc.handle.toLowerCase() !== 'realdonaldtrump') {
       // آرشیو عمومی تروث‌سوشال فقط ترامپ را پوشش می‌دهد — حساب دیگرِ تروث: رد صادقانه
       console.warn(`⚠️ تروث‌سوشال: آرشیو عمومی فقط ترامپ را دارد — @${acc.handle} رد شد (هیچ ساختگی)`);
@@ -4116,6 +4196,8 @@ export interface RunSummary {
   error?: string;
   // قفل تیک به منبع — موارد بی‌خاستگاه حذف‌شده در تطبیق اجباری (رفع ریشه‌ای ⑨؛ ۱۵ نوامبر)
   groundDropped?: number;
+  // سپر ضدتکرار پس از خلاصه — خلاصه‌های شبه‌تکراریِ حذف‌شده (ممیزی ۲۷ دسامبر ۲۰۲۶)
+  dupSummaryDropped?: number;
   // اعلان‌های خودکار مدیر (خواستهٔ ۱۵ نوامبر ۲۰۲۶)
   adminAlerts?: number;
   // پیام‌های روزانه / بست نیم‌ساعته / اطلاعیهٔ فروش (خواستهٔ ۱۰ نوامبر ۲۰۲۶)
@@ -7235,12 +7317,21 @@ async function main(): Promise<void> {
         if (kwTweets.length > budget.length) console.log(`📊 سقف کارت توییت: ${enToFaDigits(String(budget.length))} مورد این چرخه — ${enToFaDigits(String(kwTweets.length - budget.length))} مورد به چرخهٔ بعد می‌ماند (علامت نمی‌خورند)`);
         const pKw = tehranParts(Date.now());
         const kwDate = tripleDateOf(pKw.dateKey, 'Asia/Tehran', 'umalqura');
-        // فقط فارسی روان + نام توییت‌کننده — همان قالب کارت توییت (خواستهٔ ۱۹ نوامبر)
-        const kwCardItems = budget.map((b) => ({
+        // ۲۷ دسامبر — آواتار توییت‌زننده روی کارت توییت عادی: «توییت‌های عادی الآن فاقد
+        // عکس هستند؛ به اینها هم سمت راست خبر عکس شخص توییت‌زننده رو اضافه کن». دانلود
+        // موازی با مهلت کوتاه؛ هر شکست → نگهدارندهٔ برداری حرف اول نام (هیچ ردیف بدون آواتار نمی‌ماند)
+        const kwAvatars = await Promise.all(budget.map(async (b) => {
+          const u = (b.c.avatarUrl || '').trim();
+          if (!u) return undefined;
+          try { return (await fetchAvatarDataUri(u, 9_000)) ?? undefined; } catch { return undefined; }
+        }));
+        // فقط فارسی روان + نام توییت‌کننده + آواتار — همان قالب کارت توییت (خواستهٔ ۱۹ نوامبر)
+        const kwCardItems = budget.map((b, i) => ({
           source: b.c.label,
           fa: b.fa,
           faName: b.c.faName,
           verified: false,
+          avatarDataUri: kwAvatars[i],
         }));
         const { paged, overflow } = splitTweetItemsForCards(kwCardItems);
         const kwPages: CardPng[] = [];
@@ -7657,6 +7748,43 @@ async function main(): Promise<void> {
           }
         }
       }
+      // ── ممیزی ۲۷ دسامبر — سپر ضدتکرارِ «پس از خلاصه» (یافتهٔ ممیزی شب ۲۶ دسامبر):
+      //    جفت‌های شبه‌تکراریِ واقعی دقیقاً همین‌اند — متن خامِ دو منبعِ مختلفِ همان رویداد
+      //    زیر آستانهٔ ژاکارد می‌ماند (پس با تجمیع/ضدتکرار خام رد نمی‌شود) اما خلاصهٔ
+      //    سه‌خطیِ مدل برای هر دو تقریباً یکسان می‌شود و «خلاصهٔ تکراری» تحویل می‌رود.
+      //    پروب ممیزی: هر ۷ جفت گریخته با متن کامل توسط همین آستانه‌ها می‌گرفت — حالت
+      //    همینجاست: خلاصهٔ هر مورد پیش از تحویل با حافظهٔ ۳۶ساعته (خلاصه‌ها + خام‌ها)
+      //    سنجیده می‌شود؛ تکراریِ معنایی = تحویل ممنوع؛ علامت + پاک‌شدن از صف همین‌جا
+      //    (مبنای منطقی: محتوایش پیش‌تر در همان مقصد مخابره شده است). ──
+      if (grounded?.text && grounded.items.length > 0) {
+        const sentKeys = [...Object.keys(state.sentMsgTexts), ...Object.keys(state.sentTitleTexts)];
+        if (sentKeys.length > 0) {
+          const sentNowSets = sentKeys.slice(-1200).map((t) => tokensOf(t));
+          const dupSummary = grounded.items.filter((g) => g.text && isSimilarToAny(g.text, sentNowSets, 0.55));
+          if (dupSummary.length > 0) {
+            const dupIdx = new Set(dupSummary.map((g) => g.matchIdx));
+            const keptG = grounded.items.filter((g) => !dupIdx.has(g.matchIdx));
+            for (const g of dupSummary) markMsg(g.text); // خلاصهٔ تکراری — بازچرخهٔ بعدی هم محدود
+            for (let mi = 0; mi < mergedItems.length; mi++) if (dupIdx.has(mi)) markMsg(mergedItems[mi].text);
+            // پاک‌سازی صادقانهٔ صف همین‌جا — تا بازچرخهٔ بعد دوباره ترجمه/خلاصه نسازد
+            const dupFirstIds = new Set([...dupIdx].map((mi) => mergedItems[mi]?.id).filter((x): x is string => Boolean(x)));
+            const keptQueue = queue.filter((q) => !(q.ids?.[0] && dupFirstIds.has(q.ids[0])));
+            queue.length = 0;
+            for (const k of keptQueue) queue.push(k);
+            grounded = { ...grounded, items: keptG, kept: keptG.length, dropped: grounded.dropped + dupSummary.length };
+            summary.dupSummaryDropped = dupSummary.length;
+            console.log(`🛡 سپر ضدتکرارِ پس از خلاصه: ${enToFaDigits(String(dupSummary.length))} خلاصهٔ شبه‌تکراری از این اسلات حذف شد (رویدادِ قبلاً مخابره‌شده از منبع دیگر؛ در آرشیو تحلیل می‌ماند)`);
+            if (keptG.length === 0) {
+              // همهٔ اسلات تکراری بود — سکوت آگاهانه؛ اسلات کامل و علامت می‌خورد تا بازچرخه نشود
+              state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
+              persistNow();
+              console.warn(`⚖️ سپر پس از خلاصه: همهٔ ${enToFaDigits(String(dupSummary.length))} مورد این اسلات تکراریِ قبلاً‌مخابره‌شده بود — اسلات سکوت آگاهانه کرد و علامت خورد (خبر تازه اسلات بعدی)`);
+            } else {
+              persistNow(); // علامت‌های تکراری — بی‌درنگ (هم‌الگوی ممیزی ۲۵ نوامبر)
+            }
+          }
+        }
+      }
       console.log(`بستهٔ بازه‌ای هوشمند: ${aiText ? 'موفق' : 'ناموفق'} — ${((Date.now() - t0) / 1000).toFixed(1)}s${r.ok && !aiText ? ' (متن مدل اعتبارسنجی نشد — اسلات می‌ماند و چرخهٔ بعد دوباره؛ هیچ خام‌ارسالی)' : ''}${grounded ? ` — تطبیق منبع: ${grounded.kept}/${grounded.total} نگه داشته، ${grounded.ticked} تیک قطعی` : ''}`);
       // ── بستهٔ تصویری ۳۰دقیقه‌ای (خواستهٔ ۳ دسامبر ۲۰۲۶): «اخبار دسته‌ای و باهم و به شکل
       //    عکسی … هر خبری از منابع میاد که شامل همون کلیدواژه‌هاست رو خلاصه ۳خطی کنی با
@@ -7706,9 +7834,15 @@ async function main(): Promise<void> {
             ok = true;
             newsPhotosSent++;
             deliveredIdx.add(ph.matchIdx);
+            // ممیزی ۲۷ دسامبر — علامتِ «همین‌لحظه‌ای»: علامت‌های این عکس در انتهای اسلات
+            // جمع می‌شدند؛ مرگ چرخه بین ارسال و جمع‌بندی (رانر/مهلت) همه را بی‌صدا می‌پراند
+            // و همان رویداد از منبع دیگر دوباره مخابره می‌شد. حالا علامت + ذخیرهٔ درجا.
+            markMsg(ph.text);
+            const mPh = mergedItems[ph.matchIdx];
+            if (mPh) markMsg(mPh.text);
             persistNow(); // عکس ارسال‌شده = مصرف‌شده (ممیزی ۲۵ نوامبر)
           } else {
-            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفق — کارت می‌گیردش
+            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفش — کارت می‌گیردش
           }
           await sleep(700);
         }

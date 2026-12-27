@@ -1,0 +1,376 @@
+diff --git a/bot/bot.ts b/bot/bot.ts
+index 1b30406..0557440 100755
+--- a/bot/bot.ts
++++ b/bot/bot.ts
+@@ -121 +121 @@ import { runImportanceJury, juryCachePut, type JuryCache } from './importance-ju
+-import { cutAtSentence, hasCjkChars, needsTranslationLang } from './lang';
++import { cutAtSentence, hasCjkChars, hasMixedLatinSentences, needsTranslationLang, stripLatinSentences } from './lang';
+@@ -727 +727,8 @@ export function fluentFaText(g: { primary: Pick<BotItem, 'language' | 'content'
+-  if (t && !needsTranslation(t) && !hasCjkChars(t)) return t;
++  if (t && !needsTranslation(t) && !hasCjkChars(t)) {
++    // (۲۷ دسامبر) ترجمهٔ ناقص دوزبانه: «فؤاد حسین: … قائل. Minister of Foreign
++    // Affairs announced: …» — جمله‌های تمام‌لاتین حذف، فارسیِ همان متن می‌ماند
++    if (!hasMixedLatinSentences(t)) return t;
++    const stripped = stripLatinSentences(t);
++    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
++    return null;
++  }
+@@ -1456 +1463,4 @@ const STATE_MAX_TITLES = 600;
+-const STATE_MAX_TEXTS = 600;
++// ممیزی ۲۷ دسامبر — ۶۰۰ متن فقط ~۸ ساعتِ روزِ پرحجم را نگه می‌داشت و علامت‌های صبح در
++// عصر (زمان بازنشر همان رویداد از منبع دیگر) می‌پریدند؛ پنجرهٔ ۳۶ساعتهٔ خواسته‌شدهٔ
++// ضدتکرار باید واقعاً ۳۶ ساعت بماند: ۱۴۰۰ متن (~+۳۰۰KB state) حتی در تخلیهٔ انباشت.
++const STATE_MAX_TEXTS = 1400;
+@@ -2003,0 +2014,21 @@ export function splitPhotoCaption(caption: string, maxLen = 1024): { caption: st
++/** پله‌های کوتاه‌شوندهٔ کپشن — ممیزی ۲۷ دسامبر ۲۰۲۶: سقف واقعی کپشنِ sendPhoto بله از
++ *  ۱۰۲۴ کمتر است و ۳۱ عکسِ شب ۲۶ دسامبر با «message is too long» گیر کردند (متن در
++ *  کارت پایین‌تر سقوط می‌کرد؛ عکس خودِ خبر گم می‌شد). ورودی = کپشنِ ساده (بدون تگ)؛
++ *  خروجی = کپشن‌های ۶۴۰/۳۲۰/۱۲۰ با برش در مرز جمله/واژه + «…» و پلهٔ پایانی «بی‌کپشن».
++ *  خالص و تست‌پذیر — سنجیده در tests/dec27-audit-fixes.test.ts. */
++export function shortenCaptionSteps(plainCaption: string): string[] {
++  const plain = (plainCaption || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
++  if (!plain) return [''];
++  const steps: string[] = [];
++  for (const n of [640, 320, 120]) {
++    if (plain.length <= n) break;
++    let cut = plain.lastIndexOf('. ', n);
++    if (cut < n * 0.4) cut = plain.lastIndexOf('؟ ', n);
++    if (cut < n * 0.4) cut = plain.lastIndexOf(' ', n);
++    if (cut < n * 0.4) cut = n;
++    steps.push(`${plain.slice(0, cut).trim()} …`);
++  }
++  steps.push(''); // آخرین پله — عکس بدون کپشن (عکسِ بدون متن بهتر از عکسِ هرگز‌نرسیده است)
++  return steps;
++}
++
+@@ -2257,0 +2289,12 @@ export async function sendBalePhoto(token: string, chatId: string, imageUrl: str
++    // ممیزی ۲۷ دسامبر — «message is too long»: سقف واقعی کپشن بله از ۱۰۲۴ کمتر است؛
++    // پله‌های کوتاه‌شوندهٔ ۶۴۰/۳۲۰/۱۲۰/بی‌کپشن (عکس بدون متن بهتر از عکسِ هرگز‌نرسیده)
++    if (cap && /too long/i.test(String(r.error || ''))) {
++      for (const short of shortenCaptionSteps(plainCap)) {
++        const r2 = await baleApi(token, 'sendPhoto', {
++          chat_id: chatId, photo: imageUrl,
++          ...(short ? { caption: short } : {}),
++        });
++        if (r2.ok) return { ok: true };
++        if (!/too long/i.test(String(r2.error || ''))) return { ok: false, error: r2.error };
++      }
++    }
+@@ -2271,0 +2315,16 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
++  // ممیزی ۲۷ دسامبر — قالب‌های ناپذیرفت (webp/avif/heif → UNSUPPORTED_FILE در شب ۲۶
++  // دسامبر ۶ بار) به JPEG ترنسکد می‌شوند؛ شکست ترنسکد = همان بایت‌ها (مسیر قبل).
++  let upBytes: Uint8Array = dl.bytes;
++  let upMime = (dl.contentType || 'image/jpeg').toLowerCase();
++  if (/^(image\/(webp|avif|heif|heic))/.test(upMime)) {
++    try {
++      const sharp = (await import('sharp')).default;
++      const jpeg = await sharp(Buffer.from(dl.bytes)).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
++      if (jpeg.length > 0) { upBytes = new Uint8Array(jpeg); upMime = 'image/jpeg'; console.log(`🗜 تصویر ${upMime} به JPEG ترنسکد شد — بله قالب اصلی را نمی‌پذیرد (ممیزی ۲۷ دسامبر)`); }
++    } catch { /* ترنسکد ناموفق — همان قالب خام */ }
++  }
++  // ممیزی ۲۷ دسامبر — پلهٔ کوتاه‌شوندهٔ کپشن در آپلود هم (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن)
++  const capFirst = (caption || '').trim().slice(0, 1024);
++  const capSteps = capFirst ? shortenCaptionSteps(capFirst.replace(/<[^>]+>/g, '')) : [];
++  let capCur = capFirst;
++  let capStepIdx = 0;
+@@ -2274 +2333,2 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
+-  for (let attempt = 1; attempt <= 3; attempt++) {
++  const MAX_LADDER_TRIES = 3 + capSteps.length;
++  for (let attempt = 1; attempt <= MAX_LADDER_TRIES; attempt++) {
+@@ -2277,3 +2337,2 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
+-    const cap = (caption || '').trim().slice(0, 1024);
+-    if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
+-    form.append('photo', new Blob([dl.bytes as BlobPart], { type: dl.contentType || 'image/jpeg' }), 'photo.jpg');
++    if (capCur) form.append('caption', capCur.replace(/<[^>]+>/g, ''));
++    form.append('photo', new Blob([upBytes as BlobPart], { type: upMime }), 'photo.jpg');
+@@ -2288,2 +2347,3 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
+-      if (retryAfterSec && attempt < 3) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
+-      if (res.status >= 500 && attempt < 3) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
++      if (retryAfterSec && attempt < MAX_LADDER_TRIES) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
++      if (res.status >= 500 && attempt < MAX_LADDER_TRIES) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
++      if (/too long/i.test(text) && capStepIdx < capSteps.length) { capCur = capSteps[capStepIdx++]!; continue; } // کپشن پله‌ای کوتاه
+@@ -2293 +2353 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
+-      if (attempt < 3) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
++      if (attempt < MAX_LADDER_TRIES) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
+@@ -2299 +2359 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
+-  return { ok: false, error: 'آپلود عکس پس از ۳ تلاش ناموفق بود' };
++  return { ok: false, error: 'آپلود عکس پس از تلاش‌های نردبان ناموفق بود' };
+@@ -2328 +2388,3 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
+-  const cap = (caption || '').trim().slice(0, 1024);
++  let cap = (caption || '').trim().slice(0, 1024);
++  const capSteps = cap ? shortenCaptionSteps(cap.replace(/<[^>]+>/g, '')) : []; // ممیزی ۲۷ دسامبر — پلهٔ «message is too long»
++  let capStepIdx = 0;
+@@ -2352 +2414 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
+-  const MAX_TRIES = 3;
++  const MAX_TRIES = 3 + capSteps.length; // ۳ تلاش اصلی + پله‌های کوتاه‌شوندهٔ کپشن (ممیزی ۲۷ دسامبر)
+@@ -2381,0 +2444,7 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
++      // ممیزی ۲۷ دسامبر — «message is too long»: کپشن پله‌ای کوتاه می‌شود و همین تلاش
++      // ادامه می‌یابد (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن) — عکس هرگز به‌خاطر متن قربانی نمی‌شود
++      if (/too long/i.test(text) && capStepIdx < capSteps.length) {
++        cap = capSteps[capStepIdx++]!;
++        lastErr = `کپشن طولانی — پلهٔ ${capStepIdx} کوتاه‌شده تلاش شد`;
++        continue;
++      }
+@@ -3336 +3405,5 @@ export function validateBatchTranslation(x: unknown): BatchTranslationEntry[] |
+- *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند. */
++ *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند.
++ *  ممیزی ۲۷ دسامبر — قاعدهٔ ۱ب: توییت «دوزبانه» (فارسی + دمِ جمله‌های تمام‌لاتین)
++ *  سهم لاتین‌اش زیر ۳۵٪ می‌ماند و خام می‌گذشت («فؤاد حسین: … قائل Minister of
++ *  Foreign Affairs announced: …»). حالا: ترجمهٔ کاملِ دوزبانه؛ نشد → جمله‌های
++ *  تمام‌لاتین حذف (فارسیِ سالمِ همان توییت می‌ماند؛ نام/تیکرِ کوتاه دست‌نخورده). */
+@@ -3338 +3411,8 @@ export async function gateFa(text: string): Promise<string | null> {
+-  if (!needsTranslation(text)) return text;
++  if (!needsTranslation(text)) {
++    if (!hasMixedLatinSentences(text)) return text; // تک‌زبانهٔ سالم — همین
++    const trMixed = await translateOne(text);
++    if (trMixed && !needsTranslation(trMixed)) return trMixed;
++    const stripped = stripLatinSentences(text);
++    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
++    return null; // ترجمه نشد و فارسیِ قابل‌ارسال هم نماند — چرخهٔ بعد دوباره
++  }
+@@ -3993 +4073 @@ export async function collectFreshTweets(
+-      : `𝕏 ${acc.name || `@${acc.handle}`}`;
++      : `ایکس ${acc.name || `@${acc.handle}`}`; // 𝕏 حذف شد — همان داستان گلیف (ممیزی ۲۷ دسامبر: نویسهٔ ریاضی‌نما در متن کپشن/پیام با فونت بله توافقی رندر می‌شد)
+@@ -4118,0 +4199,2 @@ export interface RunSummary {
++  // سپر ضدتکرار پس از خلاصه — خلاصه‌های شبه‌تکراریِ حذف‌شده (ممیزی ۲۷ دسامبر ۲۰۲۶)
++  dupSummaryDropped?: number;
+@@ -7659,0 +7742,37 @@ async function main(): Promise<void> {
++      // ── ممیزی ۲۷ دسامبر — سپر ضدتکرارِ «پس از خلاصه» (یافتهٔ ممیزی شب ۲۶ دسامبر):
++      //    جفت‌های شبه‌تکراریِ واقعی دقیقاً همین‌اند — متن خامِ دو منبعِ مختلفِ همان رویداد
++      //    زیر آستانهٔ ژاکارد می‌ماند (پس با تجمیع/ضدتکرار خام رد نمی‌شود) اما خلاصهٔ
++      //    سه‌خطیِ مدل برای هر دو تقریباً یکسان می‌شود و «خلاصهٔ تکراری» تحویل می‌رود.
++      //    پروب ممیزی: هر ۷ جفت گریخته با متن کامل توسط همین آستانه‌ها می‌گرفت — حالت
++      //    همینجاست: خلاصهٔ هر مورد پیش از تحویل با حافظهٔ ۳۶ساعته (خلاصه‌ها + خام‌ها)
++      //    سنجیده می‌شود؛ تکراریِ معنایی = تحویل ممنوع؛ علامت + پاک‌شدن از صف همین‌جا
++      //    (مبنای منطقی: محتوایش پیش‌تر در همان مقصد مخابره شده است). ──
++      if (grounded?.text && grounded.items.length > 0) {
++        const sentKeys = [...Object.keys(state.sentMsgTexts), ...Object.keys(state.sentTitleTexts)];
++        if (sentKeys.length > 0) {
++          const sentNowSets = sentKeys.slice(-1200).map((t) => tokensOf(t));
++          const dupSummary = grounded.items.filter((g) => g.text && isSimilarToAny(g.text, sentNowSets, 0.55));
++          if (dupSummary.length > 0) {
++            const dupIdx = new Set(dupSummary.map((g) => g.matchIdx));
++            const keptG = grounded.items.filter((g) => !dupIdx.has(g.matchIdx));
++            for (const g of dupSummary) markMsg(g.text); // خلاصهٔ تکراری — بازچرخهٔ بعدی هم محدود
++            for (let mi = 0; mi < mergedItems.length; mi++) if (dupIdx.has(mi)) markMsg(mergedItems[mi].text);
++            // پاک‌سازی صادقانهٔ صف همین‌جا — تا بازچرخهٔ بعد دوباره ترجمه/خلاصه نسازد
++            const dupFirstIds = new Set([...dupIdx].map((mi) => mergedItems[mi]?.id).filter((x): x is string => Boolean(x)));
++            const keptQueue = queue.filter((q) => !(q.ids?.[0] && dupFirstIds.has(q.ids[0])));
++            queue.length = 0;
++            for (const k of keptQueue) queue.push(k);
++            grounded = { ...grounded, items: keptG, kept: keptG.length, dropped: grounded.dropped + dupSummary.length };
++            summary.dupSummaryDropped = dupSummary.length;
++            console.log(`🛡 سپر ضدتکرارِ پس از خلاصه: ${enToFaDigits(String(dupSummary.length))} خلاصهٔ شبه‌تکراری از این اسلات حذف شد (رویدادِ قبلاً مخابره‌شده از منبع دیگر؛ در آرشیو تحلیل می‌ماند)`);
++            if (keptG.length === 0) {
++              // همهٔ اسلات تکراری بود — سکوت آگاهانه؛ اسلات کامل و علامت می‌خورد تا بازچرخه نشود
++              state.lastNewsSlotKey = newsSlotKey!; // newsGate تضمین می‌کند غیر null
++              persistNow();
++              console.warn(`⚖️ سپر پس از خلاصه: همهٔ ${enToFaDigits(String(dupSummary.length))} مورد این اسلات تکراریِ قبلاً‌مخابره‌شده بود — اسلات سکوت آگاهانه کرد و علامت خورد (خبر تازه اسلات بعدی)`);
++            } else {
++              persistNow(); // علامت‌های تکراری — بی‌درنگ (هم‌الگوی ممیزی ۲۵ نوامبر)
++            }
++          }
++        }
++      }
+@@ -7708,0 +7828,6 @@ async function main(): Promise<void> {
++            // ممیزی ۲۷ دسامبر — علامتِ «همین‌لحظه‌ای»: علامت‌های این عکس در انتهای اسلات
++            // جمع می‌شدند؛ مرگ چرخه بین ارسال و جمع‌بندی (رانر/مهلت) همه را بی‌صدا می‌پراند
++            // و همان رویداد از منبع دیگر دوباره مخابره می‌شد. حالا علامت + ذخیرهٔ درجا.
++            markMsg(ph.text);
++            const mPh = mergedItems[ph.matchIdx];
++            if (mPh) markMsg(mPh.text);
+@@ -7711 +7836 @@ async function main(): Promise<void> {
+-            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفق — کارت می‌گیردش
++            cardRaw.push({ text: ph.text, tick: ph.tick, source: ph.source, matchIdx: ph.matchIdx }); // عکس ناموفش — کارت می‌گیردش
+diff --git a/bot/bundle.ts b/bot/bundle.ts
+index cb2fe80..2cdadb3 100644
+--- a/bot/bundle.ts
++++ b/bot/bundle.ts
+@@ -12,0 +13 @@ import { shiftDateKey } from './calendar';
++import { hasMixedLatinSentences, stripLatinSentences } from './lang';
+@@ -243 +244,3 @@ export interface TweetBundleResult {
+- *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر. */
++ *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر.
++ *  (۲۷ دسامبر — ممیزی شب ۲۶) توییت دوزبانه: جمله‌های تمام‌لاتین («… Minister of Foreign
++ *  Affairs announced: …») حذف — آخرین سپر پیش از نمایش، هر مسیر ورودی را پوشش می‌دهد. */
+@@ -246 +249,5 @@ export function tweetDisplayBody(_orig: string | undefined, fa: string, faName?:
+-  const t = one(fa);
++  let t = one(fa);
++  if (t && hasMixedLatinSentences(t)) {
++    const stripped = one(stripLatinSentences(t));
++    if (stripped.length >= 24) t = stripped;
++  }
+diff --git a/bot/lang.ts b/bot/lang.ts
+index 0af6de4..09e79d3 100644
+--- a/bot/lang.ts
++++ b/bot/lang.ts
+@@ -139,0 +140,40 @@ export function cutAtSentence(text: string, maxLen: number): string {
++
++// ── ممیزی ۲۷ دسامبر — توییت‌های دوزبانه (فارسی + دمِ انگلیسی): سهم لاتین زیر ۳۵٪
++//    از دروازهٔ needsTranslation رد می‌شود و متن خامِ آمیخته می‌رود («فؤاد حسین: … قائل
++//    Minister of Foreign Affairs announced: …»). این دو گارد، جمله‌های تمام‌لاتین را
++//    می‌گیرند: اول ترجمهٔ کاملِ دوزبانه؛ نشد → جمله‌های تمام‌لاتین حذف. خالص/تست‌پذیر. ──
++
++/** جمله‌های متن — مرز . ! ؟ … ؛ و خط‌جدید. خالص. */
++function splitSentences(s: string): string[] {
++  return (s || '')
++    .split(/(?<=[.!؟…؛])\s+|\n+/)
++    .map((x) => x.trim())
++    .filter(Boolean);
++}
++
++/** جمله‌ای که هیچ نویسهٔ عربی‌فارسی ندارد و ≥۳ واژهٔ لاتینِ ≥۳‌حرفی دارد؟ */
++function isFullLatinSentence(sentence: string): boolean {
++  if (/[\u0600-\u06FF]/.test(sentence)) return false;
++  const words = sentence.match(/[A-Za-z][A-Za-z'’-]{2,}/g) || [];
++  return words.length >= 3;
++}
++
++/** متن دوزبانهٔ واقعی است؟ (فارسیِ چشمگیر + دُم لاتینِ جمله‌ای) — گارد پیش از ارسال */
++export function hasMixedLatinSentences(s: string): boolean {
++  const t = (s || '').trim();
++  if (t.length < 24) return false;
++  const p = scriptProfile(t);
++  if (p.letters === 0) return false;
++  if (p.arabic / p.letters < 0.35) return false; // اساساً فارسی نیست — دروازهٔ دیگر
++  if (p.latin / p.letters < 0.08) return false; // لاتینِ معنادار ندارد (نام/تیکر کوتاه اشکال ندارد)
++  return splitSentences(t).some(isFullLatinSentence);
++}
++
++/** حذف جمله‌های تمام‌لاتین از متن فارسی — نام‌ها/تیکرهای کوتاهِ داخل جمله‌های فارسی عیناً می‌مانند */
++export function stripLatinSentences(s: string): string {
++  const t = (s || '').trim();
++  if (!t) return t;
++  const kept = splitSentences(t).filter((sen) => !isFullLatinSentence(sen));
++  const out = kept.join(' ').replace(/\s+/g, ' ').trim();
++  return out;
++}
+diff --git a/tests/dec27-audit-fixes.test.ts b/tests/dec27-audit-fixes.test.ts
+new file mode 100644
+index 0000000..21d7f80
+--- /dev/null
++++ b/tests/dec27-audit-fixes.test.ts
+@@ -0,0 +1,123 @@
++/**
++ * ممیزی ۲۷ دسامبر ۲۰۲۶ — اصلاحات ریشه‌ای یافته‌های ممیزی شب ۲۶ دسامبر:
++ *  ۱) کپشن بلند → «message is too long» (۳۱ عکسِ گم‌شده): پله‌های کوتاه‌شونده ۶۴۰/۳۲۰/۱۲۰/بی‌کپشن
++ *  ۲) توییت دوزبانه (فارسی + دمِ لاتین) خام می‌گذشت: گارد جمله‌های تمام‌لاتین
++ *  ۳) جفت‌های شبه‌تکراری گریخته: آستانه‌های ضدتکرار روی متن کامل می‌گیرندند — قفلِ همان آستانه‌ها
++ *  ۴) حافظهٔ ضدتکرار ۶۰۰→۱۴۰۰ (پنجرهٔ واقعی ۳۶ ساعت)
++ * همهٔ تست‌ها خالص‌اند — بدون شبکه.
++ */
++import { describe, expect, test } from 'bun:test';
++import { shortenCaptionSteps, isSimilarToAny, tokensOf, mergeSentState, type BotState } from '../bot/bot';
++import { hasMixedLatinSentences, stripLatinSentences } from '../bot/lang';
++
++// ── ۱) پله‌های کوتاه‌شوندهٔ کپشن ──
++describe('shortenCaptionSteps — پلهٔ «message is too long» (ممیزی ۲۷ دسامبر)', () => {
++  test('کپشن بلند: پله‌های ۶۴۰/۳۲۰/۱۲۰ با برش مرز جمله + پلهٔ پایانی بی‌کپشن', () => {
++    const long = Array.from({ length: 60 }, (_, i) => `جملهٔ شمارهٔ ${i} دربارهٔ رویداد امروز است.`).join(' ');
++    expect(long.length).toBeGreaterThan(700);
++    const steps = shortenCaptionSteps(long);
++    expect(steps.length).toBe(4); // ۶۴۰ + ۳۲۰ + ۱۲۰ + بی‌کپشن
++    expect(steps[0]!.length).toBeLessThanOrEqual(646); // برش + « …»
++    expect(steps[0]!.length).toBeGreaterThan(500);
++    expect(steps[0]).toContain('…');
++    expect(steps[1]!.length).toBeLessThanOrEqual(326);
++    expect(steps[2]!.length).toBeLessThanOrEqual(126);
++    expect(steps[3]).toBe(''); // پلهٔ آخر — عکس بی‌کپشن
++  });
++
++  test('کپشن کوتاه: هیچ پله‌ای جز بی‌کپشن', () => {
++    const steps = shortenCaptionSteps('خبر کوتاه است.');
++    expect(steps).toEqual(['']);
++  });
++
++  test('کپشن خالی: فقط بی‌کپشن', () => {
++    expect(shortenCaptionSteps('')).toEqual(['']);
++    expect(shortenCaptionSteps('  ')).toEqual(['']);
++  });
++
++  test('تگ HTML ورودی حذف می‌شود (برش امن بدون شکستن تگ)', () => {
++    const long = `<b>منبع</b>\n\n${'متنِ خبرِ بلند. '.repeat(60)}`;
++    const steps = shortenCaptionSteps(long);
++    expect(steps[0]!).not.toContain('<');
++    expect(steps[0]!.length).toBeGreaterThan(300);
++  });
++});
++
++// ── ۲) گارد توییت دوزبانه ──
++describe('hasMixedLatinSentences / stripLatinSentences — توییت دوزبانه (ممیزی ۲۷ دسامبر)', () => {
++  test('نمونهٔ ممیزی (فارسی‌اکثریت + دُم لاتین): جملهٔ تمام‌لاتین حذف می‌شود', () => {
++    const leaked = 'فؤاد حسین: برای گفتگوهای هیئت عراقی در ایران اهمیت بسیار زیادی قائل است و گفتگوهای پیش‌رو را حیاتی می‌داند. Minister of Foreign Affairs of Iraq announced the visit today.';
++    expect(hasMixedLatinSentences(leaked)).toBe(true);
++    const stripped = stripLatinSentences(leaked);
++    expect(stripped).toContain('فؤاد حسین');
++    expect(stripped).not.toContain('Minister of Foreign Affairs');
++    expect(stripped.length).toBeGreaterThan(30);
++  });
++
++  test('نمونهٔ ممیزی (چند جملهٔ فارسی + دُم لاتین بلند): «ریزش ساختمان … Causing …»', () => {
++    const leaked = 'ریزش ساختمان در حال ساخت در منطقه ۱۰ تهران گزارش شد و آواربردازی ادامه دارد. Causing residents to be urgently relocated to Tehran hotels.';
++    expect(hasMixedLatinSentences(leaked)).toBe(true);
++    const stripped = stripLatinSentences(leaked);
++    expect(stripped).toContain('ریزش ساختمان');
++    expect(stripped).not.toContain('Causing residents');
++  });
++
++  test('فارسی سالم با نام/تیکر کوتاه لاتین: گارد نمی‌گیرد (FPV/Baghdad دست‌نخورده)', () => {
++    const clean = 'ارتش ایران از خطوط انبوه تولید پهپادهای انتحاری FPV رونمایی کرد و در Baghdad مستقر است.';
++    expect(hasMixedLatinSentences(clean)).toBe(false);
++    expect(stripLatinSentences(clean)).toBe(clean); // جملهٔ فارسی با واژهٔ لاتین — عیناً می‌ماند
++  });
++
++  test('انگلیسی خالص: گارد دوزبانگی نمی‌گیرد (کار دروازهٔ needsTranslation است)', () => {
++    const pureEn = 'The minister announced that talks will continue tomorrow morning.';
++    expect(hasMixedLatinSentences(pureEn)).toBe(false);
++  });
++
++  test('جمله‌های باقی‌مانده با نقاط حذفی وصل می‌شوند (بی‌نقطهٔ ویرانگر نمی‌ماند)', () => {
++    const t = 'جمله اول. Second full latin sentence here now. جمله سوم.';
++    const out = stripLatinSentences(t);
++    expect(out).toContain('جمله اول');
++    expect(out).toContain('جمله سوم');
++    expect(out).not.toContain('Second');
++  });
++});
++
++// ── ۳) قفل آستانه‌های ضدتکرار روی جفت‌های گریختهٔ واقعی ──
++describe('آستانه‌های ضدتکرار روی جفت‌های ممیزی شب ۲۶ دسامبر', () => {
++  const pairs: Array<[string, string]> = [
++    ['هیأت عالی‌رتبه سیاسی و امنیتی عراق برای پیگیری موضوع حملات به نفتکش‌ها، انحصار سلاح و کاهش تنش‌های منطقه‌ای وارد تهران شد', 'هیأت عالی‌رتبه سیاسی و امنیتی عراق وارد تهران شد و درباره کاهش تنش‌های منطقه‌ای گفتگو خواهد کرد'],
++    ['ایران هشدار داد در صورت تجدید نبرد، زیرساخت‌های هوش مصنوعی آمریکا در منطقه را هدف قرار خواهد داد', 'ایران هشدار داد در صورت تجدید نبرد، زیرساخت‌های هوش مصنوعی آمریکا در منطقه را هدف قرار می‌کند'],
++    ['کتائب حزب‌الله عراق اعلام کرد تعدادی از فرماندهان و اعضای خود در شرق بغداد بازداشت', 'کتائب حزب‌الله عراق اعلام کرد تعدادی از فرماندهان و اعضای خود در شرق بغداد بازداشت شده‌اند'],
++    ['وزیر امور خارجه ایران اعلام کرد هیچ مذاکره‌ای با آمریکا در جریان نیست', 'وزیر امور خارجه ایران اعلام کرد هیچ مذاکره‌ای با آمریکا در جریان نیست و بر ادامه تحریم‌ها تأکید کرد'],
++  ];
++  test('هر جفت با آستانهٔ سپرِ پس از خلاصه (isSimilarToAny 0٫۵۵) گرفته می‌شود', () => {
++    for (const [a, b] of pairs) {
++      const setB = [tokensOf(b)];
++      expect(isSimilarToAny(a, setB, 0.55)).toBe(true);
++    }
++  });
++  test('خبرِ بی‌ربط نمی‌گیرد (آستانهٔ محافظه‌کار)', () => {
++    const setOther = [tokensOf('قیمت دلار در بازار آزاد تهران امروز کاهش یافت و معامله‌گران منتظر نتیجه مذاکرات هستند')];
++    expect(isSimilarToAny('فوتبال تیم ملی ایران به مرحله بعد صعود کرد و بازی برگشت را در تهران برگزار می‌کند', setOther, 0.55)).toBe(false);
++  });
++});
++
++// ── ۴) حافظهٔ ضدتکرار ۱۴۰۰تایی ──
++describe('mergeSentState — سقف ۱۴۰۰ متن (پنجرهٔ واقعی ۳۶ ساعت)', () => {
++  test('۱۴۰۰+ درج در دو نوبت → سقف ۱۴۰۰؛ نوبتِ تازه‌تر (ts بالاتر) کامل می‌ماند', () => {
++    const st = { sentIds: {}, sentTitles: {}, sentTitleTexts: {}, sentMsgTexts: {} } as unknown as BotState;
++    const tOld = 1798_200_000_000;
++    const tNew = 1798_300_000_000;
++    const first = Array.from({ length: 900 }, (_, i) => `متن قدیم ${i}`);
++    const m1 = mergeSentState(st, [], [], tOld, undefined, undefined, undefined, { titleTexts: first, msgTexts: first });
++    expect(Object.keys(m1.sentMsgTexts).length).toBe(900);
++    const newer = Array.from({ length: 800 }, (_, i) => `متن تازه ${i}`);
++    const m2 = mergeSentState(m1, [], [], tNew, undefined, undefined, undefined, { titleTexts: newer, msgTexts: newer });
++    expect(Object.keys(m2.sentMsgTexts).length).toBe(1400); // سقف دقیق
++    // نوبت تازه (ts بالاتر) کامل هست؛ بخشی از نوبت کهته رانده شده
++    expect(m2.sentMsgTexts['متن تازه 799']).toBe(tNew);
++    expect(m2.sentMsgTexts['متن تازه 0']).toBe(tNew);
++    expect(m2.sentMsgTexts['متن قدیم 0']).toBe(tOld); // ۶۰۰ از کهن‌ها ماند
++    expect(m2.sentMsgTexts['متن قدیم 899']).toBeUndefined(); // ۳۰۰۰تای اضافی رانده شد
++  });
++});

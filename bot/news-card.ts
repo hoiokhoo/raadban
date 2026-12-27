@@ -457,7 +457,7 @@ export async function renderNewsCardPages(input: NewsCardInput, opts: { maxPages
   return out;
 }
 
-// ---------- کارت توییت‌ها — فقط فارسی روان، کامل (خواستهٔ ۱۹ نوامبر) ----------
+// ---------- کارت توییت‌ها — فارسی روان، کامل + آواتار راست + فونت درشت (۲۷ دسامبر) ----------
 
 export interface TweetCardItem {
   /** برچسب منبع با نشانگر پلتفرم — «𝕏 Donald Trump» یا «🅣 Donald Trump (تروث‌سوشال)» */
@@ -468,6 +468,9 @@ export interface TweetCardItem {
   faName?: string;
   /** توییت دومانبعی/تأییدشده (بازتاب هم‌موضوع) */
   verified?: boolean;
+  /** آواتار توییت‌زننده (data URI، image/png|jpeg;base64) — «سمت راستِ خبر» (خواستهٔ ۲۷
+   *  دسامبر)؛ نبود → نگهدارندهٔ برداری با حرف اول نام */
+  avatarDataUri?: string;
 }
 
 export interface TweetCardInput {
@@ -476,29 +479,89 @@ export interface TweetCardInput {
   part?: { no: number; of: number };
 }
 
-/** هندسهٔ ردیف توییت — ارتفاع متغیر: عنوان منبع + نام فارسی + همهٔ خطوط ترجمه (کامل، بدون خلاصه‌سازی)
- *  خواستهٔ ۱۹ نوامبر: «میخوام به شکل کامل ،بدون خلاصه نویسی ، اما به زبان فارسی روان و واضح» */
-const TW_SOURCE_H = 52;
-const TW_NAME_H = 42;
-const TW_LINE_H = 40;
-/** بالشتک پایین ردیف — خط آخر (baseline) با فاصلهٔ امن در پس‌زمینهٔ ردیف می‌ماند */
-const TW_PAD_BOTTOM = 50;
-const TW_CHARS_PER_LINE = 62;
-/** سقف خطوط ترجمه هر توییت در بستهٔ عادی — توییت‌های عادی (≤۲۸۰ نویسه) ~۴-۶ خط؛
- *  پست‌های بلند تروث‌سوشال تا ~۱۹۸۰ نویسه ÷ ۶۲ → سقف ۳۲ خط (۲۰ نوامبر هشتم: بالاتر رفت از ۱۶ —
+/**
+ * هندسهٔ ردیف توییت — بازطراحی ۲۷ دسامبر ۲۰۲۶ (اسکرین‌شات کاربر از بله):
+ * «با اینکه جای خالی زیادی داره اما کادر بندی عکس مناسب نیست و حتما لازمه عکس رو
+ *  باز کنم تا توییت رو بخونم؛ در ضمن توییت‌های عادی الآن فاقد عکس هستند؛ به اینها هم
+ *  سمت راست خبر عکس شخص توییت‌زننده رو اضافه کن». سه تغییر:
+ *  ۱) فونت متن ۲۶→۴۲ (خط ۶۲px، ۳۸ نویسه/خط) — توییت در پیش‌نمایش «بدون باز کردن» خواناست؛
+ *  ۲) آواتار توییت‌زننده در سمت راست هر ردیف (هم‌چیدمان توییترِ راست‌به‌چپ): آواتار
+ *     بزرگ + نام/نام‌کاربری کنارش + متن کامل زیر آن؛
+ *  ۳) جای خالیِ کف ۶۴۰ با «درشت‌شدن فونت کل ردیف» (تا ۱٫۵×) پر می‌شود — نه نوار خالی.
+ */
+const TW_HEAD_H = 146;
+const TW_LINE_H = 62;
+const TW_PAD_BOTTOM = 54;
+/** فونت پایهٔ متن توییت — «حتما لازمه عکس رو باز کنم تا توییت رو بخونم» → ۲۶→۴۲ */
+const TW_FONT = 42;
+const TW_CHARS_PER_LINE = 38;
+const TW_NAME_FONT = 34;
+const TW_SOURCE_FONT = 26;
+/** شعاع آواتار توییت‌زننده — «سمت راست خبر» (خواستهٔ ۲۷ دسامبر) */
+const TW_AVATAR_R = 64;
+/** پله‌های بزرگ‌شدن فونت ردیف برای پُرکردن جای خالی کف ۶۴۰ — از درشت‌ترین، اولین که جا شود */
+const TW_FONT_SCALE_STEPS = [1.5, 1.4, 1.3, 1.2, 1.1, 1];
+/** سقف خطوط ترجمه هر توییت در بستهٔ عادی — توییت‌های عادی (≤۲۸۰ نویسه) ~۴-۸ خط؛
+ *  پست‌های بلند تروث‌سوشال تا ~۱۹۸۰ نویسه ÷ ۳۸ → سقف ۳۲ خط (۲۰ نوامبر هشتم: بالاتر رفت از ۱۶ —
  *  هیچ ترجمهٔ کامل توییت دیگر با «…» بریده نمی‌شود؛ ردیف بلندتر، صفحه‌بندی ارتفاعی جای آن می‌دهد) */
 export const TW_MAX_LINES = 32;
 /** سقف ارتفاع هر کارت توییت (px) — صفحه‌بندی بر پایهٔ ارتفاع واقعی ردیف‌ها.
  *  خواستهٔ ۲۵ نوامبر: «تعداد اخبار یا توییتهای هر عکس رو کمتر کن، تعداد عکسها رو بیشتر»
  *  (۶۴۰۰→۲۱۰۰)؛ خواستهٔ ۱۱ دسامبر: «تا حد ممکن مربعی باشه که بدون باز کردن هم محتواش
  *  معلوم باشد» — حالا هدف قد هر صفحه خودِ مربع ۱۰۸۰ است (کارت کوتاه‌تر با کشش فاصله‌ها
- *  دقیقاً مربع می‌شود)؛ ~۲-۳ توییت هر عکس. */
+ *  دقیقاً مربع می‌شود)؛ با فونت ۴۲ و آواتار، هر کارت ~۱-۲ توییت کامل را خوانا می‌گیرد. */
 export const TW_PAGE_MAX_HEIGHT = SQUARE;
 
-/** ارتفاع ردیف یک توییت — خالص و تست‌پذیر (صفحه‌بندی بر پایهٔ آن) — متن بدون ایموجی */
+/** ارتفاع ردیف یک توییت در مقیاس s — نویسه/خط هم مقیاس می‌شود (درشت‌تر ← خط بیشتر).
+ *  خالص و تست‌پذیر (صفحه‌بندی و رشدِ جای‌خالی بر پایهٔ آن) — متن بدون ایموجی */
+function tweetRowHeightScaled(fa: string, s: number): number {
+  const chars = Math.max(14, Math.floor(TW_CHARS_PER_LINE / s));
+  const lines = wrapFa(stripCardEmoji(fa || ''), chars, TW_MAX_LINES).length;
+  return Math.round(TW_HEAD_H * s) + Math.max(1, lines) * Math.round(TW_LINE_H * s) + Math.round(TW_PAD_BOTTOM * s);
+}
+
+/** ارتفاع ردیف یک توییت (مقیاس ۱×) — خالص و تست‌پذیر (صفحه‌بندی بر پایهٔ آن) — متن بدون ایموجی */
 export function tweetRowHeight(fa: string): number {
-  const lines = wrapFa(stripCardEmoji(fa || ''), TW_CHARS_PER_LINE, TW_MAX_LINES).length;
-  return TW_SOURCE_H + TW_NAME_H + Math.max(1, lines) * TW_LINE_H + TW_PAD_BOTTOM;
+  return tweetRowHeightScaled(fa, 1);
+}
+
+/** چیدمان کارت توییت: قد کارت سیاست پیشین (کف ۶۴۰، قد تابع محتوا) + بزرگ‌ترین مقیاس
+ *  فونت که در همان قد جا شود — محتوای کوتاه‌تر از کف با متنِ درشت‌تر پر می‌شود
+ *  («جای خالی → فونت»، نه نوار خالی). خالص و تست‌پذیر. */
+export function tweetCardLayout(items: TweetCardItem[]): { scale: number; heights: number[]; H: number; H0: number; rowGrow: number } {
+  const n = Math.max(1, items.length);
+  const gapCount = n + 1;
+  const baseHeights = items.map((it) => tweetRowHeight(it.fa));
+  const H0base = HEADER_H + 14 + baseHeights.reduce((a, b) => a + b, 0) + FOOTER_H;
+  const H = Math.max(SQUARE_MIN_H, H0base + SQUARE_GAP * gapCount);
+  let scale = 1;
+  let heights = baseHeights;
+  let H0 = H0base;
+  for (const s of TW_FONT_SCALE_STEPS) {
+    const hs = items.map((it) => tweetRowHeightScaled(it.fa, s));
+    const h0 = HEADER_H + 14 + hs.reduce((a, b) => a + b, 0) + FOOTER_H;
+    if (h0 + SQUARE_GAP * gapCount <= H) {
+      scale = s;
+      heights = hs;
+      H0 = h0;
+      break;
+    }
+  }
+  const rowGrow = Math.max(0, (H - (H0 + SQUARE_GAP * gapCount)) / n);
+  return { scale, heights, H, H0, rowGrow };
+}
+
+/** آواتار دایره‌ای توییت‌زننده — عکس (clipPath داده‌شده در defs فراخواننده) یا
+ *  نگهدارندهٔ برداری «حرف اول نام» روی زمینهٔ سبز؛ حلقهٔ سفید + قاب هم‌رنگ پالت. خالص. */
+function tweetAvatarSvg(cx: number, cy: number, r: number, dataUri: string | undefined, name: string, clipId: string): string {
+  const initial = (name || '؟').trim().charAt(0) || '؟';
+  const inner = dataUri
+    ? `<image x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMid slice" href="${esc(dataUri)}" xlink:href="${esc(dataUri)}" clip-path="url(#${clipId})"/>`
+    : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2e7d4f"/>`
+      + `<text x="${cx}" y="${cy + Math.round(r * 0.38)}" font-size="${Math.round(r * 1.05)}" font-weight="700" fill="#ffffff" text-anchor="middle">${rtl(esc(initial))}</text>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${Math.round(r * 1.05)}" fill="#ffffff" opacity="0.85"/>`
+    + inner
+    + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#4e7d61" stroke-width="4"/>`;
 }
 
 /** صفحه‌بندی توییت‌ها بر پایهٔ ارتفاع واقعی — ردیف تا جایی که مجموع ارتفاع از سقف نگذرد؛
@@ -554,22 +617,24 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   const { date, items } = input;
   if (!items || items.length === 0) return '';
   const partLabel = input.part && input.part.of > 1 ? ` — بخش ${faDigits(String(input.part.no))} از ${faDigits(String(input.part.of))}` : '';
-  const heights = items.map((it) => tweetRowHeight(it.fa));
-  const H0 = HEADER_H + 14 + heights.reduce((a, b) => a + b, 0) + FOOTER_H;
-  // ۱۴ دسامبر — «تا حد ممکن فضای خالی از بین بره»: کشِ فاصله‌ها به مربع (نوارهای خالی
-  // چندصدپیکسلی میان ۲ توییت کوتاه) حذف شد. فاصلهٔ تنفسی ثابت ۲۶px؛ قد کارت تابع
-  // محتوا؛ کف ۶۴۰px برای پرهیز از نوارِ نازک (خواستهٔ ۱۱ دسامبر) — کف با رشد قد ردیف‌ها
-  // پُر می‌شود (متن وسط‌چین عمودی) نه با فاصلهٔ خالی. صفحات بلند مثل قبل قد خود دارند.
-  const gapCount = items.length + 1;
-  const H = Math.max(SQUARE_MIN_H, H0 + SQUARE_GAP * gapCount);
-  const rowGrow = Math.max(0, (H - (H0 + SQUARE_GAP * gapCount)) / items.length); // کف → داخل ردیف‌ها
+  // ۲۷ دسامبر — چیدمان با مقیاس فونت: جای خالی کف ۶۴۰ با فونتِ درشت‌تر پر می‌شود؛
+  // قد کارت همان سیاست ۱۴ دسامبر (کف ۶۴۰، قد تابع محتوا، فاصلهٔ ثابت ۲۶px).
+  const { scale: s, heights, H, rowGrow } = tweetCardLayout(items);
   const gapExtra = SQUARE_GAP;
+  const headerH = Math.round(TW_HEAD_H * s);
+  const avatarR = Math.round(TW_AVATAR_R * s);
+  const lineH = Math.round(TW_LINE_H * s);
+  const fontText = Math.round(TW_FONT * s);
+  const fontName = Math.round(TW_NAME_FONT * s);
+  const fontSource = Math.round(TW_SOURCE_FONT * s);
+  const chars = Math.max(14, Math.floor(TW_CHARS_PER_LINE / s));
 
   const header = `
   <rect width="${W}" height="${HEADER_H}" fill="url(#hdr)"/>
   <text x="${W - PAD}" y="86" font-size="42" font-weight="700" fill="#ffffff" text-anchor="end">${rtl('توییت‌های مقامات تأثیرگذار')}</text>
   <text x="${W - PAD}" y="140" font-size="26" fill="#d3ead9" text-anchor="end">${rtl(`${date.weekdayFa} ${date.shamsi} • ${date.miladi}${partLabel}`)}</text>`;
 
+  const clipDefs: string[] = [];
   const textRight = W - PAD - 28;
   let y = HEADER_H + 14 + gapExtra;
   const rowsSvg = items
@@ -583,20 +648,30 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
       const bg = hot
         ? (i % 2 === 0 ? '#faf2da' : '#f6ecd0')
         : i % 2 === 0 ? '#e7f3e9' : '#def0e2';
-      // نام فارسی توییت‌کننده — خط عنوان؛ نبود آن → «ترجمه فارسی» (سازگاری با دادهٔ قدیمی)
+      // نام فارسی توییت‌کننده — کنار آواتار؛ نبود آن → «ترجمه فارسی» (سازگاری با دادهٔ قدیمی)
       const nameLine = (it.faName || 'ترجمه فارسی').replace(/\s+/g, ' ').trim();
-      const nameLines = wrapFa(nameLine, 60, 1);
-      const dy = rowGrow / 2; // کف قد — متن ردیف بزرگ‌شده را وسط عمودی نگه می‌دارد
-      const nameY = yTop + dy + TW_SOURCE_H + 30;
-      const faLines = wrapFa(stripCardEmoji(it.fa || ''), TW_CHARS_PER_LINE, TW_MAX_LINES);
+      const nameFirst = wrapFa(nameLine, 38, 1)[0] || nameLine;
+      const dy = rowGrow / 2; // کف قد — محتوای ردیف بزرگ‌شده را وسط عمودی نگه می‌دارد
+      // آواتار توییت‌زننده — «سمت راست خبر» (خواستهٔ ۲۷ دسامبر)؛ نام/نام‌کاربری سمت چپِ آن
+      const cx = W - PAD - 26 - avatarR;
+      const cy = yTop + dy + Math.round(headerH / 2);
+      const cid = `avt${i}`;
+      clipDefs.push(`<clipPath id="${cid}"><circle cx="${cx}" cy="${cy}" r="${avatarR}"/></clipPath>`);
+      const avatar = tweetAvatarSvg(cx, cy, avatarR, it.avatarDataUri, nameLine, cid);
+      const nameX = cx - avatarR - Math.round(24 * s);
+      const nameY = cy - Math.round(10 * s);
+      const srcY = nameY + Math.round(38 * s);
+      const faLines = wrapFa(stripCardEmoji(it.fa || ''), chars, TW_MAX_LINES);
+      const firstTextY = yTop + dy + headerH + Math.round(50 * s);
       const faSvg = faLines
-        .map((ln, j) => `<text x="${textRight}" y="${nameY + 34 + (j + 1) * TW_LINE_H}" font-size="26"${hot ? ' font-weight="700"' : ''} fill="${hot ? '#8a5a12' : '#22432f'}" text-anchor="end">${rtl(esc(ln))}</text>`)
+        .map((ln, j) => `<text x="${textRight}" y="${firstTextY + j * lineH}" font-size="${fontText}"${hot ? ' font-weight="700"' : ''} fill="${hot ? '#8a5a12' : '#22432f'}" text-anchor="end">${rtl(esc(ln))}</text>`)
         .join('\n');
       return `
   <rect x="${PAD}" y="${yTop}" width="${W - PAD * 2}" height="${heights[i]! - 12 + rowGrow}" rx="14" fill="${bg}"/>
   ${hot ? `<rect x="${PAD + 8}" y="${yTop + 10}" width="5" height="${heights[i]! - 32 + rowGrow}" rx="2.5" fill="#d9a441"/>` : ''}
-  <text x="${textRight}" y="${yTop + dy + 38}" font-size="24" font-weight="700" fill="${hot ? '#a1762a' : '#4e7d61'}" text-anchor="end">${'\u202B'}${esc(it.source)}${it.verified ? '<tspan fill="#16a34a" font-weight="700"> ✓</tspan>' : ''}${'\u202C'}</text>
-  <text x="${textRight}" y="${nameY}" font-size="27" font-weight="700" fill="#1c5f38" text-anchor="end">${rtl(esc(nameLines[0] || nameLine))}</text>
+  ${avatar}
+  <text x="${nameX}" y="${nameY}" font-size="${fontName}" font-weight="700" fill="${hot ? '#8a5a12' : '#1c5f38'}" text-anchor="end">${rtl(esc(nameFirst))}</text>
+  <text x="${nameX}" y="${srcY}" font-size="${fontSource}" font-weight="700" fill="${hot ? '#a1762a' : '#4e7d61'}" text-anchor="end">${'\u202B'}${esc(it.source)}${it.verified ? '<tspan fill="#16a34a" font-weight="700"> ✓</tspan>' : ''}${'\u202C'}</text>
   ${faSvg}`;
     })
     .join('');
@@ -605,11 +680,12 @@ export function makeTweetCardSvg(input: TweetCardInput): string {
   const footer = `
   <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#3f6b52" text-anchor="end">${rtl('رصدبان • توییت/تروث‌سوشال مقامات تأثیرگذار')}</text>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
   <defs>
     <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#227a44"/>
     </linearGradient>
+    ${clipDefs.join('')}
   </defs>
   <rect width="${W}" height="${H}" fill="#eef6ee"/>
   ${header}

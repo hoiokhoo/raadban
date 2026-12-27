@@ -137,3 +137,43 @@ export function cutAtSentence(text: string, maxLen: number): string {
   const sp = win.lastIndexOf(' ');
   return (sp > maxLen * 0.6 ? t.slice(0, sp) : win).trimEnd() + '…';
 }
+
+// ── ممیزی ۲۷ دسامبر — توییت‌های دوزبانه (فارسی + دمِ انگلیسی): سهم لاتین زیر ۳۵٪
+//    از دروازهٔ needsTranslation رد می‌شود و متن خامِ آمیخته می‌رود («فؤاد حسین: … قائل
+//    Minister of Foreign Affairs announced: …»). این دو گارد، جمله‌های تمام‌لاتین را
+//    می‌گیرند: اول ترجمهٔ کاملِ دوزبانه؛ نشد → جمله‌های تمام‌لاتین حذف. خالص/تست‌پذیر. ──
+
+/** جمله‌های متن — مرز . ! ؟ … ؛ و خط‌جدید. خالص. */
+function splitSentences(s: string): string[] {
+  return (s || '')
+    .split(/(?<=[.!؟…؛])\s+|\n+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** جمله‌ای که هیچ نویسهٔ عربی‌فارسی ندارد و ≥۳ واژهٔ لاتینِ ≥۳‌حرفی دارد؟ */
+function isFullLatinSentence(sentence: string): boolean {
+  if (/[\u0600-\u06FF]/.test(sentence)) return false;
+  const words = sentence.match(/[A-Za-z][A-Za-z'’-]{2,}/g) || [];
+  return words.length >= 3;
+}
+
+/** متن دوزبانهٔ واقعی است؟ (فارسیِ چشمگیر + دُم لاتینِ جمله‌ای) — گارد پیش از ارسال */
+export function hasMixedLatinSentences(s: string): boolean {
+  const t = (s || '').trim();
+  if (t.length < 24) return false;
+  const p = scriptProfile(t);
+  if (p.letters === 0) return false;
+  if (p.arabic / p.letters < 0.35) return false; // اساساً فارسی نیست — دروازهٔ دیگر
+  if (p.latin / p.letters < 0.08) return false; // لاتینِ معنادار ندارد (نام/تیکر کوتاه اشکال ندارد)
+  return splitSentences(t).some(isFullLatinSentence);
+}
+
+/** حذف جمله‌های تمام‌لاتین از متن فارسی — نام‌ها/تیکرهای کوتاهِ داخل جمله‌های فارسی عیناً می‌مانند */
+export function stripLatinSentences(s: string): string {
+  const t = (s || '').trim();
+  if (!t) return t;
+  const kept = splitSentences(t).filter((sen) => !isFullLatinSentence(sen));
+  const out = kept.join(' ').replace(/\s+/g, ' ').trim();
+  return out;
+}

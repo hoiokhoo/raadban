@@ -849,5 +849,50 @@
   "language": "en",
   "region": "بین‌الملل",
   "priority": "عادی"
+ },
+ {
+  "name": "خبرگزاری مهر (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "mehrnews",
+  "url": "https://t.me/mehrnews",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "ایرنا (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "irna_1313",
+  "url": "https://t.me/irna_1313",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "IRNA English (Telegram)",
+  "platform": "telegram",
+  "identifier": "irna_en",
+  "url": "https://t.me/irna_en",
+  "language": "en",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "ایسنا (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "isna94",
+  "url": "https://t.me/isna94",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "خبرآنلاین (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "khabaronline_ir",
+  "url": "https://t.me/khabaronline_ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
  }
 ]

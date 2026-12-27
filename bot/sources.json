@@ -894,5 +894,108 @@
   "language": "fa",
   "region": "ایران",
   "priority": "عادی"
+ },
+ {
+  "name": "خبرگزاری میزان",
+  "platform": "rss",
+  "identifier": "https://www.mizanonline.ir/fa/rss/allnews",
+  "url": "https://www.mizanonline.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "خبرگزاری آنا",
+  "platform": "rss",
+  "identifier": "https://www.ana.ir/fa/rss/allnews",
+  "url": "https://www.ana.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "خبرگزاری بین‌المللی قرآن (ایکنا)",
+  "platform": "rss",
+  "identifier": "https://iqna.ir/fa/rss/allnews",
+  "url": "https://iqna.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "روزنامه کیهان",
+  "platform": "rss",
+  "identifier": "https://www.kayhan.ir/fa/rss/allnews",
+  "url": "https://www.kayhan.ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی",
+  "category": "iran"
+ },
+ {
+  "name": "WAFA (خبرگزاری وفا — فلسطین)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:english.wafa.ps+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://english.wafa.ps",
+  "language": "en",
+  "region": "فلسطین",
+  "priority": "عادی"
+ },
+ {
+  "name": "SANA (خبرگزاری سانا — سوریه)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:sana.sy+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://www.sana.sy/en",
+  "language": "en",
+  "region": "سوریه",
+  "priority": "عادی"
+ },
+ {
+  "name": "Ukrinform (خبرگزاری اوکراین)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:ukrinform.net+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://www.ukrinform.net",
+  "language": "en",
+  "region": "اوکراین",
+  "priority": "عادی"
+ },
+ {
+  "name": "Saudi Press Agency (SPA)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:spa.gov.sa+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://www.spa.gov.sa/en",
+  "language": "en",
+  "region": "عربستان سعودی",
+  "priority": "عادی"
+ },
+ {
+  "name": "KUNA (خبرگزاری کویت)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:kuna.net.kw+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://www.kuna.net.kw/en",
+  "language": "en",
+  "region": "کویت",
+  "priority": "عادی"
+ },
+ {
+  "name": "Petra (خبرگزاری پترا — اردن)",
+  "platform": "rss",
+  "identifier": "https://news.google.com/rss/search?q=site:petra.gov.jo+when:3d&hl=en&gl=US&ceid=US:en",
+  "url": "https://petra.gov.jo/en",
+  "language": "en",
+  "region": "اردن",
+  "priority": "عادی"
+ },
+ {
+  "name": "Emirates News Agency — WAM (تلگرام)",
+  "platform": "telegram",
+  "identifier": "wamnews_en",
+  "url": "https://t.me/wamnews_en",
+  "language": "en",
+  "region": "امارات",
+  "priority": "عادی"
  }
 ]

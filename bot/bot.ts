@@ -118,6 +118,7 @@ import {
 } from './admin-alerts';
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
+import { extractItemVideo, parseTelegramVideo, shouldProbeArticleForVideo, fetchArticleVideo, videoMaxBytes, VIDEO_PROBE_MAX_PER_CYCLE } from './video-extract';
 import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
 import { cutAtSentence, hasCjkChars, needsTranslationLang } from './lang';
 import {
@@ -758,9 +759,27 @@ export interface BotItem {
   content: string; // پاک‌شده
   url?: string;
   imageUrl?: string;
+  /** ویدیوی خودِ خبر (۲۸ دسامبر) — mp4 مستقیم/امبد حل‌شده + پوستر + مدت + پل تماشا */
+  videoUrl?: string;
+  /** پوستر ویدیو (بندانگشتی تلگرام / پوستر آپارات / og:image) — پلهٔ جایگزین ویدیو */
+  videoPosterUrl?: string;
+  /** مدت پخش به ثانیه (برای فیلد duration ارسال) */
+  videoDurationSec?: number;
+  /** ویدیوی بزرگ برای وب (فقط پوستر+لینک) — ارسال به‌صورت عکس+«تماشا» */
+  videoTooBig?: boolean;
   publishedAt: Date | null;
   translationFa?: string;
   category?: string; // دستهٔ خبری — برای مسیریابی به بات/کانال همان بخش
+}
+
+/** ویدیوی خودِ خبر در لایهٔ ارسال (۲۸ دسامبر) — ساخته از فیلدهای BotItem با videoOf */
+export interface NewsVideoSend { url?: string; posterUrl?: string; durationSec?: number; watchUrl?: string }
+
+/** تبدیل آیتم به شیء ویدیوی ارسال — خالص. url خودِ آیتم، پل «تماشا» است (پست تلگرام/صفحهٔ خبر). */
+export function videoOf(it?: { videoUrl?: string; videoPosterUrl?: string; videoDurationSec?: number; videoTooBig?: boolean; url?: string } | null): NewsVideoSend | undefined {
+  if (!it) return undefined;
+  if (!it.videoUrl && !it.videoTooBig && !it.videoPosterUrl) return undefined;
+  return { url: it.videoUrl, posterUrl: it.videoPosterUrl, durationSec: it.videoDurationSec, watchUrl: it.url };
 }
 
 /** عنوان نرمال‌شده برای ضدتکرار عنوان: فارسی/عربی یکسان‌سازی، بدون نشانه‌گذاری */
@@ -872,7 +891,7 @@ export function extractItemImage(block: string): string | undefined {
   return undefined;
 }
 
-export interface ParsedFeedItem { title: string; link?: string; desc: string; dateStr?: string; guid?: string; imageUrl?: string }
+export interface ParsedFeedItem { title: string; link?: string; desc: string; dateStr?: string; guid?: string; imageUrl?: string; videoUrl?: string }
 
 /** پارس خوراک RSS/Atom — تابع خالص تست‌پذیر */
 export function parseFeed(xml: string, maxItems = 15): ParsedFeedItem[] {
@@ -888,7 +907,7 @@ export function parseFeed(xml: string, maxItems = 15): ParsedFeedItem[] {
     const dateStr = tagXml(item, 'pubDate') || tagXml(item, 'published') || tagXml(item, 'updated') || tagXml(item, 'dc:date');
     const guid = tagXml(item, 'guid') || link;
     if (!title && !desc) continue;
-    out.push({ title, link, desc, dateStr, guid, imageUrl: extractItemImage(item) });
+    out.push({ title, link, desc, dateStr, guid, imageUrl: extractItemImage(item), videoUrl: extractItemVideo(item) });
   }
   return out;
 }
@@ -910,7 +929,7 @@ export function extractMessageImage(block: string): string | null {
   return null;
 }
 
-export interface ParsedTgPost { dataPost: string; text: string; timeAttr?: string; imageUrl: string | null; isForwarded: boolean }
+export interface ParsedTgPost { dataPost: string; text: string; timeAttr?: string; imageUrl: string | null; isForwarded: boolean; videoUrl?: string; videoThumbUrl?: string; videoDurationSec?: number; videoTooBig?: boolean }
 
 /** پارس صفحهٔ پیش‌نمایش وب تلگرام — تابع خالص تست‌پذیر */
 export function parseTelegramPage(html: string): ParsedTgPost[] {
@@ -930,12 +949,19 @@ export function parseTelegramPage(html: string): ParsedTgPost[] {
         .trim();
     }
     if (dataPost && text) {
+      // ویدیوی خودِ خبر — خواستهٔ ۲۸ دسامبر ۲۰۲۶: پست ویدیویی کانال (mp4 مستقیم CDN برای
+      // ویدیوی کوچک؛ بندانگشتی+مدت+پل «تماشا» برای بزرگِ «Media is too big»)
+      const vid = parseTelegramVideo(b);
       posts.push({
         dataPost,
         text,
         timeAttr,
         imageUrl: extractMessageImage(b),
         isForwarded: /tgme_widget_message_forwarded_from/.test(b),
+        ...(vid.videoUrl ? { videoUrl: vid.videoUrl } : {}),
+        ...(vid.videoThumbUrl ? { videoThumbUrl: vid.videoThumbUrl } : {}),
+        ...(vid.videoDurationSec ? { videoDurationSec: vid.videoDurationSec } : {}),
+        ...(vid.videoTooBig ? { videoTooBig: true } : {}),
       });
     }
   }
@@ -954,6 +980,11 @@ interface FetchSourceResult {
  *  چرخهٔ حساب‌های tweets.json نمی‌شود) */
 let twitterSourceBudgetLeft = 0;
 
+/** بودجهٔ جست‌وجوی صفحهٔ خبر برای ویدیو در این چرخه — سپر زمان اجرا (۲۸ دسامبر):
+ *  فقط آیتم‌های بی‌عکس با سرشت ویدیویی (ویدیو/کلیپ/فیلم/تماشا) جست‌وجو می‌شوند تا
+ *  چرخهٔ ~۱۰دقیقه‌ای با fetch اضافه سنگین نشود. */
+let articleVideoProbeBudgetLeft = 0;
+
 async function fetchSourceEx(src: BotSource): Promise<FetchSourceResult> {
   const items: BotItem[] = [];
   if (src.platform === 'rss') {
@@ -963,7 +994,7 @@ async function fetchSourceEx(src: BotSource): Promise<FetchSourceResult> {
       const content = f.title && f.desc && f.desc !== f.title ? `${f.title}\n${f.desc}` : (f.title || f.desc);
       if (!content || content.trim().length < 25) continue;
       const pub = f.dateStr ? new Date(f.dateStr) : null;
-      items.push({
+      const base: BotItem = {
         ...makeIds({ url: f.link || f.guid, content }),
         sourceName: src.name,
         platform: src.platform,
@@ -972,9 +1003,28 @@ async function fetchSourceEx(src: BotSource): Promise<FetchSourceResult> {
         content: cleanNewsText(content),
         url: f.link || f.guid,
         imageUrl: f.imageUrl,
+        // enclosure ویدیویی فید (۲۸ دسامبر) — mp4/webm مستقیم اگر فید داده باشد
+        ...(f.videoUrl ? { videoUrl: f.videoUrl } : {}),
         publishedAt: pub && !Number.isNaN(pub.getTime()) ? pub : null,
         category: src.category,
-      });
+      };
+      // ── جست‌وجوی صفحهٔ خبر برای ویدیو (خواستهٔ ۲۸ دسامبر: «برای فیلم و کلیپهای خبری هم
+      //    قابلیت بازنشر») — فقط آیتمِ بی‌عکس/بی‌ویدیو با سرشت ویدیویی (ویدیو/کلیپ/فیلم/
+      //    تماشا)، در سقف بودجهٔ چرخه؛ نتیجه: mp4 مستقیم (og:video/تگ video) یا امبد آپاراتِ
+      //    حل‌شده یا فقط پوستر. شکست/جیوبلاک بی‌صدا — خبر عین متن می‌ماند (هیچ چیزی گم نمی‌شود).
+      if (!base.imageUrl && !base.videoUrl && base.url && articleVideoProbeBudgetLeft > 0
+        && shouldProbeArticleForVideo(f.title || '', f.desc || '', false)) {
+        articleVideoProbeBudgetLeft--;
+        const av = await fetchArticleVideo(base.url, videoMaxBytes());
+        if (av?.videoUrl) {
+          base.videoUrl = av.videoUrl;
+          if (av.posterUrl) base.videoPosterUrl = av.posterUrl;
+          if (av.durationSec) base.videoDurationSec = av.durationSec;
+        } else if (av?.posterUrl) {
+          base.videoPosterUrl = av.posterUrl;
+        }
+      }
+      items.push(base);
     }
   } else if (src.platform === 'telegram') {
     const res = await fetchText(`https://t.me/s/${src.identifier}`, CFG.fetchTimeoutMs);
@@ -991,6 +1041,12 @@ async function fetchSourceEx(src: BotSource): Promise<FetchSourceResult> {
         content: cleanNewsText(tg.text),
         url: `https://t.me/${tg.dataPost}`,
         imageUrl: tg.imageUrl || undefined,
+        // ویدیوی خودِ خبر (۲۸ دسامبر) — mp4 مستقیم از CDN تلگرام برای ویدیوی کوچکِ قابل
+        // پخش در وب؛ بزرگ («Media is too big») → بندانگشتی + پل «تماشا» در لایهٔ ارسال
+        ...(tg.videoUrl ? { videoUrl: tg.videoUrl } : {}),
+        ...(tg.videoThumbUrl ? { videoPosterUrl: tg.videoThumbUrl } : {}),
+        ...(tg.videoDurationSec ? { videoDurationSec: tg.videoDurationSec } : {}),
+        ...(tg.videoTooBig ? { videoTooBig: true } : {}),
         publishedAt: pub && !Number.isNaN(pub.getTime()) ? pub : null,
         category: src.category,
       });
@@ -1055,6 +1111,7 @@ export async function fetchAllSources(srcs: BotSource[]): Promise<{ items: BotIt
   const perSource: SourceStat[] = [];
   let failed = 0;
   twitterSourceBudgetLeft = CFG.twitterSourcesPerCycle; // بودجهٔ سندیکاسیون ایکس در این چرخه
+  articleVideoProbeBudgetLeft = VIDEO_PROBE_MAX_PER_CYCLE; // بودجهٔ جست‌وجوی ویدیوی صفحهٔ خبر در این چرخه
   for (let i = 0; i < srcs.length; i += CFG.fetchConcurrency) {
     const batch = srcs.slice(i, i + CFG.fetchConcurrency);
     const first = await Promise.all(batch.map((s) => fetchSourceEx(s).catch((): FetchSourceResult => ({ items: [] }))));
@@ -2466,6 +2523,124 @@ export async function sendBaleGifBytes(token: string, chatId: string, bytes: Uin
   if (photo.ok) return { ok: true, mode: 'photo' };
   return { ok: false, error: `sendAnimation: ${anim.error || 'نامشخص'} | sendPhoto: ${photo.error || 'نامشخص'}` };
 }
+
+// ---------- ارسال ویدیوی خودِ خبر با sendVideo — خواستهٔ کاربر ۲۸ دسامبر ۲۰۲۶: ----------
+// «الان فقط عکسها و متن های خبری زیرشون داخل کانال بازنشر میشن، میخوام برای فیلم و
+//  کلیپهای خبری هم قابلیت بازنشر باشه از کانال ها یا سایتهای خبری» — مستندات رسمی بله
+// (docs.bale.ai) متد sendVideo دارد (سازگار با API بات تلگرام — همان درسِ گیف/۲۵ نوامبر:
+// فیلد multipart باید video باشد نه photo). سقف آپلود multipart سازگار با تلگرام ۵۰MB؛
+// بله عدد منتشرشدهٔ صریح ندارد → پیش‌فرض ۳۰MB (env VIDEO_MAX_MB، از video-extract)؛
+// تایم‌آوت ۱۸۰s — آپلود فایل بزرگ از رانر آمریکا به سرور ایرانی در پیک شب کند است
+// (همان درسِ ۱۰ دسامبرِ JPEG). کپشن ≤۱۰۲۴؛ پوستر اختیاری با پل ریزش (بله قدیمی نپذیرفت
+// → همان‌طورِ replyMarkup). ثبت ممیزی عین baleApi (تا «تمامی خروجی‌ها» واقعاً ثبت شوند).
+
+/** دانلود ویدیو با سقف بایت جریانی — هم‌الگوی fetchImageBytes با سقف پارامتری (۲۸ دسامبر). */
+export async function fetchVideoBytes(url: string, capBytes = videoMaxBytes(), timeoutMs = 120_000): Promise<{ ok: boolean; bytes?: Uint8Array; contentType?: string; error?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': UA, Accept: 'video/mp4,video/webm,application/octet-stream,*/*;q=0.5' },
+      signal: controller.signal,
+      redirect: 'follow',
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const lenHeader = Number(res.headers.get('content-length') || '0');
+    if (lenHeader > capBytes) return { ok: false, error: `ویدیو بزرگ‌تر از سقف است (پیش‌بررسی: ${(lenHeader / 1024 / 1024).toFixed(1)}MB)` };
+    let buf: Uint8Array;
+    const reader = res.body?.getReader();
+    if (reader) {
+      // خواندن جریانی با سقف — عبور از سقف همان لحظه قطع می‌شود (بدون بافر کامل)
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      let over = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          total += value.length;
+          if (total > capBytes) { over = true; break; }
+        }
+      }
+      if (over) {
+        try { await reader.cancel(); } catch { /* بی‌اهمیت */ }
+        controller.abort();
+        return { ok: false, error: `ویدیو بزرگ‌تر از ${(capBytes / 1024 / 1024).toFixed(0)} مگابایت است (قطع جریان)` };
+      }
+      const joined = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { joined.set(c, off); off += c.length; }
+      buf = joined;
+    } else {
+      buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length > capBytes) return { ok: false, error: `ویدیو بزرگ‌تر از ${(capBytes / 1024 / 1024).toFixed(0)} مگابایت است` };
+    }
+    if (buf.length < 20_000) return { ok: false, error: `پاسخ خیلی کوچک بود (${buf.length} بایت) — ویدیو نیست` };
+    return { ok: true, bytes: buf, contentType: res.headers.get('content-type')?.split(';')[0] || undefined };
+  } catch (e) {
+    const msg = e instanceof Error ? (e.name === 'AbortError' ? `زمان‌سنجی ${Math.round(timeoutMs / 1000)}s` : e.message) : 'خطای ناشناخته';
+    return { ok: false, error: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** ارسال بایت‌های ویدیو به sendVideo بله — تلاش تا ۳ بار (۵xx گذرا/۴۲۹)؛ پوستر با پل ریزش. */
+export async function sendBaleVideoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec?: number, posterBytes?: Uint8Array): Promise<{ ok: boolean; error?: string }> {
+  if (bytes.length < 20_000) return { ok: false, error: `ویدیو خیلی کوچک است (${bytes.length} بایت)` };
+  if (bytes.length > videoMaxBytes()) return { ok: false, error: `ویدیو بزرگ‌تر از ${Math.round(videoMaxBytes() / 1024 / 1024)} مگابایت است` };
+  const cap = (caption || '').trim().slice(0, 1024);
+  let lastErr = '';
+  let thumbDropped = false; // بلهٔ قدیمی فیلد thumb را نپذیرفت → آپلود بدون پوستر (بازگشت نرم)
+  const MAX_TRIES = 3;
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
+    if (durationSec && durationSec > 0) form.append('duration', String(Math.round(durationSec)));
+    form.append('supports_streaming', 'true');
+    if (posterBytes && posterBytes.length > 100 && !thumbDropped) {
+      form.append('thumb', new Blob([posterBytes as BlobPart], { type: 'image/jpeg' }), 'poster.jpg');
+    }
+    form.append('video', new Blob([bytes as BlobPart], { type: 'video/mp4' }), filename);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 180_000);
+    try {
+      const res = await fetch(`${BALES_API_BASE}/bot${token}/sendVideo`, { method: 'POST', body: form, signal: controller.signal });
+      const text = await res.text().catch(() => '');
+      recordSendAudit('sendVideo', { chat_id: chatId, caption: cap }, res.ok, res.ok ? undefined : text.slice(0, 120));
+      if (res.ok) return { ok: true };
+      let retryAfter: number | undefined;
+      try {
+        const j = JSON.parse(text) as { parameters?: { retry_after?: number } };
+        retryAfter = j.parameters?.retry_after;
+      } catch { /* پاسخ JSON نبود */ }
+      lastErr = `آپلود ویدیو ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}`;
+      // thumb در این بله پشتیبانی نشد → همین تلاش بدون پوستر (بازگشت نرم — ویدیو می‌ماند)
+      if (!thumbDropped && posterBytes && /thumb|poster|image/i.test(text)) {
+        thumbDropped = true;
+        continue;
+      }
+      // ۴۲۹ (سهمیه) — انتظار طبق سرور؛ ۵xx (خطای گذرای آپلود) — تلاش مجدد با فاصلهٔ رشدنده
+      const waitSec = retryAfter ? Math.min(retryAfter, 30) : res.status >= 500 ? attempt * 3 : 0;
+      if ((retryAfter || res.status >= 500) && attempt < MAX_TRIES) {
+        await sleep(waitSec * 1000);
+        continue;
+      }
+      return { ok: false, error: lastErr };
+    } catch (e) {
+      const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود ویدیو' : e.message) : 'خطای ناشناخته';
+      lastErr = msg;
+      if (attempt < MAX_TRIES) { await sleep(3000 * attempt); continue; }
+      return { ok: false, error: msg };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { ok: false, error: lastErr || 'نامشخص' };
+}
+
 
 // ---------- ارسال فوری — تک‌پیام: کارتِ «ثابت»، بدون هیچ آلارم متحرک ----------
 // خواستهٔ کاربر ۲۰ نوامبر (پنجم) گیف متحرک بود؛ ۷ دسامبر ۲۰۲۶: «دیگه هم نمیخواد آلارم
@@ -4151,6 +4326,8 @@ export interface RunSummary {
   // پیام‌های روزانه / بست نیم‌ساعته / اطلاعیهٔ فروش (خواستهٔ ۱۰ نوامبر ۲۰۲۶)
   dailySent?: string;
   queued?: number;
+  // ویدیوی خودِ خبر ارسال‌شده (خواستهٔ ۲۸ دسامبر ۲۰۲۶ — بازنشر فیلم/کلیپ خبری)
+  videos?: number;
   bundleSent?: boolean;
   bundleItems?: number;
   saleAlertsSent?: number;
@@ -6668,6 +6845,9 @@ async function main(): Promise<void> {
         // قانون عکس: فقط عکسِ خودِ خبر؛ خبر بی‌عکس هیچ تصویری نمی‌گیرد
         const img = s.g.primary.imageUrl;
         if (img) console.log(`[عکس خود خبر] ${img}`);
+        const vid = videoOf(s.g.primary);
+        if (vid?.url) console.log(`[ویدیو خود خبر] ${vid.url}${vid.posterUrl ? ` + پوستر` : ''}`);
+        else if (vid?.posterUrl) console.log(`[ویدیو بزرگ — پوستر+تماشا: ${vid.watchUrl}]`);
       }
     } else {
       for (const g of ordered) {
@@ -6678,6 +6858,9 @@ async function main(): Promise<void> {
         console.log(m);
         previewItems.push(m);
         if (g.primary.imageUrl) console.log(`[عکس خود خبر] ${g.primary.imageUrl}`);
+        const vid = videoOf(g.primary);
+        if (vid?.url) console.log(`[ویدیو خود خبر] ${vid.url}${vid.posterUrl ? ' + پوستر' : ''}`);
+        else if (vid?.posterUrl) console.log(`[ویدیو بزرگ — پوستر+تماشا: ${vid.watchUrl}]`);
       }
     }
     if (bundleMode) {
@@ -6716,7 +6899,7 @@ async function main(): Promise<void> {
   /** ارسال به مقصدهای دستهٔ خبری — دسته با توکن اختصاصی → بات همان بخش؛ بی‌توکن/توکن خراب → مقصد پیش‌فرض.
    *  حالت بست: پیام‌ها به صف ساعتی می‌روند و در پایان هر ساعت یک‌جا به‌صورت بستهٔ هوشمند ارسال می‌شوند.
    *  source برای تیک اعتبارسنجی ساعتی لازم است (شمار منابع مستقل هر رویداد). */
-  const sendForCategory = async (cat: string, text: string, imageUrl?: string, source?: string): Promise<boolean> => {
+  const sendForCategory = async (cat: string, text: string, imageUrl?: string, source?: string, video?: NewsVideoSend): Promise<boolean> => {
     if (bundleMode) {
       queue.push({
         kind: 'news',
@@ -6724,6 +6907,12 @@ async function main(): Promise<void> {
         // عکس خود خبر به‌صورت فیلد — نه سطر متنی (خواستهٔ ۳ دسامبر ۲۰۲۶: «با عکس اون خبر
         // منتشر کنی») — در بستهٔ ۳۰دقیقه‌ای با همان عکس + کپشن خلاصهٔ ۳خطی ارسال می‌شود
         ...(imageUrl ? { imageUrl } : {}),
+        // ویدیوی خودِ خبر به‌صورت فیلد (خواستهٔ ۲۸ دسامبر ۲۰۲۶: «برای فیلم و کلیپهای
+        // خبری هم قابلیت بازنشر باشه») — در بستهٔ ۱۰دقیقه‌ای با همان ویدیو + کپشن ارسال می‌شود
+        ...(video?.url ? { videoUrl: video.url } : {}),
+        ...(video?.posterUrl ? { videoPosterUrl: video.posterUrl } : {}),
+        ...(video?.durationSec ? { videoDurationSec: video.durationSec } : {}),
+        ...(video?.watchUrl ? { videoWatchUrl: video.watchUrl } : {}),
         source: (source || '').trim() || undefined,
         ids: [], titleKeys: [], titleTexts: [], cat,
         queuedAt: new Date().toISOString(),
@@ -6741,6 +6930,42 @@ async function main(): Promise<void> {
     const token = route?.token || CFG.token;
     const targets = route?.targets || CFG.targets;
     let anyOk = false;
+    // ── ویدیوی خودِ خبر (خواستهٔ ۲۸ دسامبر) — یک دانلود، ارسال به همهٔ مقاصد + آینهٔ ایتا
+    //    (mp4 — sendFile ایتا پذیرندهٔ ویدیو است). شکست دانلود/آپلود → پلهٔ پوستر+«تماشا»؛
+    //    ویدیوی بزرگِ وب از همین‌جا مستقیم پوستر+«تماشا» می‌شود. هیچ خبری گم نمی‌شود. ──
+    if (video?.url) {
+      const cap = splitPhotoCaption(text, 1024);
+      const dl = await fetchVideoBytes(video.url);
+      if (dl.ok && dl.bytes) {
+        let posterBytes: Uint8Array | undefined;
+        if (video.posterUrl) {
+          const pd = await fetchImageBytes(video.posterUrl, 20_000);
+          if (pd.ok && pd.bytes && pd.bytes.length < 200_000) posterBytes = pd.bytes; // پوسترِ سبک برای فیلد thumb
+        }
+        for (const t of targets) {
+          const r = await sendBaleVideoBytes(token, t, dl.bytes, 'raadban-news.mp4', cap.caption || undefined, video.durationSec, posterBytes);
+          if (r.ok) anyOk = true;
+          else console.error(`❌ ارسال ویدیوی خود خبر به ${t} ناموفق: ${r.error}`);
+        }
+        if (anyOk) {
+          summary.videos = (summary.videos || 0) + 1;
+          await mirrorEitaaFile(dl.bytes, 'raadban-news.mp4', cap.caption || undefined, 'video/mp4'); // آینهٔ ایتا — همان ویدیو همان لحظه
+          if (cap.rest) { for (const t of targets) { const r2 = await sendBaleMessage(token, t, cap.rest); if (!r2.ok) console.error(`❌ دنبالهٔ متن ویدیو به ${t} ناموفق: ${r2.error}`); } }
+          summary.perCategory = { ...(summary.perCategory || {}), [cat]: (summary.perCategory?.[cat] || 0) + 1 };
+          console.log(`🎬 ویدیوی خود خبر با کپشن ارسال شد (دستهٔ ${catTitles.get(cat) || cat})`);
+          return true;
+        }
+      } else {
+        console.warn(`⚠️ دانلود ویدیوی خبر ناموفق (${dl.error}) — پلهٔ پوستر/عکس/متن`);
+      }
+      // ویدیو نیامد — پلهٔ جایگزین: پوستر + «تماشا» + همان مسیر عکس/متن پیشین
+      if (video.posterUrl) imageUrl = video.posterUrl;
+      if (video.watchUrl) text = `${text}\n🔗 تماشا: ${video.watchUrl}`;
+    } else if (video && video.watchUrl && video.posterUrl && !imageUrl) {
+      // ویدیوی بزرگ برای پیش‌نمایش وب («Media is too big») — بندانگشتی + پل تماشا
+      imageUrl = video.posterUrl;
+      text = `${text}\n🔗 تماشا: ${video.watchUrl}`;
+    }
     for (const t of targets) {
       const r = await sendToTarget(token, t, text, imageUrl);
       if (r.ok) anyOk = true;
@@ -6885,7 +7110,7 @@ async function main(): Promise<void> {
       const img = s.g.primary.imageUrl;
       // مسیریابی دسته: دستهٔ مدل ← دستهٔ منبع ← عمومی
       const cat = s.cat || s.g.primary.category || 'general';
-      if (await sendForCategory(cat, msg, img, aggregateSourceLabel(s.g.members.map((m) => m.sourceName)))) {
+      if (await sendForCategory(cat, msg, img, aggregateSourceLabel(s.g.members.map((m) => m.sourceName)), videoOf(s.g.primary))) {
         summary.sent++;
         // در حالت بست متن هنوز «ارسال‌نشده» است — علامت پیام فقط پس از ارسال واقعی بسته
         // (خلاف آن، ضدتکرارِ زمان جمع‌بندی خودِ آیتم‌های صف را حذف می‌کرد — اشکال ۱۲ نوامبر)
@@ -6931,7 +7156,7 @@ async function main(): Promise<void> {
       // تجمیع منابع اعمال می‌شود — خبر کامل، بدون خلاصه‌نویسی (خواستهٔ کاربر)
       const msg = composeGroupMessage(g, fluentFaText(g) || '', undefined, 3400);
       const cat = g.primary.category || 'general';
-      if (await sendForCategory(cat, msg, g.primary.imageUrl, aggregateSourceLabel(g.members.map((m) => m.sourceName)))) { summary.sent++; (bundleMode ? markConsume : mark)(g); }
+      if (await sendForCategory(cat, msg, g.primary.imageUrl, aggregateSourceLabel(g.members.map((m) => m.sourceName)), videoOf(g.primary))) { summary.sent++; (bundleMode ? markConsume : mark)(g); }
       await sleep(700);
     }
     if (bundleMode) console.log(`حالت بست: ${fluent.length} رویداد به صف بستهٔ خبری رفت${stuck ? ` — ${stuck} غیرفارسی بی‌ترجمه برای چرخهٔ بعد ماند` : ''}`);
@@ -7585,8 +7810,13 @@ async function main(): Promise<void> {
           text,
           // برچسب دستهٔ خبری — به پیکرهٔ تحلیل می‌رود تا مدل محوربندی درست کند (۱۵ نوامبر)
           cat: q.cat ? (catTitles.get(q.cat) || undefined) : undefined,
-          // عکس خود خبر — مسیر عکس+کپشن (خواستهٔ ۳ دسامبر ۲۰۲۶)
+          // عکس خود خبر — مسیر عکس+کپشن (خواستهٔ ۳ دسامبر)
           ...(q.imageUrl ? { imageUrl: q.imageUrl } : {}),
+          // ویدیوی خود خبر — مسیر ویدیو+کپشن (خواستهٔ ۲۸ دسامبر)
+          ...(q.videoUrl ? { videoUrl: q.videoUrl } : {}),
+          ...(q.videoPosterUrl ? { videoPosterUrl: q.videoPosterUrl } : {}),
+          ...(q.videoDurationSec ? { videoDurationSec: q.videoDurationSec } : {}),
+          ...(q.videoWatchUrl ? { videoWatchUrl: q.videoWatchUrl } : {}),
           at: q.queuedAt,
         });
       }
@@ -7604,6 +7834,10 @@ async function main(): Promise<void> {
             text: fa,
             cat: b.q.cat ? (catTitles.get(b.q.cat) || undefined) : undefined,
             ...(b.q.imageUrl ? { imageUrl: b.q.imageUrl } : {}),
+            ...(b.q.videoUrl ? { videoUrl: b.q.videoUrl } : {}),
+            ...(b.q.videoPosterUrl ? { videoPosterUrl: b.q.videoPosterUrl } : {}),
+            ...(b.q.videoDurationSec ? { videoDurationSec: b.q.videoDurationSec } : {}),
+            ...(b.q.videoWatchUrl ? { videoWatchUrl: b.q.videoWatchUrl } : {}),
             at: b.q.queuedAt,
           });
         });
@@ -7760,24 +7994,74 @@ async function main(): Promise<void> {
         console.warn(`⚠️ بستهٔ ${newsSlotKey}: مدل خلاصهٔ موردی معتبر نساخت — اسلات می‌ماند و چرخهٔ بعد دوباره (هیچ خام‌ارسالی؛ ${enToFaDigits(String(mergedItems.length))} رویداد صف)`);
       } else {
         // تفکیک عکس‌دار/بی‌عکس — عکس از خوشهٔ منبعِ همان مورد (matchIdx → mergedItems)
-        const photoQueue: Array<{ text: string; tick: boolean; source: string; imageUrl: string; matchIdx: number }> = [];
+        const photoQueue: Array<{ text: string; tick: boolean; source: string; imageUrl: string; matchIdx: number; watchUrl?: string }> = [];
         const cardRaw: Array<{ text: string; tick: boolean; source: string; matchIdx: number }> = [];
+        // ویدیوهای خودِ خبر (خواستهٔ ۲۸ دسامبر) — جدا از عکس‌ها: هر ویدیودار با همان ویدیو
+        // + کپشن خلاصهٔ ۳خطی + پل «تماشا» ارسال می‌شود؛ عکس‌دارانِ عادی به مسیر عکس می‌مانند.
+        const videoQueue: Array<{ text: string; tick: boolean; source: string; videoUrl: string; posterUrl?: string; durationSec?: number; watchUrl?: string; matchIdx: number }> = [];
         for (const g of grounded.items) {
-          const img = mergedItems[g.matchIdx]?.imageUrl;
-          if (img) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: img, matchIdx: g.matchIdx });
+          const mi = mergedItems[g.matchIdx]; // MergedItem — فیلدهای ویدیو از HourlyItem می‌رسند (۲۸ دسامبر)
+          if (mi?.videoUrl) {
+            videoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, videoUrl: mi.videoUrl, posterUrl: mi.videoPosterUrl, durationSec: mi.videoDurationSec, watchUrl: mi.videoWatchUrl, matchIdx: g.matchIdx });
+            continue;
+          }
+          const img = mi?.imageUrl;
+          if (img) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: img, matchIdx: g.matchIdx, watchUrl: mi?.videoWatchUrl });
+          else if (mi?.videoPosterUrl && mi?.videoWatchUrl) photoQueue.push({ text: g.text.trim(), tick: g.tick, source: g.source, imageUrl: mi.videoPosterUrl, matchIdx: g.matchIdx, watchUrl: mi.videoWatchUrl });
           else cardRaw.push({ text: g.text.trim(), tick: g.tick, source: g.source, matchIdx: g.matchIdx });
         }
         // ── تحویلِ مورد-به‌مورد (ممیزی ۵ دسامبر): قبلاً «یک عکسِ موفق» کل اسلات را ok می‌کرد و
         //    شکست رندر کارت‌ها همهٔ ردیف‌های کارتی را «ارسال‌شده» علامت و پاک می‌کرد — با
         //    لاگِ دروغینِ «اسلات می‌ماند». حالا فقط مواردِ واقعاً تحویل‌شده علامت می‌خورند؛
         //    نرسیده‌ها در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره (هیچ خبری گم نمی‌شود). ──
+        // ── (۰) ویدیوی خود خبر + کپشن خلاصهٔ ۳خطی + پل «تماشا» — «برای فیلم و کلیپهای
+        //    خبری هم قابلیت بازنشر باشه» (خواستهٔ ۲۸ دسامبر ۲۰۲۶). یک دانلود برای همهٔ
+        //    مقاصد + آینهٔ ایتا (sendFile پذیرندهٔ mp4). شکست دانلود/انقضای لینک/بزرگی →
+        //    پلهٔ پوستر+«تماشا» (همان مسیر عکس) — هیچ ویدیوداری بی‌نشر نمی‌ماند. ──
+        let newsVideosSent = 0;
+        for (const v of videoQueue) {
+          if (CFG.dryRun) break;
+          const srcLine = isDomesticSourceName(v.source) ? '' : `${v.tick ? '✅ ' : ''}<b>${esc(v.source)}</b>\n\n`;
+          const watchLine = v.watchUrl ? `\n🔗 تماشا: ${v.watchUrl}` : '';
+          const cap = `${srcLine}${esc(v.text.slice(0, 880))}${watchLine}`.slice(0, 1024);
+          let vOk = false;
+          const dl = await fetchVideoBytes(v.videoUrl);
+          if (dl.ok && dl.bytes) {
+            let posterBytes: Uint8Array | undefined;
+            if (v.posterUrl) {
+              const pd = await fetchImageBytes(v.posterUrl, 20_000);
+              if (pd.ok && pd.bytes && pd.bytes.length < 200_000) posterBytes = pd.bytes; // پوسترِ سبک برای فیلد thumb
+            }
+            for (const t of CFG.targets) {
+              const r = await sendBaleVideoBytes(CFG.token, t, dl.bytes, 'raadban-news.mp4', cap, v.durationSec, posterBytes);
+              if (r.ok) vOk = true;
+              else console.error(`❌ ارسال ویدیوی خود خبر به ${t} ناموفق: ${r.error} — پلهٔ پوستر/کارت می‌گیردش (هیچ خبری گم نمی‌شود)`);
+            }
+            if (vOk) await mirrorEitaaFile(dl.bytes, 'raadban-news.mp4', cap, 'video/mp4'); // آینهٔ ایتا — همان ویدیو همان لحظه
+          } else {
+            console.warn(`⚠️ دانلود ویدیوی خبر ناموفق (${dl.error}) — پلهٔ پوستر/کارت (لینک CDN امضادار و موقتی است؛ چرخهٔ بعد دوباره)`);
+          }
+          if (vOk) {
+            ok = true;
+            newsVideosSent++;
+            summary.videos = (summary.videos || 0) + 1;
+            deliveredIdx.add(v.matchIdx);
+            persistNow(); // ویدیوی ارسال‌شده = مصرف‌شده (هم‌الگوی ممیزی ۲۵ نوامبر)
+          } else if (v.posterUrl) {
+            photoQueue.push({ text: v.text, tick: v.tick, source: v.source, imageUrl: v.posterUrl, matchIdx: v.matchIdx, watchUrl: v.watchUrl }); // ویدیو نیامد — پوستر+«تماشا»
+          } else {
+            cardRaw.push({ text: v.text, tick: v.tick, source: v.source, matchIdx: v.matchIdx }); // نه ویدیو نه پوستر — کارت می‌گیردش
+          }
+          await sleep(700);
+        }
+        if (newsVideosSent > 0) console.log(`🎬 ویدیوی خودِ ${enToFaDigits(String(newsVideosSent))} خبر با کپشن خلاصهٔ ۳خطی ارسال شد (بلافاصله)`);
         // ── (۱) عکس خود خبر + کپشن خلاصهٔ ۳خطی — «با عکس اون خبر منتشر کنی» ──
         // ۱۰ دسامبر (اولای کاربر: «تمامی اخباری که منبع داخلی دارند، نقل منبعشون رو حذف کن») —
         // کپشنِ خبرِ داخلی بدون خطِ منبع؛ خبرِ خارجی/مخلوط همان «منبع: خلاصه» را دارد.
         for (const ph of photoQueue) {
           if (CFG.dryRun) break;
           const srcLine = isDomesticSourceName(ph.source) ? '' : `${ph.tick ? '✅ ' : ''}<b>${esc(ph.source)}</b>\n\n`;
-          const cap = `${srcLine}${esc(ph.text.slice(0, 880))}`.slice(0, 1024);
+          const cap = `${srcLine}${esc(ph.text.slice(0, 880))}${ph.watchUrl ? `\n🔗 تماشا: ${ph.watchUrl}` : ''}`.slice(0, 1024);
           let phOk = false;
           for (const t of CFG.targets) {
             const r2 = await sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap);

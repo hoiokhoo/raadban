@@ -134,9 +134,11 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
 
   test('مسیر عکس خودِ خبر بازگشت (۲۵ دسامبر) — «من نگفته بودم اخبار ده دقیقه ای عکسدار رو حذف کنی»', () => {
     // عکس خودِ خبر + کپشن خلاصهٔ ۳خطی — مسیر اصلی اخبار ده‌دقیقه‌ای؛ توییتهای کلیدواژه‌ای/فوری
-    // و اطلاعیهٔ فروش (عکس‌دار) نیز مستقل ماندند.
+    // و اطلاعیهٔ فروش (عکس‌دار) نیز مستقل ماندند. (۲۸ دسامبر: همان نقطه حالا ویدیوی خودِ خبر را
+    // هم جدا می‌کند — const mi؛ رجوع مستقیم قبلی به imageUrl به تفکیک ویدیو/عکس بازنویسی شد.)
     expect(SRC).toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
-    expect(SRC).toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
+    expect(SRC).toContain('const mi = mergedItems[g.matchIdx]');
+    expect(SRC).toContain('if (mi?.videoUrl)');
     expect(SRC).toContain('renderNightlyImagePng('); // انتشار تصویری یک‌صفحه‌ای ۲۲:۰۰ — هم‌زمان
   });
 

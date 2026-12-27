@@ -10,6 +10,7 @@
  * (خواستهٔ صریح کاربر ۱۲ و ۱۳ نوامبر ۲۰۲۶).
  */
 import { shiftDateKey } from './calendar';
+import { hasMixedLatinSentences, stripLatinSentences } from './lang';
 import { mergeSimilarItems, type HourlyItem, type MergedItem } from './hourly';
 
 export interface BundleItem {
@@ -240,10 +241,16 @@ export interface TweetBundleResult {
 
 /** متن نمایشی یک توییت — خواستهٔ کاربر (۱۹ نوامبر ۲۰۲۶): «میخوام متن زبان اصلی توییت یا
  *  تروث سوشال رو بزاری فقط فارس روان رو بزار» — متن اصلی حذف؛ فقط «نام فارسی (مسئولیت): ترجمهٔ
- *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر. */
+ *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر.
+ *  (۲۷ دسامبر — ممیزی شب ۲۶) توییت دوزبانه: جمله‌های تمام‌لاتین («… Minister of Foreign
+ *  Affairs announced: …») حذف — آخرین سپر پیش از نمایش، هر مسیر ورودی را پوشش می‌دهد. */
 export function tweetDisplayBody(_orig: string | undefined, fa: string, faName?: string): string {
   const one = (s: string) => (s || '').replace(/\s+/g, ' ').trim();
-  const t = one(fa);
+  let t = one(fa);
+  if (t && hasMixedLatinSentences(t)) {
+    const stripped = one(stripLatinSentences(t));
+    if (stripped.length >= 24) t = stripped;
+  }
   const label = one(faName || '');
   return label ? `${label}: ${t}` : t;
 }

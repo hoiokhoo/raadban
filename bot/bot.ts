@@ -101,6 +101,7 @@ import {
   NEWS_MAX_LINES,
   MAX_CHARS_PER_LINE,
   type CardPng,
+  type TweetCardItem,
 } from './news-card';
 import { renderFullTextCardPages, FULLTEXT_NEWS_TITLE, FULLTEXT_TWEETS_TITLE, type FullTextCardItem } from './fulltext-card';
 import { groupByCategory, categorizeFa } from './categories';
@@ -358,6 +359,9 @@ const CFG = {
   // TWEET_ACCOUNTS_PER_CYCLE_DEFAULT). سرِ اولویت (۱۰ حساب) هر چرخه ثابت است.
   tweetAccountsPerCycle: Math.max(0, Math.min(60, Number(process.env.TWEET_ACCOUNTS_PER_CYCLE || TWEET_ACCOUNTS_PER_CYCLE_DEFAULT) || TWEET_ACCOUNTS_PER_CYCLE_DEFAULT)), // سقف ۲۰→۶۰ (۳ دسامبر): همهٔ حساب‌ها هر چرخهٔ ۱۰دقیقه‌ای
   tweetFetchGapMs: Math.max(500, Math.min(15_000, Number(process.env.TWEET_FETCH_GAP_MS || 2000) || 2000)),
+  // ── ۲۸ دسامبر — خنک‌سازی ۴۲۹ ایکس: پس از نخستین ۴۲۹، واکشی توییت این مدت (دقیقه) خاموش
+  //    می‌ماند تا چرخه‌های ~۱۰دقیقه‌ای پیاپی بلوکِ IP را با کوبیدن مداوم طولانی‌تر نکنند ──
+  tweet429CooldownMin: Math.max(0, Math.min(240, Number(process.env.TW_429_COOLDOWN_MIN || 15) || 15)),
   // پنجرهٔ تازگی توییت‌ها — مستقل از پنجرهٔ خبر (خواستهٔ کاربر ۱۶ نوامبر: مقامات هر روز
   // چند پست می‌گذارند؛ پنجرهٔ ۵ ساعته با چرخش ~۱۰ دقیقه‌ای هیچ پستی را از قلم نمی‌اندازد)
   tweetWindowHours: Math.max(1, Math.min(24, Number(process.env.TWEET_WINDOW_HOURS || 5) || 5)),
@@ -1086,6 +1090,12 @@ export interface BotState {
   sentMsgTexts: Record<string, number>;
   /** نشانگر چرخش حساب‌های توییت — هر چرخه پنجرهٔ بعدی فهرست bot/tweets.json */
   tweetCursor?: number;
+  /** تا این مهر زمانی (ms epoch) واکشی توییت خاموش است — خنک‌سازی ۴۲۹ ایکس (۲۸ دسامبر):
+   *  چرخه‌های ~۱۰دقیقه‌ایِ پیاپی هر بار دوباره به سندیکاسیون می‌کوبیدند و بلوکِ IP را
+   *  طولانی‌تر می‌کردند؛ حالا پس از نخستین ۴۲۹ به مدت TW_429_COOLDOWN_MIN دقیقه (پیش‌فرض
+   *  ۱۵) دست نگه می‌دارد تا محدودیت برداشته شود — «توییت‌های عادی فاقد عکس» گزارش شد
+   *  چون واکشی خاموش بود و تنها مسیر زندهٔ توییت، پیام متنیِ تخلیهٔ شب بود. */
+  tweet429Until?: number;
   /** استخر رویدادهای انبارشده برای «تحلیل جامع» — حالت analysis (خواستهٔ ۹ نوامبر ۲۰۲۶) */
   pool?: PoolItem[];
   /** آخرین اسلات انجام‌شدهٔ تحلیل/بازار — کلید «<تاریخ تهران>T<HH:MM>» (ضدتکرار روزانه) */
@@ -1528,6 +1538,7 @@ export function loadState(path: string): BotState {
       sentTitleTexts: raw.sentTitleTexts && typeof raw.sentTitleTexts === 'object' ? raw.sentTitleTexts : {},
       sentMsgTexts: raw.sentMsgTexts && typeof raw.sentMsgTexts === 'object' ? raw.sentMsgTexts : {},
       tweetCursor: typeof raw.tweetCursor === 'number' ? raw.tweetCursor : undefined,
+      tweet429Until: typeof raw.tweet429Until === 'number' ? raw.tweet429Until : undefined,
       pool: Array.isArray(raw.pool) ? (raw.pool as PoolItem[]) : [],
       lastDigestKey: typeof raw.lastDigestKey === 'string' ? raw.lastDigestKey : undefined,
       lastPriceKey: typeof raw.lastPriceKey === 'string' ? raw.lastPriceKey : undefined,
@@ -3970,6 +3981,20 @@ export async function collectFreshTweets(
   accounts: TweetAccount[],
   titleSets: Set<string>[]
 ): Promise<{ candidates: TweetCandidate[]; nextCursor: number; rateLimited: boolean; fetched: number; tried: number }> {
+  // ── خنک‌سازی ۴۲۹ (۲۸ دسامبر) — گزارش زندهٔ کاربر: «توییت های عادی الآن فاقد عکس
+  //    هستند»؛ ریشه: state نمایش می‌دهد tweetRateLimited=True و tweetsFetched=0 — یعنی
+  //    سندیکاسیون ایکس IP رانر را بلوک کرده و هیچ توییتی واکشی نمی‌شود؛ تنها مسیر زندهٔ
+  //    توییت، پیامِ متنی تخلیهٔ شب بود. چرخه‌های ~۱۰دقیقه‌ای هر بار دوباره می‌کوبیدند و
+  //    بلوک طولانی‌تر می‌شد؛ حالا پس از نخستین ۴۲۹ به مدت tweet429CooldownMin دقیقه
+  //    دست نگه می‌داریم تا محدودیت برداشته شود (خنک‌سازی صادقانه — نه صرف‌نظر کردن).
+  //    سقف تاثیر: نیم‌ساعت دیرتر دیدنِ همان توییت‌ها — هیچ توییتی گم نمی‌شود (پنجرهٔ
+  //    تازگی ۵ ساعت و ضدتکرار id-based هر دو سر جایشاند). ──
+  const now0 = Date.now();
+  if ((Number(st.tweet429Until) || 0) > now0) {
+    const remainMin = Math.ceil(((Number(st.tweet429Until) || 0) - now0) / 60_000);
+    console.log(`⏸ خنک‌سازی ۴۲۹ ایکس — واکشی توییت ~${enToFaDigits(String(remainMin))} دقیقه خاموش است (بلوک IP برطرف شود)؛ پنجرهٔ تازگی ۵ ساعته هیچ توییتی را گم نمی‌کند`);
+    return { candidates: [], nextCursor: Number(st.tweetCursor) || 0, rateLimited: false, fetched: 0, tried: 0 };
+  }
   const cursor = Number(st.tweetCursor) || 0;
   const rot = rotateAccounts(accounts, cursor, CFG.tweetAccountsPerCycle); // پنجرهٔ چرخشی خام — برای نگاشت ایندکس
   const rotIdxOf = new Map<TweetAccount, number>();
@@ -4005,11 +4030,16 @@ export async function collectFreshTweets(
     if (accRotIdx !== undefined) lastAttemptedRotIdx = Math.max(lastAttemptedRotIdx, accRotIdx);
     if (r.rateLimited) {
       rateLimited = true;
+      // خنک‌سازی ۴۲۹ (۲۸ دسامبر) — مهر «تا این زمان واکشی نکن» روی state؛ دفعات بعدی
+      // در همان پنجرهٔ خنک‌سازی بی‌درنگ رد می‌شوند (کوبیدن مداوم = بلوک طولانی‌تر)
+      if (CFG.tweet429CooldownMin > 0) {
+        st.tweet429Until = Date.now() + CFG.tweet429CooldownMin * 60_000;
+      }
       // مکان‌نما از حساب‌های امتحان‌نشده نمی‌گذرد — پنجرهٔ بعدی از همین حسابِ ۴۲۹‌شده آغاز می‌شود
       effCursor = lastAttemptedRotIdx >= 0
         ? (cursor + lastAttemptedRotIdx) % Math.max(1, accounts.length)
         : cursor; // قطع در سرِ اولویت — هیچ حساب چرخشی امتحان نشد؛ همان پنجره دوباره
-      console.warn(`⚠️ ایکس ۴۲۹ برای @${acc.handle} — بقیهٔ حساب‌ها به چرخهٔ بعد می‌روند (مکان‌نما از ردشده‌ها نمی‌گذرد)`);
+      console.warn(`⚠️ ایکس ۴۲۹ برای @${acc.handle} — خنک‌سازی ${enToFaDigits(String(CFG.tweet429CooldownMin))} دقیقه؛ مکان‌نما از ردشده‌ها نمی‌گذرد`);
       break;
     }
     if (!r.ok) {
@@ -7041,6 +7071,9 @@ async function main(): Promise<void> {
             orig,
             faName: c.faName,
             source: c.label,
+            // آدرس آواتار توییت‌زننده — سوخت کارتِ تصویری تخلیهٔ شب (خواستهٔ ۲۸ دسامبر:
+            // عکس شخص روی خبر؛ در تخلیهٔ سحر با fetchAvatarDataUri به آواتار سمت‌راست می‌شود)
+            avatarUrl: c.avatarUrl,
             ids: [idKey],
             titleKeys: [],
             titleTexts: [normalizeTitle(fa).slice(0, 160)],
@@ -7236,11 +7269,19 @@ async function main(): Promise<void> {
         const pKw = tehranParts(Date.now());
         const kwDate = tripleDateOf(pKw.dateKey, 'Asia/Tehran', 'umalqura');
         // فقط فارسی روان + نام توییت‌کننده — همان قالب کارت توییت (خواستهٔ ۱۹ نوامبر)
-        const kwCardItems = budget.map((b) => ({
+        // آواتار سمت‌راست هر ردیف (خواستهٔ ۲۸ دسامبر: «سمت راست خبر عکس شخص توییت زننده
+        // رو اضافه کن») — دانلود موازی با سقف ۸ مورد در چرخه (سپر بودجهٔ شبکه؛ هر آواتار
+        // ~۲۴۰×۲۴۰ JPEG کیفیت ۸۰ = ۱۰-۳۰KB)؛ شکست هرکدام → placeholder برداری در کارت
+        const avatarCap = 8;
+        const avatarResults = await Promise.all(
+          budget.slice(0, avatarCap).map(async (b) => (b.c.avatarUrl ? await fetchAvatarDataUri(b.c.avatarUrl).catch(() => null) : null)),
+        );
+        const kwCardItems = budget.map((b, i) => ({
           source: b.c.label,
           fa: b.fa,
           faName: b.c.faName,
           verified: false,
+          avatarDataUri: i < avatarCap ? (avatarResults[i] ?? undefined) : undefined,
         }));
         const { paged, overflow } = splitTweetItemsForCards(kwCardItems);
         const kwPages: CardPng[] = [];
@@ -7312,15 +7353,57 @@ async function main(): Promise<void> {
     // ── توییت‌های ماندهٔ شب (ممیزی ۵ دسامبر) — تنها مصرف‌کنندهٔ tweetQueue خلاصهٔ سحرگاهی بود؛
     //    اگر پنجرهٔ سحر (۰۵-۰۶) می‌گذشت یا ارسالش شکست می‌خورد، توییت‌های فوریِ شب تا «شبِ بعد»
     //    معلق می‌ماندند (نقد ممیزی: گیرِ ~۲۴ ساعته). حالا اولین چرخهٔ پس از ساعت سکوت، صفِ
-    //    توییت را در پیام متنی تحویل می‌دهد — هیچ فوری‌ای معلق نمی‌ماند. ──
+    //    توییت را تحویل می‌دهد — هیچ فوری‌ای معلق نمی‌ماند. ──
+    // ۲۸ دسامبر — «توییت های عادی الآن فاقد عکس هستند»: تخلیهٔ شب پیشتر «پیام متنی» بود
+    //    (شاهد ممیزی بله ۲۷ دسامبر: sendMessage بدون عکس برای «توییتهای شبِ مانده»)؛ حالا
+    //    پلهٔ نخست کارتِ تصویری توییت است (فونت خوانا + آواتار سمت‌راست + عنوان «توییتهای
+    //    شبِ مانده»)؛ شکست رندر/ارسال → همان پیام متنی پیشین. هیچ فوری‌ای گم نمی‌شود. ──
     const staleTweets = Array.isArray(state.tweetQueue) ? state.tweetQueue : [];
     if (!CFG.dryRun && staleTweets.length > 0 && !isQuietHour(tehranParts(Date.now()).minutes, CFG.quietStartHour, CFG.quietEndHour)) {
       const pFlush = tehranParts(Date.now());
-      const flushLines = staleTweets
+      // پلهٔ ۱ — کارت تصویری: آواتار توییت‌زنندهٔ هر ردیف (خواستهٔ ۲۸ دسامبر)؛ دانلود موازی
+      // با سقف ۸ (سپر بودجهٔ شبکه)؛ نبود/شکست → placeholder برداری
+      const flushAvatarCap = 8;
+      const flushAvatars = await Promise.all(
+        staleTweets.slice(0, flushAvatarCap).map(async (q) => (q.avatarUrl ? await fetchAvatarDataUri(q.avatarUrl).catch(() => null) : null)),
+      );
+      // مورد کارتِ تخلیهٔ شب — TweetCardItem + فیلدهای پشتیبان متنی (orig/text/urgent از BundleItem)
+      type FlushCardItem = TweetCardItem & { orig?: string; text: string; urgent?: boolean };
+      const flushCardItems: FlushCardItem[] = staleTweets.map((q, i) => ({
+        source: q.source || 'حساب رصدشده',
+        fa: q.text || '',
+        faName: q.faName,
+        verified: false,
+        avatarDataUri: i < flushAvatarCap ? (flushAvatars[i] ?? undefined) : undefined,
+        orig: q.orig,
+        text: q.text || '',
+        urgent: q.urgent,
+      }));
+      const flushDate = tripleDateOf(pFlush.dateKey, 'Asia/Tehran', 'umalqura');
+      const { paged: flushPages, overflow: flushCardOverflow } = splitTweetItemsForCards(flushCardItems);
+      const flushCards: CardPng[] = [];
+      for (let fp = 0; fp < flushPages.length; fp++) {
+        const card = await renderTweetCardPng({ date: flushDate, title: 'توییتهای شبِ مانده', items: flushPages[fp]!, part: { no: fp + 1, of: flushPages.length } }).catch(() => null);
+        if (card) flushCards.push(card);
+      }
+      let flushOk = false;
+      for (let fc = 0; fc < flushCards.length && !flushOk; fc++) {
+        for (const t of CFG.targets) {
+          const s = await sendBalePhotoBytes(CFG.token, t, flushCards[fc]!.png, `raadban-night-tweets-${fc + 1}.png`);
+          if (s.ok) flushOk = true;
+          else console.error(`❌ ارسال کارت توییتهای شبِ مانده ${enToFaDigits(String(fc + 1))} به ${t} ناموفق: ${s.error}`);
+        }
+        if (flushOk) await mirrorEitaaFile(flushCards[fc]!.png, `raadban-night-tweets-${fc + 1}.png`); // آینهٔ ایتا
+        await sleep(600);
+      }
+      if (flushOk) console.log(`🐦 کارت تصویری «توییتهای شبِ مانده» ارسال شد — ${enToFaDigits(String(staleTweets.length))} مورد در ${enToFaDigits(String(flushCards.length))} کارت (فونت خوانا + آواتار سمت‌راست — خواستهٔ ۲۸ دسامبر)`);
+      // سرریز ارتفاع کارت + موارد کارت‌نشده به دلیل شکست — پشتیبان متنی همان مدل قدیم
+      // (سرریز همان اشاره‌گرهای flushCardItems است — اثباتی-سرشکنی به FlushCardItem امن است)
+      const flushTextItems: FlushCardItem[] = [...(flushCardOverflow as FlushCardItem[]), ...(flushCards.length === 0 ? flushCardItems : [])];
+      const flushLines = flushTextItems
         .map((q) => `${q.source || 'حساب رصدشده'}${q.urgent ? ' (فوری)' : ''}: ${tweetDisplayBody(q.orig, q.text, q.faName)}`)
         .filter(Boolean);
       const flushChunks = buildBundleChunks(flushLines, { maxLen: 3300 });
-      let flushOk = false;
       for (let ci = 0; ci < flushChunks.length; ci++) {
         const head = ci === 0 ? `🐦 <b>توییتهای شبِ مانده</b> — ${esc(pFlush.dateFa)}\n\n` : '';
         for (const t of CFG.targets) {
@@ -7341,7 +7424,7 @@ async function main(): Promise<void> {
         summary.tweetsSent = (summary.tweetsSent || 0) + staleTweets.length;
         state.tweetQueue = [];
         persistNow();
-        console.log(`🐦 توییتهای ماندهٔ شب تحویل شد — ${enToFaDigits(String(staleTweets.length))} مورد در ${enToFaDigits(String(flushChunks.length))} پیام (پنجرهٔ سحر گذشته بود)`);
+        console.log(`🐦 توییتهای ماندهٔ شب تحویل شد — ${enToFaDigits(String(staleTweets.length))} مورد (پنجرهٔ سحر گذشته بود)`);
       }
     }
 

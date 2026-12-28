@@ -894,5 +894,50 @@
   "language": "fa",
   "region": "ایران",
   "priority": "عادی"
+ },
+ {
+  "name": "خبرگزاری فارس (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "farsna",
+  "url": "https://t.me/farsna",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "خبرگزاری مشرق (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "mashreghnews",
+  "url": "https://t.me/mashreghnews",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "تابناک (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "tabnakonline",
+  "url": "https://t.me/tabnakonline",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "انتخاب (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "entekhab_ir",
+  "url": "https://t.me/entekhab_ir",
+  "language": "fa",
+  "region": "ایران",
+  "priority": "عادی"
+ },
+ {
+  "name": "بی‌بی‌سی فارسی (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "bbcpersian",
+  "url": "https://t.me/bbcpersian",
+  "language": "fa",
+  "region": "بین‌الملل",
+  "priority": "عادی"
  }
 ]

@@ -10,6 +10,7 @@
  * (خواستهٔ صریح کاربر ۱۲ و ۱۳ نوامبر ۲۰۲۶).
  */
 import { shiftDateKey } from './calendar';
+import { hasMixedForeignSentences, stripForeignSentences } from './lang';
 import { mergeSimilarItems, type HourlyItem, type MergedItem } from './hourly';
 
 export interface BundleItem {
@@ -244,10 +245,17 @@ export interface TweetBundleResult {
 
 /** متن نمایشی یک توییت — خواستهٔ کاربر (۱۹ نوامبر ۲۰۲۶): «میخوام متن زبان اصلی توییت یا
  *  تروث سوشال رو بزاری فقط فارس روان رو بزار» — متن اصلی حذف؛ فقط «نام فارسی (مسئولیت): ترجمهٔ
- *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر. */
+ *  فارسی روان». نبود faName → برچسب «🗣 ترجمه فارسی:». توییت فارسی/بدون ترجمه‌کننده → خود متن. خالص تست‌پذیر.
+ *  (۳۰ دسامبر — شکایت زندهٔ کاربر: «کلمات روسی و انگلیسی») آخرین سپر پیش از نمایش: جمله‌های
+ *  تمام‌بیگانه (لاتین/سیریلیک روسی‌اوکراینی/عبری/…) از متنِ فارسی حذف می‌شوند — هر مسیر ورودی
+ *  پوشش داده می‌شود؛ نام‌های بیگانهٔ کوتاهِ داخل جمله‌های فارسی دست‌نخورده می‌مانند. */
 export function tweetDisplayBody(_orig: string | undefined, fa: string, faName?: string): string {
   const one = (s: string) => (s || '').replace(/\s+/g, ' ').trim();
-  const t = one(fa);
+  let t = one(fa);
+  if (t && hasMixedForeignSentences(t)) {
+    const stripped = one(stripForeignSentences(t));
+    if (stripped.length >= 24) t = stripped;
+  }
   const label = one(faName || '');
   return label ? `${label}: ${t}` : t;
 }

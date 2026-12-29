@@ -137,3 +137,82 @@ export function cutAtSentence(text: string, maxLen: number): string {
   const sp = win.lastIndexOf(' ');
   return (sp > maxLen * 0.6 ? t.slice(0, sp) : win).trimEnd() + '…';
 }
+
+// ── ممیزی ۳۰ دسامبر ۲۰۲۶ — شکایت زندهٔ کاربر: «الآن متن توییتها رو دیدم، افتضاح بود،
+//    ترجمهٔ ناقص، کلمات روسی و انگلیسی، متن توییت ناقص و…». ریشهٔ «کلمات روسی/انگلیسی»:
+//    گارد دوزبانهٔ ۲۷ دسامبر فقط جملهٔ تمام‌لاتین را می‌گرفت؛ جملهٔ تمام‌سیریلیک
+//    (روسی/اوکراینی — زلنسکی/مدودف) و جملهٔ تمام‌عبری/یونانی و… از همهٔ گیت‌ها رد می‌شد
+//    چون سهم خطِ خارجی در کلِ متن زیر آستانهٔ needsTranslation (سیریلیک >۲۰٪) می‌ماند.
+//    اینجا گاردِ «جملهٔ تمام‌بیگانه» برای «همهٔ» خط‌های غیرعربی‌فارسی تعمیم می‌یابد.
+//    خالص/تست‌پذیر (tests/dec30-tweet-quality.test.ts). ──
+
+/** جمله‌های متن — مرز . ! ؟ … ؛ و خط‌جدید. خالص. */
+function splitSentences(s: string): string[] {
+  return (s || '')
+    .split(/(?<=[.!؟…؛])\s+|\n+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** جمله‌ای که هیچ نویسهٔ عربی‌فارسی ندارد و ≥۳ واژهٔ لاتینِ ≥۳‌حرفی دارد؟ */
+function isFullLatinSentence(sentence: string): boolean {
+  if (/[\u0600-\u06FF]/.test(sentence)) return false;
+  const words = sentence.match(/[A-Za-z][A-Za-z'’-]{2,}/g) || [];
+  return words.length >= 3;
+}
+
+const CYRILLIC_WORD_RE = /[\u0400-\u04FF]{2,}/g;
+
+/** جملهٔ تمام‌بیگانه؟ — هیچ نویسهٔ عربی‌فارسی ندارد و «واژه‌های بیگانه»ی کافی دارد:
+ *  ≥۳ واژهٔ لاتینِ ≥۳حرفی، یا ≥۲ واژهٔ سیریلیک (روسی/اوکراینی)، یا ≥۲ واژهٔ هر خطِ دیگر
+ *  (عبری/یونانی/کره‌ای/…) — واژه = توالی ≥۲ نویسهٔ آن خط. خالص. */
+export function isFullForeignSentence(sentence: string): boolean {
+  if (/[\u0600-\u06FF]/.test(sentence)) return false;
+  if (isFullLatinSentence(sentence)) return true;
+  const cyr = sentence.match(CYRILLIC_WORD_RE) || [];
+  if (cyr.length >= 2) return true;
+  // هر خطِ دیگر غیر از عربی‌فارسی/لاتین/سیریلیک — واژه‌های ≥۲حرفیِ همان خط
+  const other = (sentence.match(/[\u0590-\u05FF\u0370-\u03FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u10A0-\u10FF\u0980-\u09FF\u0900-\u097F]{2,}/g) || []).length;
+  return other >= 2;
+}
+
+/** متن دوزبانهٔ واقعی است؟ (فارسیِ چشمگیر + دُم لاتینِ جمله‌ای) — گارد پیش از ارسال */
+export function hasMixedLatinSentences(s: string): boolean {
+  const t = (s || '').trim();
+  if (t.length < 24) return false;
+  const p = scriptProfile(t);
+  if (p.letters === 0) return false;
+  if (p.arabic / p.letters < 0.35) return false; // اساساً فارسی نیست — دروازهٔ دیگر
+  if (p.latin / p.letters < 0.08) return false; // لاتینِ معنادار ندارد (نام/تیکر کوتاه اشکال ندارد)
+  return splitSentences(t).some(isFullLatinSentence);
+}
+
+/** متن فارسیِ آلوده به جمله‌های تمام‌بیگانه (لاتین/سیریلیک/عبری/…)؟ — تعمیم گارد ۲۷ دسامبر
+ *  به همهٔ خط‌ها؛ آستانهٔ فارسیِ چشمگیر همان ۳۵٪ است. خالص. */
+export function hasMixedForeignSentences(s: string): boolean {
+  const t = (s || '').trim();
+  if (t.length < 24) return false;
+  const p = scriptProfile(t);
+  if (p.letters === 0) return false;
+  if (p.arabic / p.letters < 0.35) return false; // اساساً فارسی نیست — دروازهٔ دیگر
+  return splitSentences(t).some(isFullForeignSentence);
+}
+
+/** حذف جمله‌های تمام‌لاتین از متن فارسی — نام‌ها/تیکرهای کوتاهِ داخل جمله‌های فارسی عیناً می‌مانند */
+export function stripLatinSentences(s: string): string {
+  const t = (s || '').trim();
+  if (!t) return t;
+  const kept = splitSentences(t).filter((sen) => !isFullLatinSentence(sen));
+  const out = kept.join(' ').replace(/\s+/g, ' ').trim();
+  return out;
+}
+
+/** حذف جمله‌های تمام‌بیگانه (لاتین/سیریلیک/عبری/…) از متن فارسی — «کلمات روسی و انگلیسی»
+ *  جمله‌ای حذف می‌شوند؛ نام‌های بیگانهٔ کوتاهِ داخل جمله‌های فارسی دست‌نخورده می‌مانند. خالص. */
+export function stripForeignSentences(s: string): string {
+  const t = (s || '').trim();
+  if (!t) return t;
+  const kept = splitSentences(t).filter((sen) => !isFullForeignSentence(sen));
+  const out = kept.join(' ').replace(/\s+/g, ' ').trim();
+  return out;
+}

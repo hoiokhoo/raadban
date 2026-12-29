@@ -119,7 +119,7 @@ import {
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
 import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
-import { cutAtSentence, hasCjkChars, needsTranslationLang } from './lang';
+import { cutAtSentence, hasCjkChars, hasMixedForeignSentences, needsTranslationLang, stripForeignSentences } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
   HOURLY_CORPUS_MAX_ITEMS,
@@ -3381,11 +3381,36 @@ export function validateBatchTranslation(x: unknown): BatchTranslationEntry[] | 
  *  ۱) بازرسی قطعی (needsTranslation) — فارسی بود → همان برمی‌گردد؛
  *  ۲) ترجمه با کل زنجیرهٔ مدل (OpenRouter اگر کلید داشت → Gemini → Pollinations)؛
  *  ۳) ترجمهٔ حاصل هم دوباره بازرسی می‌شود؛ فارسی نشد → null (ارسال ممنوع، صادقانه).
- *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند. */
+ *  در این حالت خبر «نشان‌گذاری ارسال» هم نمی‌شود تا چرخهٔ بعد دوباره تلاش کند.
+ *  ممیزی ۲۷ دسامبر — قاعدهٔ ۱ب: توییت «دوزبانه» (فارسی + دمِ جمله‌های تمام‌لاتین)
+ *  سهم لاتین‌اش زیر ۳۵٪ می‌ماند و خام می‌گذشت («فؤاد حسین: … قائل Minister of
+ *  Foreign Affairs announced: …»). حالا: ترجمهٔ کاملِ دوزبانه؛ نشد → جمله‌های
+ *  تمام‌لاتین حذف (فارسیِ سالمِ همان توییت می‌ماند؛ نام/تیکرِ کوتاه دست‌نخورده).
+ *  ممیزی ۳۰ دسامبر — شکایت زندهٔ کاربر («کلمات روسی و انگلیسی»): گارد به «همهٔ»
+ *  خط‌های بیگانه تعمیم یافت (سیریلیک روسی/اوکراینی، عبری، یونانی و…) — هم روی
+ *  ورودیِ دوزبانه و هم روی «خروجیِ» ترجمه: ترجمه‌ای که جملهٔ تمام‌بیگانه جا گذاشته
+ *  یا کامل بازترجمه می‌شود یا جمله‌های بیگانه‌اش حذف می‌شوند؛ هیچ‌هرگز متنِ آمیختهٔ
+ *  خام به بله نمی‌رود. */
 export async function gateFa(text: string): Promise<string | null> {
-  if (!needsTranslation(text)) return text;
+  if (!needsTranslation(text)) {
+    if (!hasMixedForeignSentences(text)) return text; // تک‌زبانهٔ سالم — همین
+    const trMixed = await translateOne(text);
+    if (trMixed && !needsTranslation(trMixed) && !hasMixedForeignSentences(trMixed)) return trMixed;
+    const stripped = stripForeignSentences(text);
+    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
+    return null; // ترجمه نشد و فارسیِ قابل‌ارسال هم نماند — چرخهٔ بعد دوباره
+  }
   const tr = await translateOne(text);
   if (!tr || needsTranslation(tr)) return null;
+  if (hasMixedForeignSentences(tr)) {
+    // خروجیِ مدل جملهٔ تمام‌بیگانه دارد («کلمات روسی و انگلیسی») — بازترجمهٔ کامل؛
+    // نشد → جمله‌های بیگانه حذف؛ فارسیِ سالمِ باقی‌مانده فقط اگر واقعاً قابل‌ارسال بود.
+    const tr2 = await translateOne(text);
+    if (tr2 && !needsTranslation(tr2) && !hasMixedForeignSentences(tr2)) return tr2;
+    const stripped = stripForeignSentences(tr);
+    if (stripped.length >= 24 && !needsTranslation(stripped)) return stripped;
+    return null; // متن آمیختهٔ خام ممنوع — چرخهٔ بعد دوباره
+  }
   return tr;
 }
 

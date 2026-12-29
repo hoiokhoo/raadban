@@ -319,12 +319,32 @@ export function tweetTextFromOembedHtml(html: string): string | null {
   return t.length > 0 ? t : null;
 }
 
+/** متن توییت از JSON پاسخ fxtwitter/vxtwitter — فیلد tweet.text / text (خالص) */
+export function parseFxTweetText(json: unknown): string | null {
+  if (!json || typeof json !== 'object') return null;
+  const o = json as Record<string, unknown>;
+  const tw = (o.tweet && typeof o.tweet === 'object' ? o.tweet : o) as Record<string, unknown>;
+  const t = typeof tw.text === 'string' ? tw.text : null;
+  return t && t.trim().length > 0 ? t.trim() : null;
+}
+
+/** پاک‌سازی لینک‌های t.co برای مقایسهٔ عادلانهٔ طول — سندیکاسیون لینک رسانه را می‌چسباند،
+ *  فِکسیتر همان را حذف می‌کند؛ بدون این، متنِ کاملِ واقعی «کوتاه‌تر» به نظر می‌رسد و رد می‌شد
+ *  (یافتهٔ زندهٔ ۳۰ دسامبر: CENTCOM ۲۹۷ نویسه با لینک بریده در برابر ۲۹۵ نویسهٔ کامل بی‌لینک). خالص. */
+export function contentLengthWithoutTco(s: string): number {
+  return (s || '').replace(/https?:\/\/t\.co\/\w+/g, '').replace(/\s+/g, ' ').trim().length;
+}
+
 /**
- * واکشی متنِ کاملِ توییتِ بریده — دو سرویس عمومی بی‌کلید، به‌ترتیب:
- *  ۱) cdn.syndication tweet-result (توکنِ رسمی + features) — همان زیرساختِ خط زمانی؛
- *  ۲) publish.twitter.com oembed (کپشن کامل).
- * پذیرش فقط وقتی متنِ تازه «به‌راستی بلندتر» از متنِ فعلی باشد؛ شکست هر دو → null صادقانه.
- * تابع شبکه‌ای — هرگز استثنا نمی‌اندازد.
+ * واکشی متنِ کاملِ توییتِ بریده — چهار سرویس عمومی بی‌کلید، به‌ترتیب:
+ *  ۱) api.fxtwitter.com — آزمون زندهٔ ۳۰ دسامبر: متنِ کاملِ توییتِ بریدهٔ CENTCOM را داد؛
+ *  ۲) api.vxtwitter.com — پشتیبان هم‌خانواده؛
+ *  ۳) cdn.syndication tweet-result (توکنِ رسمی + features) — از ۲۹ دسامبر «Forbidden» می‌دهد؛
+ *     می‌ماند تا اگر برگشت کار کند؛
+ *  ۴) publish.twitter.com oembed — پاسخِ زندهٔ ۳۰ دسامبر تهی بود؛ می‌ماند برای پشتیبانی.
+ * مقایسهٔ پذیرش بر «طول محتوا بدون t.co» است (contentLengthWithoutTco) — متنِ بریدهٔ سندیکاسیون
+ * لینکِ رسانه را دارد و متنِ کامل ندارد؛ مقایسهٔ خام متنِ درست‌تر را «کوتاه‌تر» می‌پنداشت.
+ * شکست هر چهار → null صادقانه. تابع شبکه‌ای — هرگز استثنا نمی‌اندازد.
  */
 export async function fetchFullTweetText(
   handle: string,
@@ -334,8 +354,14 @@ export async function fetchFullTweetText(
 ): Promise<string | null> {
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
   const cur = (current || '').trim();
-  const better = (cand: string | null): string | null =>
-    cand && cand.trim().length > cur.length + 8 ? cand.trim() : null;
+  const curBase = contentLengthWithoutTco(cur);
+  const better = (cand: string | null): string | null => {
+    if (!cand) return null;
+    const c = cand.trim();
+    if (contentLengthWithoutTco(c) <= curBase + 8) return null; // محتوا به‌راستی بلندتر نشده
+    if (!looksTruncatedTweetText(cur) && c.length <= cur.length) return null; // متن فعلی سالم است
+    return c;
+  };
   const withTimeout = async (url: string): Promise<{ ok: boolean; body: string }> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -353,10 +379,32 @@ export async function fetchFullTweetText(
       clearTimeout(timer);
     }
   };
-  // ۱) tweet-result سندیکاسیون — متن کامل پست‌های بلند
+  const idOk = /^[0-9]{5,25}$/.test(id);
+  const handleOk = /^[A-Za-z0-9_]{2,15}$/.test(handle);
+  // ۱) fxtwitter — متنِ کامل و پاک از t.co (آزمون زندهٔ ۳۰ دسامبر ✓)
+  try {
+    if (handleOk && idOk) {
+      const r = await withTimeout(`https://api.fxtwitter.com/${encodeURIComponent(handle)}/status/${id}`);
+      if (r.ok && r.body) {
+        const b = better(parseFxTweetText(JSON.parse(r.body)));
+        if (b) return b;
+      }
+    }
+  } catch { /* قدمه بعدی صادقانه */ }
+  // ۲) vxtwitter — پشتیبان هم‌خانواده
+  try {
+    if (handleOk && idOk) {
+      const r = await withTimeout(`https://api.vxtwitter.com/${encodeURIComponent(handle)}/status/${id}`);
+      if (r.ok && r.body) {
+        const b = better(parseFxTweetText(JSON.parse(r.body)));
+        if (b) return b;
+      }
+    }
+  } catch { /* قدمه بعدی صادقانه */ }
+  // ۳) tweet-result سندیکاسیون — متن کامل پست‌های بلند (از ۲۹ دسامبر Forbidden؛ پشتیبانی ادامه)
   try {
     const token = syndicationTokenOf(id);
-    if (token && /^[0-9]{5,25}$/.test(id)) {
+    if (token && idOk) {
       const url = `https://cdn.syndication.twimg.com/tweet-result?id=${encodeURIComponent(id)}&lang=en&features=${TWEET_RESULT_FEATURES}&token=${token}`;
       const r = await withTimeout(url);
       if (r.ok && r.body) {
@@ -366,9 +414,9 @@ export async function fetchFullTweetText(
       }
     }
   } catch { /* قدمه بعدی صادقانه */ }
-  // ۲) oEmbed — کپشن کاملِ رسمی
+  // ۴) oEmbed — کپشن کاملِ رسمی
   try {
-    if (/^[A-Za-z0-9_]{2,15}$/.test(handle) && /^[0-9]{5,25}$/.test(id)) {
+    if (handleOk && idOk) {
       const url = `https://publish.twitter.com/oembed?url=${encodeURIComponent(`https://twitter.com/${handle}/status/${id}`)}&omit_script=1&dnt=true`;
       const r = await withTimeout(url);
       if (r.ok && r.body) {
@@ -384,16 +432,19 @@ export async function fetchFullTweetText(
 }
 
 /**
- * نیاز به ویرایش فارسی؟ — دو نشانهٔ عینیِ خرابیِ ترجمه (شکایت کاربر ۲۳ دسامبر:
- * «هم ناقصه هم متن پر از ایراد ادبی و متن غیر فارسیه»):
+ * نیاز به ویرایش فارسی؟ — سه نشانهٔ عینیِ خرابیِ ترجمه (شکایت کاربر ۲۳ دسامبر:
+ * «هم ناقصه هم متن پر از ایراد ادبی و متن غیر فارسیه» + ۳۰ دسامبر: «کلمات روسی و انگلیسی»):
  *  ۱) پایانِ آویزان (: ، ؛ —) — جمله بریده/ناقص؛
  *  ۲) لفظ‌های ساختگیِ ترجمه‌ای (والامقام/والاهضرت… — درست: اعلی‌حضرت) — شواهد: بیانیه‌های دربار اردن.
+ *  ۳) واژه‌های سیریلیک (روسی/اوکراینی) داخل متن فارسی — ≥۲ واژه = ویرایش لازم
+ *     (ممیزی ۳۰ دسامبر: ترجمهٔ ناقصِ توییت‌های زلنسکی/مدودف واژهٔ روسی جا می‌گذاشت).
  * خالص.
  */
 export function needsFaPolish(fa: string): boolean {
   const t = (fa || '').trim();
   if (t.length < 12) return false;
   if (/[:،؛\-—]\s*$/.test(t)) return true; // پایان آویزان — جمله کامل نیست
+  if ((t.match(/[\u0400-\u04FF]{2,}/g) || []).length >= 2) return true; // نشت سیریلیک — روسی/اوکراینی
   return /والامقام|والاهضرت|والاصاحب|والاجلاله|والاصحاب|والامقام|والاصدیق|والاهما/.test(t);
 }
 

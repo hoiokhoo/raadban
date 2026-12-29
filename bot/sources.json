@@ -939,5 +939,41 @@
   "language": "fa",
   "region": "بین‌الملل",
   "priority": "عادی"
+ },
+ {
+  "name": "قناة الجزيرة (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "ajanews",
+  "url": "https://t.me/ajanews",
+  "language": "ar",
+  "region": "قطر",
+  "priority": "عادی"
+ },
+ {
+  "name": "آناتولی (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "anadoluajansi",
+  "url": "https://t.me/anadoluajansi",
+  "language": "tr",
+  "region": "ترکیه",
+  "priority": "عادی"
+ },
+ {
+  "name": "فرانس۲۴ (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "france24",
+  "url": "https://t.me/france24",
+  "language": "fr",
+  "region": "فرانسه",
+  "priority": "عادی"
+ },
+ {
+  "name": "بلومبرگ (کانال تلگرام)",
+  "platform": "telegram",
+  "identifier": "bloomberg",
+  "url": "https://t.me/bloomberg",
+  "language": "en",
+  "region": "آمریکا",
+  "priority": "عادی"
  }
 ]

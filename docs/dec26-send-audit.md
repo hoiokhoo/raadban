@@ -13,6 +13,10 @@
 `{t, m, c, ok, x≤480نویسه, e≤120}` — پنجرهٔ ۳۰ ساعته، سقف ۲۶۰۰ خط، نوشتن اتمیک،
 بهترین‌تلاش (شکست هرگز جریان ارسال/چرخه را نمی‌شکند؛ تست `tests/dec26-send-audit.test.ts`).
 
+- (۲۹ دسامبر) آپلودهای multipart (نردبان عکس و `sendBalePhotoBytes` — کارت‌ها) هم با همان
+  شکل در ممیزی ثبت می‌شوند — مسیر بایت‌دار پیش‌تر کور بود (فقط JSON ثبت می‌شد)؛ جزئیات:
+  `docs/dec29-photo-ladder.md`.
+
 - `bot/bot.ts`: wrapper `baleApi` → `recordSendAudit` + `drainSendAudit`/`pruneSendAuditLines`/
   `sendAuditPathFor`/`appendSendAuditFile`؛ flush در `saveState`.
 - `.github/workflows/bale-bot.yml`: بارگذاری `bot/send-audit.jsonl` از bot-state در آغاز چرخه

@@ -2271,43 +2271,76 @@ export async function sendBalePhoto(token: string, chatId: string, imageUrl: str
   return { ok: false, error: 'نامشخص' };
 }
 
-/** نردبان کامل ارسال عکس: URL → کپشن ساده → دانلود و آپلود multipart —
- *  «invalid file id / ۴۰۴» یعنی سرور بله به URL دسترسی ندارد → عکس دانلود و مستقیم آپلود می‌شود */
+/** نردبان کامل ارسال عکس: دانلود امن → آپلود multipart؛ URL فقط پشتیبانِ دانلودِ ناموفق —
+ *  ممیزی شبانهٔ ۲۹ دسامبر ۲۰۲۶ (Job 587993): ~۲۳٪ تلاش‌های sendPhoto با URL (کپشن‌های ۹۴ تا ۴۷۵
+ *  نویسه — به‌مراتب زیر هر سقف کپشن) از سمت سرور بله با «HTTP 400: message is too long» رد
+ *  می‌شدند و همان آیتم‌ها بلافاصله با دانلود+آپلودِ multipart موفق تحویل می‌شدند (لاگ چرخهٔ
+ *  ۰۶:۱۱ تهران: هیچ شکست نردبانی؛ آیتم‌ها از صف مصرف شدند) — یعنی آپلود از رانر مسیرِ
+ *  قابل‌اتکاست و مسیرِ URL فقط منبعِ خطای کاذبِ ممیزی و اتلاف وقت است. ترتیب جدید: نخست
+ *  دانلود امن (سقف ۱۰MB + اسنیف magic-bytes + قطع جریان) و آپلود سه‌تلاشی با کپشن ساده؛
+ *  اگر دانلود از رانر نشد همان مسیر قدیمِ URL می‌ماند (سرور بله گاهی خودش به منبع دسترسی
+ *  دارد). قالب‌های ناپذیرفت (webp/avif/heif → «unsupported file») پیش از آپلود به JPEG
+ *  ترنسکد می‌شوند. ارسال‌های multipart هم حالا در send-audit ثبت می‌شوند (پیش‌تر فقط
+ *  فراخوانی‌های JSON ثبت می‌شدند و این مسیر — که حالا مسیر اصلی است — کور بود). */
 export async function sendBalePhotoLadder(token: string, chatId: string, imageUrl: string, caption?: string): Promise<{ ok: boolean; mode?: 'url' | 'upload'; error?: string }> {
+  const cap = (caption || '').trim().slice(0, 1024);
+  const plainCap = cap.replace(/<[^>]+>/g, '');
+  const dl = await fetchImageBytes(imageUrl);
+  if (dl.ok && dl.bytes) {
+    // قالب‌های ناپذیرفتِ بله (webp/avif/heif/heic → «Bad Request: unsupported file») به JPEG
+    // ترنسکد؛ شکست ترنسکد = همان بایت‌های خام (مسیر قبل از این تغییر).
+    let upBytes: Uint8Array = dl.bytes;
+    let upMime: string = dl.contentType || 'image/jpeg';
+    const origMime = upMime;
+    if (/^image\/(webp|avif|heif|heic)/.test(upMime)) {
+      try {
+        const sharp = (await import('sharp')).default;
+        const jpeg = await sharp(Buffer.from(upBytes)).flatten({ background: '#0a1c30' }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+        if (jpeg.length > 0) {
+          upBytes = new Uint8Array(jpeg);
+          upMime = 'image/jpeg';
+          console.log(`🗜 تصویر ${origMime} به JPEG ترنسکد شد — بله قالب اصلی را نمی‌پذیرد`);
+        }
+      } catch { /* ترنسکد ناموفق — همان قالب خام */ }
+    }
+    let lastErr = 'آپلود ناموفق';
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (plainCap) form.append('caption', plainCap);
+      form.append('photo', new Blob([upBytes as BlobPart], { type: upMime }), 'photo.jpg');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 60_000); // (۱۰ دسامبر) ۳۰→۶۰ — آپلود به بله از رانر آمریکا در پیک کند است
+      try {
+        const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
+        const text = await res.text().catch(() => '');
+        recordSendAudit('sendPhoto', { chat_id: chatId, ...(plainCap ? { caption: plainCap } : {}) }, res.ok, res.ok ? undefined : `HTTP ${res.status}: ${text.slice(0, 80)}`);
+        if (res.ok) return { ok: true, mode: 'upload' };
+        lastErr = `آپلود عکس ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}`;
+        let retryAfterSec: number | undefined;
+        try { retryAfterSec = (JSON.parse(text) as { parameters?: { retry_after?: number } })?.parameters?.retry_after; } catch { /* بدون JSON */ }
+        if (retryAfterSec && attempt < 3) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
+        if (res.status >= 500 && attempt < 3) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
+        break; // ۴xx قطعی — به پلهٔ URL می‌رویم (شاید سرور بله خودش به منبع دسترسی دارد)
+      } catch (e) {
+        const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود عکس' : e.message) : 'خطای ناشناخته';
+        lastErr = msg;
+        recordSendAudit('sendPhoto', { chat_id: chatId, ...(plainCap ? { caption: plainCap } : {}) }, false, msg);
+        if (attempt < 3) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
+        break;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    // آپلود پس از تلاش‌ها نشد — آخرین پله: ارسال با URL (مسیر قدیم؛ سرور بله گاهی خودش دسترسی دارد)
+    const byUrl = await sendBalePhoto(token, chatId, imageUrl, caption);
+    if (byUrl.ok) return { ok: true, mode: 'url' };
+    return { ok: false, error: `${lastErr} — و ارسال با URL هم ناموفق: ${byUrl.error}` };
+  }
+  // دانلود از رانر نشد — مسیر قدیم: تلاش مستقیم URL (سرور بله شاید دسترسی داشته باشد)
   const byUrl = await sendBalePhoto(token, chatId, imageUrl, caption);
   if (byUrl.ok) return { ok: true, mode: 'url' };
-  const dl = await fetchImageBytes(imageUrl);
-  if (!dl.ok || !dl.bytes) {
-    return { ok: false, error: `ارسال با URL ناموفق (${byUrl.error}) و دریافت تصویر هم ناموفق: ${dl.error || 'نامشخص'}` };
-  }
-  // نقد سخت‌گیرانهٔ ۲۱ نوامبر: این پله تک‌تلاش بود در حالی که sendBalePhotoBytes برای
-  // همین مسیر ۳تلاشی با backoff شده بود (یافتهٔ ۱۶ نوامبر: ۵۰۰ گذرای آپلود) — حالا هم‌الگو.
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const form = new FormData();
-    form.append('chat_id', chatId);
-    const cap = (caption || '').trim().slice(0, 1024);
-    if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
-    form.append('photo', new Blob([dl.bytes as BlobPart], { type: dl.contentType || 'image/jpeg' }), 'photo.jpg');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 60_000); // (۱۰ دسامبر) ۳۰→۶۰ — آپلود به بله از رانر آمریکا در پیک کند است
-    try {
-      const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
-      const text = await res.text().catch(() => '');
-      if (res.ok) return { ok: true, mode: 'upload' };
-      let retryAfterSec: number | undefined;
-      try { retryAfterSec = (JSON.parse(text) as { parameters?: { retry_after?: number } })?.parameters?.retry_after; } catch { /* بدون JSON */ }
-      if (retryAfterSec && attempt < 3) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
-      if (res.status >= 500 && attempt < 3) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
-      return { ok: false, error: `آپلود عکس ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}` };
-    } catch (e) {
-      const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود عکس' : e.message) : 'خطای ناشناخته';
-      if (attempt < 3) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
-      return { ok: false, error: msg };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return { ok: false, error: 'آپلود عکس پس از ۳ تلاش ناموفق بود' };
+  return { ok: false, error: `دریافت تصویر ناموفق (${dl.error || 'نامشخص'}) و ارسال با URL هم ناموفق: ${byUrl.error}` };
 }
 
 /** آستانهٔ ترنسکد PNG→JPEG — کارت‌های ۲×/۳× (خواستهٔ کیفیت ۲۴-۲۵ نوامبر) تا ~۶MB PNG
@@ -2372,6 +2405,9 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
     try {
       const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
       const text = await res.text().catch(() => '');
+      // ممیزی ۲۹ دسامبر — ارسال‌های multipart هم در send-audit ثبت می‌شوند (پوشش کامل:
+      // کارت‌ها/عکس‌های بایت‌دار پیش‌تر برای ممیزی نامرئی بودند — فقط JSON ثبت می‌شد)
+      recordSendAudit('sendPhoto', { chat_id: chatId, ...(cap ? { caption: cap.replace(/<[^>]+>/g, '') } : {}) }, res.ok, res.ok ? undefined : `HTTP ${res.status}: ${text.slice(0, 80)}`);
       if (res.ok) return { ok: true };
       let retryAfter: number | undefined;
       try {
@@ -2394,6 +2430,7 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
     } catch (e) {
       const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود کارت' : e.message) : 'خطای ناشناخته';
       lastErr = msg;
+      recordSendAudit('sendPhoto', { chat_id: chatId, ...(cap ? { caption: cap.replace(/<[^>]+>/g, '') } : {}) }, false, msg);
       if (attempt < MAX_TRIES) { await sleep(2000 * attempt); continue; }
       return { ok: false, error: msg };
     } finally {

@@ -2248,6 +2248,30 @@ export async function fetchImageBytes(url: string, timeoutMs = 15_000): Promise<
   }
 }
 
+/** پله‌های کوتاه‌شوندهٔ کپشن — ممیزی ۲۷ دسامبر ۲۰۲۶: سقف واقعی کپشنِ sendPhoto بله از
+ *  ۱۰۲۴ کمتر است و عکس‌های خبری با «message is too long» گم می‌شدند (ممیزی شبانهٔ ۲۸ دسامبر:
+ *  ۱۰۵ شکست در ۲۴ ساعت — این اصلاح در شاخه‌ای بود که هرگز به main نرسید؛ اکنون پورت شد).
+ *  ورودی = کپشنِ ساده (بدون تگ)؛ خروجی = کپشن‌های ۶۴۰/۳۲۰/۱۲۰ با برش در مرز جمله/واژه +
+ *  «…» و پلهٔ پایانی «بی‌کپشن». خالص و تست‌پذیر — tests/dec29-audit-fixes.test.ts. */
+export function shortenCaptionSteps(plainCaption: string): string[] {
+  const plain = (plainCaption || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if (!plain) return [''];
+  const steps: string[] = [];
+  for (const n of [640, 320, 120]) {
+    // ممیزی ۲۸ دسامبر — «continue» به‌جای «break»: شواهد شب ۲۸ نشان داد کپشن‌های میان‌قد
+    // (۱۲۱-۶۴۰ نویسه) هم گاهی «message is too long» می‌گیرند؛ اگر break می‌ماند، آن‌ها فقط
+    // پلهٔ «بی‌کپشن» را می‌گرفتند و متن خبر کاملاً می‌پرید — حالا پلهٔ ۱۲۰ هم امتحان می‌شود.
+    if (plain.length <= n) continue;
+    let cut = plain.lastIndexOf('. ', n);
+    if (cut < n * 0.4) cut = plain.lastIndexOf('؟ ', n);
+    if (cut < n * 0.4) cut = plain.lastIndexOf(' ', n);
+    if (cut < n * 0.4) cut = n;
+    steps.push(`${plain.slice(0, cut).trim()} …`);
+  }
+  steps.push(''); // آخرین پله — عکس بدون کپشن (عکسِ بدون متن بهتر از عکسِ هرگز‌نرسیده است)
+  return steps;
+}
+
 export async function sendBalePhoto(token: string, chatId: string, imageUrl: string, caption?: string): Promise<{ ok: boolean; error?: string }> {
   const cap = (caption || '').trim().slice(0, 1024);
   const plainCap = cap.replace(/<[^>]+>/g, '');
@@ -2266,6 +2290,18 @@ export async function sendBalePhoto(token: string, chatId: string, imageUrl: str
       if (r2.ok) return { ok: true };
       return { ok: false, error: r2.error };
     }
+    // ممیزی ۲۷ دسامبر — «message is too long»: سقف واقعی کپشن بله از ۱۰۲۴ کمتر است؛
+    // پله‌های کوتاه‌شوندهٔ ۶۴۰/۳۲۰/۱۲۰/بی‌کپشن (عکس بدون متن بهتر از عکسِ هرگز‌نرسیده)
+    if (cap && /too long/i.test(String(r.error || ''))) {
+      for (const short of shortenCaptionSteps(plainCap)) {
+        const r2 = await baleApi(token, 'sendPhoto', {
+          chat_id: chatId, photo: imageUrl,
+          ...(short ? { caption: short } : {}),
+        });
+        if (r2.ok) return { ok: true };
+        if (!/too long/i.test(String(r2.error || ''))) return { ok: false, error: r2.error };
+      }
+    }
     return { ok: false, error: r.error };
   }
   return { ok: false, error: 'نامشخص' };
@@ -2278,36 +2314,67 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
   if (byUrl.ok) return { ok: true, mode: 'url' };
   const dl = await fetchImageBytes(imageUrl);
   if (!dl.ok || !dl.bytes) {
+    // ممیزی ۲۸ دسامبر — پلهٔ آپلود از fetch خام می‌رود و از baleApi نمی‌گذرد؛ تا امشب از دید
+    // send-audit پنهان بود و علت شکست عکس‌ها فقط تا پلهٔ URL دیده می‌شد (۱۰۵ مورد).
+    recordSendAudit('sendPhoto', { chat_id: chatId, caption: (caption || '').trim().slice(0, 1024) || undefined }, false, `ladder-dl: ${(dl.error || 'نامشخص').slice(0, 100)}`);
     return { ok: false, error: `ارسال با URL ناموفق (${byUrl.error}) و دریافت تصویر هم ناموفق: ${dl.error || 'نامشخص'}` };
   }
+  // ممیزی ۲۸ دسامبر — قالب‌های ناپذیرفت (webp/avif/heif/heic → UNSUPPORTED_FILE) به JPEG
+  // ترنسکد می‌شوند؛ شکست ترنسکد = همان بایت‌های خام (مسیر قبل).
+  let upBytes: Uint8Array = dl.bytes;
+  let upMime = (dl.contentType || 'image/jpeg').toLowerCase();
+  const rawMime = upMime;
+  if (/^image\/(webp|avif|heif|heic)/.test(upMime)) {
+    try {
+      const sharp = (await import('sharp')).default;
+      const jpeg = await sharp(Buffer.from(dl.bytes)).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+      if (jpeg.length > 0) {
+        upBytes = new Uint8Array(jpeg);
+        upMime = 'image/jpeg';
+        console.log(`🗜 تصویر ناپذیرفتنی (${rawMime}) به JPEG ترنسکد شد — بله قالب اصلی را نمی‌پذیرد (ممیزی ۲۸ دسامبر)`);
+      }
+    } catch { /* ترنسکد ناموفق — همان قالب خام */ }
+  }
+  // ممیزی ۲۸ دسامبر — پلهٔ کوتاه‌شوندهٔ کپشن در آپلود هم (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن) —
+  // سقف واقعی کپشن بله از ۱۰۲۴ کمتر است؛ عکس هرگز به‌خاطر کپشن قربانی نمی‌شود.
+  const capFirst = (caption || '').trim().slice(0, 1024);
+  const capSteps = capFirst ? shortenCaptionSteps(capFirst.replace(/<[^>]+>/g, '')) : [];
+  let capCur = capFirst;
+  let capStepIdx = 0;
   // نقد سخت‌گیرانهٔ ۲۱ نوامبر: این پله تک‌تلاش بود در حالی که sendBalePhotoBytes برای
   // همین مسیر ۳تلاشی با backoff شده بود (یافتهٔ ۱۶ نوامبر: ۵۰۰ گذرای آپلود) — حالا هم‌الگو.
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  const MAX_LADDER_TRIES = 3 + capSteps.length;
+  for (let attempt = 1; attempt <= MAX_LADDER_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
-    const cap = (caption || '').trim().slice(0, 1024);
-    if (cap) form.append('caption', cap.replace(/<[^>]+>/g, ''));
-    form.append('photo', new Blob([dl.bytes as BlobPart], { type: dl.contentType || 'image/jpeg' }), 'photo.jpg');
+    if (capCur) form.append('caption', capCur.replace(/<[^>]+>/g, ''));
+    form.append('photo', new Blob([upBytes as BlobPart], { type: upMime }), 'photo.jpg');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60_000); // (۱۰ دسامبر) ۳۰→۶۰ — آپلود به بله از رانر آمریکا در پیک کند است
     try {
       const res = await fetch(`${BALES_API_BASE}/bot${token}/sendPhoto`, { method: 'POST', body: form, signal: controller.signal });
       const text = await res.text().catch(() => '');
-      if (res.ok) return { ok: true, mode: 'upload' };
+      if (res.ok) {
+        recordSendAudit('sendPhoto', { chat_id: chatId, caption: capCur || undefined }, true); // پلهٔ آپلود هم ثبت شود (ممیزی ۲۸ دسامبر)
+        return { ok: true, mode: 'upload' };
+      }
       let retryAfterSec: number | undefined;
       try { retryAfterSec = (JSON.parse(text) as { parameters?: { retry_after?: number } })?.parameters?.retry_after; } catch { /* بدون JSON */ }
-      if (retryAfterSec && attempt < 3) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
-      if (res.status >= 500 && attempt < 3) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
+      if (retryAfterSec && attempt < MAX_LADDER_TRIES) { await sleep(Math.min(retryAfterSec, 30) * 1000); continue; }
+      if (res.status >= 500 && attempt < MAX_LADDER_TRIES) { await sleep(attempt * 2500); continue; } // ۵xx گذرای سرور آپلود
+      if (/too long/i.test(text) && capStepIdx < capSteps.length) { capCur = capSteps[capStepIdx++]!; continue; } // کپشن پله‌ای کوتاه
+      recordSendAudit('sendPhoto', { chat_id: chatId, caption: capCur || undefined }, false, `ladder-up: HTTP ${res.status}: ${text.slice(0, 90)}`);
       return { ok: false, error: `آپلود عکس ناموفق (HTTP ${res.status}): ${text.slice(0, 160)}` };
     } catch (e) {
       const msg = e instanceof Error ? (e.name === 'AbortError' ? 'timeout آپلود عکس' : e.message) : 'خطای ناشناخته';
-      if (attempt < 3) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
+      if (attempt < MAX_LADDER_TRIES) { await sleep(2000 * attempt); continue; } // خطای شبکه — تلاش مجدد
+      recordSendAudit('sendPhoto', { chat_id: chatId, caption: capCur || undefined }, false, `ladder-up: ${msg.slice(0, 100)}`);
       return { ok: false, error: msg };
     } finally {
       clearTimeout(timer);
     }
   }
-  return { ok: false, error: 'آپلود عکس پس از ۳ تلاش ناموفق بود' };
+  return { ok: false, error: 'آپلود عکس پس از تلاش‌های نردبان ناموفق بود' };
 }
 
 /** آستانهٔ ترنسکد PNG→JPEG — کارت‌های ۲×/۳× (خواستهٔ کیفیت ۲۴-۲۵ نوامبر) تا ~۶MB PNG
@@ -2336,7 +2403,9 @@ export function planPhotoTranscode(byteLength: number, mime: string): boolean {
 export async function sendBalePhotoBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, mime = 'image/png', replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   if (bytes.length < 1000) return { ok: false, error: `تصویر خیلی کوچک است (${bytes.length} بایت)` };
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'تصویر بزرگ‌تر از ۱۰ مگابایت است' };
-  const cap = (caption || '').trim().slice(0, 1024);
+  let cap = (caption || '').trim().slice(0, 1024);
+  const capSteps = cap ? shortenCaptionSteps(cap.replace(/<[^>]+>/g, '')) : []; // ممیزی ۲۷ دسامبر — پلهٔ «message is too long»
+  let capStepIdx = 0;
   let lastErr = '';
   let markupDropped = false; // بلهٔ قدیمی markup را نپذیرفت → آپلود بدون دکمه
   // ── ترنسکد یک‌باره پیش از حلقهٔ تلاش — یک بار تبدیل، سه بار استفاده ──
@@ -2360,7 +2429,7 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
       // ترنسکد ناموفق → همان PNG آپلود می‌شود (مسیر قبل از این تغییر)
     }
   }
-  const MAX_TRIES = 3;
+  const MAX_TRIES = 3 + capSteps.length; // ۳ تلاش اصلی + پله‌های کوتاه‌شوندهٔ کپشن (ممیزی ۲۷ دسامبر)
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const form = new FormData();
     form.append('chat_id', chatId);
@@ -2388,6 +2457,13 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
       const waitSec = retryAfter ? Math.min(retryAfter, 30) : res.status >= 500 ? attempt * 2.5 : 0;
       if ((retryAfter || res.status >= 500) && attempt < MAX_TRIES) {
         await sleep(waitSec * 1000);
+        continue;
+      }
+      // ممیزی ۲۷ دسامبر — «message is too long»: کپشن پله‌ای کوتاه می‌شود و همین تلاش
+      // ادامه می‌یابد (۶۴۰/۳۲۰/۱۲۰/بی‌کپشن) — عکس هرگز به‌خاطر متن قربانی نمی‌شود
+      if (/too long/i.test(text) && capStepIdx < capSteps.length) {
+        cap = capSteps[capStepIdx++]!;
+        lastErr = `کپشن طولانی — پلهٔ ${capStepIdx} کوتاه‌شده تلاش شد`;
         continue;
       }
       return { ok: false, error: lastErr };

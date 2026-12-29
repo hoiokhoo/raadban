@@ -143,7 +143,11 @@ def main() -> None:
                       and len(rs) > 1)}
     # شبه‌تکرار: فقط همان مقصد و فاصلهٔ > ۵ دقیقه (قطعه‌های یک پیام و ارسال‌های هم‌زمانِ
     # چندمقصدی عمدی نیستند — آن‌ها در سطح «عینِ متنِ چندمقصدی» فقط آماری گزارش می‌شوند)
-    candidates = [r for r in rows if r.get('x') and not any(r['x'].startswith(h) for h in TEMPLATE_HEADS)]
+    # ممیزی شب ۲۸ دسامبر — اعلان‌های خودِ رصدبان (قالب «چرخهٔ پیاپی ناموفق») قالبِ تکراریِ
+    # عمدی‌اند و همهٔ جفت‌های شبه‌تکرارِ خروجیِ این ابزار را می‌بلعیدند (۱۵/۱۵) — حذف شدند.
+    candidates = [r for r in rows if r.get('x')
+                  and not any(r['x'].startswith(h) for h in TEMPLATE_HEADS)
+                  and 'چرخهٔ پیاپی ناموفق' not in r['x']]
     by_target = defaultdict(list)
     for r in candidates:
         by_target[(r['c'])].append(r)

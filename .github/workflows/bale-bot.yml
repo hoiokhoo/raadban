@@ -86,6 +86,8 @@ jobs:
             echo "state زنده از شاخهٔ bot-state بارگذاری شد ($REF)"
             # ممیزی ارسال‌ها (۲۶ دسامبر) — همان شاخه؛ نبودش خطا نیست (نخستین اجراها)
             git show FETCH_HEAD:bot/send-audit.jsonl > bot/send-audit.jsonl 2>/dev/null || true
+            # کش صبحگاهی رادار (۳۱ دسامبر) — همان شاخه؛ نبودش خطا نیست (نخستین صبح)
+            git show FETCH_HEAD:bot/radar-cache.json > bot/radar-cache.json 2>/dev/null || true
           else
             echo "::error::شاخهٔ bot-state موجود است اما بارگذاری نشد — برای جلوگیری از ارسال دوباره این اجرا متوقف می‌شود؛ چرخهٔ بعد دوباره تلاش می‌کند"
             exit 1
@@ -235,15 +237,26 @@ jobs:
             BLOB_AUDIT=$(git hash-object -w bot/send-audit.jsonl)
             PREV_AUDIT=$(git rev-parse FETCH_HEAD:bot/send-audit.jsonl 2>/dev/null || true)
           fi
+          # کش صبحگاهی رادار (۳۱ دسامبر) — blob سومِ همان شاخه؛ فقط وقتی هست
+          BLOB_RADAR=""
+          if [ -s bot/radar-cache.json ]; then
+            BLOB_RADAR=$(git hash-object -w bot/radar-cache.json)
+            PREV_RADAR=$(git rev-parse FETCH_HEAD:bot/radar-cache.json 2>/dev/null || true)
+          fi
           UNCHANGED=1
           if [ "$PREV" != "$BLOB" ]; then UNCHANGED=0; fi
           if [ -n "$BLOB_AUDIT" ] && [ "$PREV_AUDIT" != "$BLOB_AUDIT" ]; then UNCHANGED=0; fi
+          if [ -n "$BLOB_RADAR" ] && [ "$PREV_RADAR" != "$BLOB_RADAR" ]; then UNCHANGED=0; fi
           if [ "$UNCHANGED" = "1" ]; then
-            echo "state و ممیزی ارسال‌ها تغییری نکرد — push لازم نیست"
+            echo "state، ممیزی ارسال‌ها و کش رادار تغییری نکرد — push لازم نیست"
             exit 0
           fi
-          if [ -n "$BLOB_AUDIT" ]; then
+          if [ -n "$BLOB_AUDIT" ] && [ -n "$BLOB_RADAR" ]; then
+            TREE_BOT=$( { printf '100644 blob %s\tstate.json\n' "$BLOB"; printf '100644 blob %s\tsend-audit.jsonl\n' "$BLOB_AUDIT"; printf '100644 blob %s\tradar-cache.json\n' "$BLOB_RADAR"; } | git mktree)
+          elif [ -n "$BLOB_AUDIT" ]; then
             TREE_BOT=$( { printf '100644 blob %s\tstate.json\n' "$BLOB"; printf '100644 blob %s\tsend-audit.jsonl\n' "$BLOB_AUDIT"; } | git mktree)
+          elif [ -n "$BLOB_RADAR" ]; then
+            TREE_BOT=$( { printf '100644 blob %s\tstate.json\n' "$BLOB"; printf '100644 blob %s\tradar-cache.json\n' "$BLOB_RADAR"; } | git mktree)
           else
             TREE_BOT=$(printf '100644 blob %s\tstate.json\n' "$BLOB" | git mktree)
           fi

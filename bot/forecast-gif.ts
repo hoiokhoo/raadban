@@ -26,6 +26,7 @@
  * تر کن تا کیفیت پیشبینی جزییات بیشتری داشته باشه» → گرید ۰٫۲۵° در صدر نردبان +
  * مقیاسِ لکه/ابر/تاری با گام گرید (blobScaleFor/blurStdDevFor).
  */
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
@@ -120,12 +121,12 @@ export function gridSpacingPx(stepDeg: number): number {
  *  ۳۰ دسامبر ۲۰۲۶ — «rain» از درخواست حذف شد: هر متغیر در سهمیهٔ Open-Meteo وزن دارد و
  *  همین اضافه‌بار گرید ریز را از سقف ۱۰٬۰۰۰ فراخوانی/روز بیرون می‌برد؛ باران از
  *  «بارش − برف» بازسازی می‌شود (parseHourlyAt). سهمیه ۲۵٪ سبک‌تر شد. */
-export function buildOpenMeteoHourlyUrl(lats: number[], lons: number[]): string {
+export function buildOpenMeteoHourlyUrl(lats: number[], lons: number[], hours = 25): string {
   const p = new URLSearchParams({
     latitude: lats.map((v) => v.toFixed(2)).join(','),
     longitude: lons.map((v) => v.toFixed(2)).join(','),
     hourly: 'precipitation,snowfall,cloud_cover',
-    forecast_hours: '25',
+    forecast_hours: String(hours),
     timezone: 'Asia/Tehran',
   });
   return `https://api.open-meteo.com/v1/forecast?${p.toString()}`;
@@ -186,12 +187,13 @@ export async function probeOpenMeteoQuota(timeoutMs = 8_000): Promise<{ ok: bool
   }
 }
 
-/** همهٔ فریم‌ها از پاسخ چندنقطه‌ای — نقاط گرید × گام‌های زمانی. خالص. */
-export function parseForecastFrames(json: unknown, grid: Array<{ lat: number; lon: number }>): RadarCell[][] {
+/** همهٔ فریم‌ها از پاسخ چندنقطه‌ای — نقاط گرید × گام‌های زمانی. خالص.
+ *  ۳۱ دسامبر: steps پارامتر شد — پیش‌واکشی ۴۸ساعته ۴۸ فریم می‌خواهد، نه فقط ۲۵. */
+export function parseForecastFrames(json: unknown, grid: Array<{ lat: number; lon: number }>, steps: readonly number[] = FORECAST_STEPS): RadarCell[][] {
   const arr = Array.isArray(json) ? json : [json];
   if (!arr || arr.length < grid.length * 0.5) return [];
   const out: RadarCell[][] = [];
-  for (const t of FORECAST_STEPS) {
+  for (const t of steps) {
     const cells: RadarCell[] = [];
     grid.forEach((g, i) => {
       const s = parseHourlyAt(arr[i], t);
@@ -368,11 +370,11 @@ export const FORECAST_FRAME_DELAY_MS = 550;
  *  «امروز» را قفل کند و شروع دور بعدی ناگهانی نباشد. */
 export const FORECAST_LAST_DELAY_MS = 1300;
 
-/** گیف پیش‌بینی ۲۴ساعته — شکست هر مرحله → null صادقانه.
- *  ۲۰ دسامبر — نردبان تفکیک: هر پله گریدِ ریزتر را با همان کیفیت امتحان می‌کند و اگر
- *  Open-Meteo به‌خاطر سهمیهٔ IP ۴۲۹ داد، پلهٔ درشت‌تر (سبک‌تر برای سهمیه) می‌رود؛ رندر
- *  با همان گریدِ برنده مقیاس می‌شود. شکست هر پله در لاگ دیده می‌شود (دیگر بی‌صدا نیست). */
-export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Promise<ForecastGif | null> {
+/** دادهٔ خام فریم‌های رادار — ۳۱ دسامبر ۲۰۲۶: جدا از رندر تا پیش‌واکشی صبحگاهی آن را
+ *  در کش بنویسد و شبِ سهمیه‌تمام بدون مصرف سهمیه رندر شود. hours=۲۵ (زنده) / ۴۸ (کش). */
+export interface ForecastFramesData { frames: RadarCell[][]; times: string[]; gridStep: number }
+
+export async function fetchForecastFramesData(date: TripleDate, timeoutMs = 25_000, hours = 25): Promise<ForecastFramesData | null> {
   try {
     let frames: RadarCell[][] = [];
     let gridStep = 0.4;
@@ -392,6 +394,8 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
       return null;
     }
     let remaining: number | null = quota?.remaining ?? null;
+    // شمار گام‌های زمانی پاسخ — پیش‌واکشی ۴۸ساعته ۴۸ فریم می‌خواهد (زنده: ۲۵)
+    const stepsIdx = Array.from({ length: Math.max(3, Math.min(48, hours)) }, (_, i) => i);
     for (const step of steps) {
       const grid = buildIranGrid(step);
       if (grid.length < 20) continue;
@@ -406,7 +410,7 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
       let failed = false;
       for (let off = 0; off < grid.length; off += perChunk) {
         const part = grid.slice(off, off + perChunk);
-        const url = buildOpenMeteoHourlyUrl(part.map((g) => g.lat), part.map((g) => g.lon));
+        const url = buildOpenMeteoHourlyUrl(part.map((g) => g.lat), part.map((g) => g.lon), hours);
         const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
         // سهمیهٔ باقی‌مانده از هدر هر پاسخ تازه می‌شود (مصرف هم‌زمانِ سایر مستأجران IP)
         const remRaw = res.headers.get('x-ratelimit-remaining');
@@ -427,13 +431,26 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
         await new Promise((r) => setTimeout(r, 250));
       }
       if (failed) continue;
-      const f = parseForecastFrames(arr, grid);
+      const f = parseForecastFrames(arr, grid, stepsIdx);
       if (f.length < 3) continue;
       frames = f;
       gridStep = step;
       times = timesRef.v;
       break;
     }
+    if (frames.length < 3) return null;
+    return { frames, times: times ?? [], gridStep };
+  } catch {
+    return null;
+  }
+}
+
+/** رندر گیف ۲۴ساعته از دادهٔ فریم‌ها — بدون واکشی (کش صبحگاهی یا پاسخ زنده).
+ *  ۲۰ دسامبر — رندر با همان گریدِ برندهٔ نردبان مقیاس می‌شود. */
+export async function renderForecastGif(date: TripleDate, data: ForecastFramesData): Promise<ForecastGif | null> {
+  try {
+    const { frames, times } = data;
+    const gridStep = data.gridStep;
     if (frames.length < 3) return null;
     const sharp = (await import('sharp')).default;
     const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
@@ -485,5 +502,102 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
     return null;
   } catch {
     return null;
+  }
+}
+
+/** گیف زنده — واکشی + رندر (مسیر پیشین؛ شبِ بدون کش یا کشِ کهنه). */
+export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Promise<ForecastGif | null> {
+  const data = await fetchForecastFramesData(date, timeoutMs, 25).catch(() => null);
+  if (!data) return null;
+  return renderForecastGif(date, data);
+}
+
+// ---------- کش صبحگاهی رادار — ۳۱ دسامبر ۲۰۲۶ ----------
+// ریشهٔ باقی‌ماندهٔ «رادار نیست»: سهمیهٔ روزانهٔ Open-Meteo به‌ازای IP است و در ۲۱:۳۰ تهران
+// (۱۸:۰۰ UTC — میانهٔ روز سهمیه) روی IP مشترکِ رانرها تمام است؛ هر تلاشِ شبانه ۴۲۹ است.
+// راه‌حل: پیش‌واکشی در پنجرهٔ تازهٔ سهمیه (۰۴:۰۰–۰۶:۳۰ تهران = ۰۰:۳۰–۰۳:۰۰ UTC، کمتر از
+// سه ساعت پس از ریستِ ۰۰:۰۰ UTC) — دادهٔ ۴۸ساعتهٔ گرید گرفته و برش‌خورده از ساعت اسلات
+// (۲۱:۰۰ همان روز) در فایل کنار state (روی bot-state، مثل send-audit) می‌ماند؛ شبِ ۲۱:۳۰
+// گیف از کش رندر می‌شود (بدون هیچ درخواست به Open-Meteo) و رادارِ اصلیِ پیش‌بینی برمی‌گردد.
+// کشِ کهنه/نبود → مسیر زندهٔ سهمیه‌آگاه → پشتیبان ماهواره‌ای.
+
+/** قالب کش — فشرده: نقاط یک‌بار + سه‌تایی [بارش، برف، ابر] برای هر فریم/نقطه */
+export interface RadarCacheData {
+  v: 1;
+  dateKey: string;
+  madeAt: number;
+  gridStep: number;
+  times: string[];
+  pts: Array<[number, number]>;
+  samples: number[][][];
+}
+
+/** نام فایل کش از مسیر state — bot/state.json → bot/radar-cache.json. خالص. */
+export function radarCachePathFor(statePath: string): string {
+  const slash = statePath.lastIndexOf('/');
+  return `${slash >= 0 ? statePath.slice(0, slash + 1) : ''}radar-cache.json`;
+}
+
+/** برش فریم‌ها از «ساعت اسلات» همان روز — خالص؛ نبود ساعت → null.
+ *  پیش‌واکشی صبح ۴۸ فریم می‌دهد؛ شب فقط ۲۵ فریم از ساعت اسلات (۲۱:۰۰) به بعد لازم است. */
+export function sliceFramesFromSlot(data: ForecastFramesData, dateKey: string, slotHHMM: string): ForecastFramesData | null {
+  const hh = Number(slotHHMM.slice(0, 2));
+  if (!Number.isFinite(hh)) return null;
+  const idx = data.times.findIndex((t) => t.startsWith(dateKey) && Number(t.slice(11, 13)) >= hh);
+  if (idx < 0) return null;
+  const times = data.times.slice(idx, idx + FORECAST_STEPS.length);
+  const frames = data.frames.slice(idx, idx + FORECAST_STEPS.length);
+  if (frames.length < 3 || frames.length !== times.length) return null;
+  return { frames, times, gridStep: data.gridStep };
+}
+
+/** فشرده‌سازی فریم‌ها برای کش — خالص؛ گردکردن نیم‌میلی‌متری/ابر صحیح */
+export function compactRadarCache(data: ForecastFramesData, dateKey: string, madeAt = Date.now()): RadarCacheData | null {
+  const f0 = data.frames[0];
+  if (!f0 || f0.length < 20 || data.frames.length < 3) return null;
+  const pts = f0.map((c) => [Number(c.lat.toFixed(2)), Number(c.lon.toFixed(2))] as [number, number]);
+  const samples = data.frames.map((frame) => frame.map((c) => [
+    Number((c.cur.precipitation ?? 0).toFixed(2)),
+    Number((c.cur.snowfall ?? 0).toFixed(2)),
+    Math.round(c.cur.cloudCover ?? 0),
+  ]));
+  return { v: 1, dateKey, madeAt, gridStep: data.gridStep, times: data.times, pts, samples };
+}
+
+/** بازگشایی کش به فریم‌های رندر — خالص. */
+export function expandRadarCache(cache: RadarCacheData): ForecastFramesData {
+  const frames = cache.samples.map((frame) => frame.map((s, i): RadarCell => {
+    const pt = cache.pts[i]!;
+    const precip = s[0] ?? 0;
+    const snow = s[1] ?? 0;
+    return { lat: pt[0], lon: pt[1], cur: { precipitation: precip, rain: Math.max(0, precip - snow), snowfall: snow, cloudCover: s[2] ?? 0 }, fc: null };
+  }));
+  return { frames, times: cache.times, gridStep: cache.gridStep };
+}
+
+/** خواندن کش برای «همین امروز» — کهنه/خراب/روز دیگر → null. */
+export function readRadarCache(statePath: string, dateKey: string, nowMs = Date.now(), maxAgeMs = 22 * 3600_000): ForecastFramesData | null {
+  try {
+    const raw = readFileSync(radarCachePathFor(statePath), 'utf8');
+    const c = JSON.parse(raw) as RadarCacheData;
+    if (c.v !== 1 || c.dateKey !== dateKey) return null;
+    if (!Array.isArray(c.samples) || c.samples.length < 3) return null;
+    if (nowMs - (c.madeAt ?? 0) > maxAgeMs) return null;
+    return expandRadarCache(c);
+  } catch {
+    return null;
+  }
+}
+
+/** نوشتن اتمیک کش — tmp+rename؛ هرگز جریان را نمی‌شکند. */
+export function writeRadarCache(statePath: string, cache: RadarCacheData): boolean {
+  try {
+    const path = radarCachePathFor(statePath);
+    const tmp = `${path}.tmp`;
+    writeFileSync(tmp, JSON.stringify(cache), 'utf8');
+    renameSync(tmp, path);
+    return true;
+  } catch {
+    return false;
   }
 }

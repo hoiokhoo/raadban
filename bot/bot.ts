@@ -187,7 +187,7 @@ import {
   looksUndertranslated,
 } from './persons-intel';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
-import { fetchForecastGif } from './forecast-gif';
+import { fetchForecastGif, fetchForecastFramesData, renderForecastGif, readRadarCache, writeRadarCache, sliceFramesFromSlot, compactRadarCache, type ForecastFramesData, type ForecastGif } from './forecast-gif';
 import { fetchRadarGif } from './radar-gif'; // پشتیبان آخر رادار RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
 import { fetchSatRadarGif } from './sat-radar'; // پشتیبان اول رادار ماهواره‌ای GIBS/GPM — خواستهٔ ۲۳ دسامبر: «رادار چیزی نشون نمیده»
 import { buildInfographicPrompt, generateAiInfographic } from './ai-infographic';
@@ -1261,6 +1261,10 @@ export interface DailyBotState {
    *  یک‌بار در شب می‌رود و اسلات اصلی باز می‌ماند تا چرخه‌های بعدی (رانر/IP تازه) پیش‌بینی
    *  عددی واقعی را برسانند — ضداسپمِ «هر ۱۰ دقیقه یک رادار خالی». */
   lastRadarFallbackKey?: string;
+  /** آخرین پیش‌واکشی صبحگاهی دادهٔ رادار — ۳۱ دسامبر ۲۰۲۶: در پنجرهٔ تازهٔ سهمیهٔ
+   *  Open-Meteo (۰۴:۰۰–۰۶:۳۰ تهران) دادهٔ ۴۸ساعته گرفته و در bot-state کش می‌شود تا
+   *  شبِ ۲۱:۳۰ رادارِ اصلی بدون مصرف سهمیه رندر شود. کلید = تاریخ تهران. */
+  lastRadarPrefetchKey?: string;
   /** احادیث استفاده‌شده — هرگز هرس نمی‌شود؛ ضدتکرار مطلق حتی پس از ری‌استارت (کامیت ریپو) */
   usedHadiths: Record<string, HadithUsage>;
   /** نشانگر چرخش چهارده معصوم ۰..۱۳ — انتخاب متعادل */
@@ -6048,11 +6052,25 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       // (۱۰ دسامبر) یک تلاش مجدد با ۵ ثانیه فاصله — شکست گذرا در ۹ دسامبر («دادهٔ
       // Open-Meteo نیامد») نقشهٔ رادار را از دست داد در حالی که پیش‌بینی ساعتی همان
       // سرویس چند دقیقه قبل جواب داده بود؛ دو تلاش، احتمال از‌دست‌رفتن نقشه را نصف می‌کند.
-      let fc = await fetchForecastGif(rainDate).catch(() => null);
+      // ۳۱ دسامبر ۲۰۲۶ — کش صبحگاهی: در ۲۱:۳۰ تهران سهمیهٔ روزانهٔ Open-Meteo روی IP مشترک
+      // رانرها تمام است و رادار اصلی از ۲۵ دسامبر نمی‌رسید. داده در پنجرهٔ تازهٔ سهمیه (صبح)
+      // گرفته و در bot-state کش شده؛ گیف بدون هیچ درخواست از کش رندر می‌شود. نبود/کهنه →
+      // مسیر زندهٔ سهمیه‌آگاه (پیشین) → پشتیبان ماهواره‌ای. صادقانه: کپشن همان «Open-Meteo»
+      // می‌ماند چون داده همان مدل است — فقط زمانِ اجرای مدل صبح بوده است.
+      let fc: ForecastGif | null = null;
+      const cachedRadar = readRadarCache(CFG.stateFile, pNow.dateKey, Date.now());
+      if (cachedRadar) {
+        fc = await renderForecastGif(rainDate, cachedRadar).catch(() => null);
+        if (fc) console.log(`✅ گیف ۲۴ساعتهٔ رادار از کشِ صبحگاهی رندر شد — بدون مصرف سهمیه (گرید ${cachedRadar.gridStep}°)`);
+        else console.warn('⚠️ کش صبحگاهی رادار خوانده شد اما رندر نشد — مسیر زنده');
+      }
       if (!fc) {
-        await sleep(5_000);
         fc = await fetchForecastGif(rainDate).catch(() => null);
-        if (fc) console.log('✅ گیف پیش‌بینی ۲۴ساعته در تلاش دوم ساخته شد (شکست گذرا)');
+        if (!fc) {
+          await sleep(5_000);
+          fc = await fetchForecastGif(rainDate).catch(() => null);
+          if (fc) console.log('✅ گیف پیش‌بینی ۲۴ساعته در تلاش دوم ساخته شد (شکست گذرا)');
+        }
       }
       // پشتیبان ۱۳ دسامبر: سهمیهٔ روزانهٔ Open-Meteo در IP مشترک رانرها تمام می‌شود و
       // نقشهٔ رادار ۶ روز حذف شده بود. اگر مدل عددی نیامد، رادار واقعی RainViewer می‌آید —
@@ -6122,6 +6140,27 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
         }
       } else {
         console.warn('⚠️ neither forecast nor radar GIF — کارت‌های شهرها مستقل رفته‌اند؛ اسلات باز می‌ماند و چرخهٔ بعد (رانر/IP تازه) دوباره تلاش می‌کند');
+      }
+      trimDailyState(daily);
+    }
+
+    // ---------- پیش‌واکشی صبحگاهی دادهٔ رادار — ۳۱ دسامبر ۲۰۲۶ ----------
+    // سهمیهٔ روزانهٔ Open-Meteo به‌ازای IP است و در ۲۱:۳۰ تهران (۱۸:۰۰ UTC) تمام می‌شود؛
+    // پس در پنجرهٔ تازهٔ سهمیه (۰۴:۰۰–۰۶:۳۰ تهران = ۰۰:۳۰–۰۳:۰۰ UTC) دادهٔ ۴۸ساعتهٔ گرید
+    // گرفته می‌شود، از ساعت اسلات (۲۱:۰۰ همین امروز) برش می‌خورد و در bot-state کش می‌ماند.
+    // یک‌بار در روز (lastRadarPrefetchKey)؛ شکست → عصر مسیر زندهٔ سهمیه‌آگاه تلاش می‌کند.
+    if (dSettings.weatherEnabled && pNow.hhmm >= '04:00' && pNow.hhmm <= '06:30' && daily.lastRadarPrefetchKey !== pNow.dateKey) {
+      const rainDate0 = tripleDateOf(pNow.dateKey, dSettings.timezone, dSettings.qamariBasis);
+      const data = await fetchForecastFramesData(rainDate0, 25_000, 48).catch(() => null);
+      const sliced = data ? sliceFramesFromSlot(data, pNow.dateKey, dSettings.weatherHour) : null;
+      if (sliced) {
+        const cache = compactRadarCache(sliced, pNow.dateKey, Date.now());
+        if (cache && writeRadarCache(CFG.stateFile, cache)) {
+          daily.lastRadarPrefetchKey = pNow.dateKey;
+          console.log(`✅ کش صبحگاهی رادار نوشته شد — ${sliced.frames.length} فریم از ${sliced.times[0] ?? '?'}، گرید ${sliced.gridStep}°`);
+        } else console.warn('⚠️ نوشتن کش صبحگاهی رادار ناموفق — عصر مسیر زنده تلاش می‌کند');
+      } else {
+        console.warn('⚠️ پیش‌واکشی صبحگاهی رادار ناموفق (سهمیه/داده) — عصر مسیر زنده تلاش می‌کند');
       }
       trimDailyState(daily);
     }

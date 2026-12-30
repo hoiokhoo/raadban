@@ -2445,7 +2445,7 @@ export async function sendBalePhotoBytes(token: string, chatId: string, bytes: U
 // علت: همهٔ گیف‌ها با sendPhoto فرستاده می‌شدند و بله GIF را به عکس ثابت تبدیل می‌کند.
 // مستندات رسمی بله (docs.bale.ai) متد sendAnimation دارد (سازگار با API بات تلگرام) —
 // فیلد multipart باید animation باشد نه photo؛ در غیر این صورت بله گیف را عکس می‌بیند.
-export async function sendBaleAnimationBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec = 0, replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
+async function sendBaleAnimationRaw(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec = 0, replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   if (bytes.length < 1000) return { ok: false, error: `گیف خیلی کوچک است (${bytes.length} بایت)` };
   if (bytes.length > 10 * 1024 * 1024) return { ok: false, error: 'گیف بزرگ‌تر از ۱۰ مگابایت است' };
   const cap = (caption || '').trim().slice(0, 1024);
@@ -2491,6 +2491,16 @@ export async function sendBaleAnimationBytes(token: string, chatId: string, byte
     }
   }
   return { ok: false, error: lastErr || 'نامشخص' };
+}
+
+/** پوستهٔ ممیزی — ۳۰ دسامبر ۲۰۲۶: گیف/انیمیشن هم در send-audit.jsonl ثبت می‌شود.
+ *  پیش‌تر مسیر sendAnimation هیچ ردپی در ممیزی نداشت و «رادار هواشناسی ۲۴ ساعت نیست»
+ *  در ممیزی شبانه نامرئی می‌ماند (فقط عکس‌ها دیده می‌شدند). هر ارسال — موفق یا ناموفق —
+ *  با کپشن ثبت می‌شود؛ بازگشت‌های محلیِ خیلی‌کوچک/خیلی‌بزرگ هم ثبت می‌شوند تا شکست بی‌صدا نماند. */
+export async function sendBaleAnimationBytes(token: string, chatId: string, bytes: Uint8Array, filename: string, caption?: string, durationSec = 0, replyMarkup?: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
+  const r = await sendBaleAnimationRaw(token, chatId, bytes, filename, caption, durationSec, replyMarkup);
+  recordSendAudit('sendAnimation', { chat_id: chatId, ...(caption ? { caption: caption.replace(/<[^>]+>/g, '') } : {}) }, r.ok, r.error);
+  return r;
 }
 
 /** نردبان گیف: اول sendAnimation (متحرک واقعی در بله)؛ اگر بله آن را نپذیرفت →

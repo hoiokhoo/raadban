@@ -389,7 +389,10 @@ describe('radar-gif — ریاضیات کاشی و گزینش فریم (کپی �
 describe('forecast-gif — مدل عددی Open-Meteo در ۲۵ فریم ساعتی', () => {
   test('نشانی درخواست ساعتی — ۲۵ ساعت، منطقهٔ تهران', () => {
     const url = buildOpenMeteoHourlyUrl([35.7, 32.6], [51.4, 51.7]);
-    expect(url).toContain('hourly=precipitation%2Crain%2Csnowfall%2Ccloud_cover');
+    // ۳۰ دسامبر ۲۰۲۶ — «rain» از درخواست حذف شد (هر متغیر در سهمیهٔ Open-Meteo وزن دارد)؛
+    // باران از «بارش − برف» بازسازی می‌شود. اگر پاسخ rain داشته باشد همان اولویت دارد.
+    expect(url).toContain('hourly=precipitation%2Csnowfall%2Ccloud_cover');
+    expect(url).not.toContain('%2Crain');
     expect(url).toContain('forecast_hours=25');
     expect(url).toContain('timezone=Asia%2FTehran');
   });

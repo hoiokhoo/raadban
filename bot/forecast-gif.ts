@@ -116,30 +116,74 @@ export function gridSpacingPx(stepDeg: number): number {
 
 // ---------- واکشی ساعتی چندنقطه‌ای — خالصِ ساختِ نشانی ----------
 
-/** نشانی درخواست ساعتی گرید — خالص تست‌پذیر */
+/** نشانی درخواست ساعتی گرید — خالص تست‌پذیر.
+ *  ۳۰ دسامبر ۲۰۲۶ — «rain» از درخواست حذف شد: هر متغیر در سهمیهٔ Open-Meteo وزن دارد و
+ *  همین اضافه‌بار گرید ریز را از سقف ۱۰٬۰۰۰ فراخوانی/روز بیرون می‌برد؛ باران از
+ *  «بارش − برف» بازسازی می‌شود (parseHourlyAt). سهمیه ۲۵٪ سبک‌تر شد. */
 export function buildOpenMeteoHourlyUrl(lats: number[], lons: number[]): string {
   const p = new URLSearchParams({
     latitude: lats.map((v) => v.toFixed(2)).join(','),
     longitude: lons.map((v) => v.toFixed(2)).join(','),
-    hourly: 'precipitation,rain,snowfall,cloud_cover',
+    hourly: 'precipitation,snowfall,cloud_cover',
     forecast_hours: '25',
     timezone: 'Asia/Tehran',
   });
   return `https://api.open-meteo.com/v1/forecast?${p.toString()}`;
 }
 
-/** نمونهٔ ساعتی یک نقطه در t ساعت آینده — خالص؛ نبود داده → null */
+/** نمونهٔ ساعتی یک نقطه در t ساعت آینده — خالص؛ نبود داده → null.
+ *  ۳۰ دسامبر: باران اگر در پاسخ نبود از «بارش − برف» بازسازی می‌شود (rain حذف شد). */
 export function parseHourlyAt(p: unknown, t: number): RadarSample | null {
   if (!p || typeof p !== 'object') return null;
   const h = (p as { hourly?: { precipitation?: unknown[]; rain?: unknown[]; snowfall?: unknown[]; cloud_cover?: unknown[] } }).hourly;
   if (!h || !Array.isArray(h.precipitation) || h.precipitation.length <= t) return null;
-  const at = (a: unknown[] | undefined) => (Array.isArray(a) && a.length > t ? num(a[t]) : 0);
-  return {
-    precipitation: at(h.precipitation),
-    rain: at(h.rain),
-    snowfall: at(h.snowfall),
-    cloudCover: at(h.cloud_cover),
-  };
+  const has = (a: unknown[] | undefined): a is unknown[] => Array.isArray(a) && a.length > t;
+  const at = (a: unknown[] | undefined) => (has(a) ? num(a[t]) : 0);
+  const precipitation = at(h.precipitation);
+  const snowfall = at(h.snowfall);
+  const rain = has(h.rain) ? num(h.rain[t]) : Math.max(0, precipitation - snowfall);
+  return { precipitation, rain, snowfall, cloudCover: at(h.cloud_cover) };
+}
+
+// ---------- سهمیهٔ Open-Meteo — خالص (۳۰ دسامبر ۲۰۲۶) ----------
+// یافتهٔ «چک اساسی رادار ۳۰ دسامبر»: گیف اصلیِ پیش‌بینی از ۲۵ دسامبر هر شب ۴۲۹ می‌خورد —
+// هر متغیر در Open-Meteo وزن سهمیه دارد (۱۰٬۰۰۰ فراخوانی/روز به‌ازای IP) و IP مشترکِ
+// رانرهای گیت‌هاب در ۲۱:۳۰ تهران (~۱۸:۰۰ UTC، میانهٔ روز سهمیه) تمام شده است؛ حتی
+// درشت‌ترین پله (وزن ~۳۵) شکست می‌خورد و هشت درخواستِ محکوم در هر چرخه سوزانده می‌شدند.
+// حالا پیش از گرید، یک کاوش تک‌نقطه‌ای «وزن باقی‌مانده» را می‌خواند
+// (x-ratelimit-remaining) و فقط پله‌های سبک‌تر از آن امتحان می‌شوند: شبِ سهمیه‌تمام‌شده
+// → یک درخواست و پشتیبان؛ شبِ تازه → ریزترین پلهٔ خریدنی.
+
+/** شمار متغیرهای ساعتی درخواستی — وزن سهمیه = max(vars/10, vars/10 × days/7) × locations */
+export const FORECAST_VARS = 3;
+
+/** وزن سهمیه‌ای یک درخواست چندنقطه‌ای — همان فرمول رسمی (تست ۲۰ دسامبر). خالص. */
+export function openMeteoWeight(locations: number, vars = FORECAST_VARS, hours = 25): number {
+  return Math.max(vars / 10, (vars / 10) * (hours / 24) / 7) * locations;
+}
+
+/** پله‌های نردبانی که با سهمیهٔ باقی‌مانده خریدنی‌اند — خالص؛ سهمیهٔ نامعلوم = همه.
+ *  ترتیب نردبان (ریز → درشت) حفظ می‌شود: کیفیت ریزتر اگر خریدنی باشد برنده است. */
+export function affordableForecastSteps(remaining: number | null | undefined, ladder: readonly number[] = FORECAST_GRID_LADDER): number[] {
+  if (remaining === null || remaining === undefined || !Number.isFinite(remaining)) return [...ladder];
+  const budget = remaining * 0.95; // حاشیهٔ امن برای مصرف هم‌زمان سایر مستأجران IP
+  return ladder.filter((step) => openMeteoWeight(buildIranGrid(step).length) <= budget);
+}
+
+/** کاوش سهمیه — یک نقطه/یک متغیر/یک ساعت (وزن ~۰٫۱): سهمیهٔ باقی‌مانده یا null.
+ *  نبود هدر/شکست → null («نمی‌دانیم») و نردبان مثل پیش رفتار می‌کند. */
+export async function probeOpenMeteoQuota(timeoutMs = 8_000): Promise<{ ok: boolean; remaining: number | null; limit: number | null } | null> {
+  try {
+    const p = new URLSearchParams({ latitude: '35.70', longitude: '51.39', hourly: 'precipitation', forecast_hours: '1', timezone: 'Asia/Tehran' });
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${p.toString()}`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RaadbanBot/1.0; +https://github.com)' }, signal: AbortSignal.timeout(timeoutMs) });
+    const remRaw = res.headers.get('x-ratelimit-remaining');
+    const limRaw = res.headers.get('x-ratelimit-limit');
+    const rem = remRaw === null ? NaN : Number(remRaw);
+    const lim = limRaw === null ? NaN : Number(limRaw);
+    return { ok: res.ok, remaining: Number.isFinite(rem) ? rem : null, limit: Number.isFinite(lim) ? lim : null };
+  } catch {
+    return null;
+  }
 }
 
 /** همهٔ فریم‌ها از پاسخ چندنقطه‌ای — نقاط گرید × گام‌های زمانی. خالص. */
@@ -333,9 +377,28 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
     let frames: RadarCell[][] = [];
     let gridStep = 0.4;
     let times: string[] | undefined;
-    for (const step of FORECAST_GRID_LADDER) {
+    // ۳۰ دسامبر ۲۰۲۶ — سهمیه‌آگاه: پیش از گرید یک کاوش تک‌نقطه‌ای وزنِ باقی‌مانده را
+    // می‌خواند؛ شبِ سهمیه‌تمام بدون هشت درخواستِ محکوم مستقیم به پشتیبان می‌رود و شبِ
+    // تازه ریزترین پلهٔ «خریدنی» را برمی‌گزیند (نه لزوماً ۰٫۲۵°). یافتهٔ چک رادار: از
+    // ۲۵ دسامبر هر شب ۴۲۹ در همهٔ پله‌ها؛ فقط پشتیبان ماهواره‌ای می‌رسید.
+    const quota = await probeOpenMeteoQuota(Math.min(timeoutMs, 8_000)).catch(() => null);
+    if (quota && !quota.ok && (quota.remaining ?? 0) <= 0) {
+      console.warn('⚠️ Open-Meteo: سهمیهٔ روزانهٔ IP تمام (کاوش ۴۲۹) — بدون تلاشِ گرید؛ پشتیبان');
+      return null;
+    }
+    const steps = affordableForecastSteps(quota?.remaining);
+    if (steps.length === 0) {
+      console.warn(`⚠️ Open-Meteo: سهمیهٔ باقی‌مانده (${quota?.remaining ?? '?'}) برای حتی درشت‌ترین گرید کافی نیست — پشتیبان`);
+      return null;
+    }
+    let remaining: number | null = quota?.remaining ?? null;
+    for (const step of steps) {
       const grid = buildIranGrid(step);
       if (grid.length < 20) continue;
+      if (remaining !== null && openMeteoWeight(grid.length) > remaining * 0.95) {
+        console.warn(`⚠️ Open-Meteo (گرید ${step}°): وزن ${Math.round(openMeteoWeight(grid.length))} > سهمیهٔ باقی‌مانده ${Math.round(remaining)} — پلهٔ درشت‌تر/پشتیبان`);
+        continue;
+      }
       // فاصلهٔ واکشی هم‌چنان تکه‌های ۳۵۰نقطه‌ای با مکث ۲۵۰ms — مهربان با سرویس عمومی.
       const perChunk = 350;
       const arr: unknown[] = [];
@@ -345,6 +408,10 @@ export async function fetchForecastGif(date: TripleDate, timeoutMs = 25_000): Pr
         const part = grid.slice(off, off + perChunk);
         const url = buildOpenMeteoHourlyUrl(part.map((g) => g.lat), part.map((g) => g.lon));
         const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
+        // سهمیهٔ باقی‌مانده از هدر هر پاسخ تازه می‌شود (مصرف هم‌زمانِ سایر مستأجران IP)
+        const remRaw = res.headers.get('x-ratelimit-remaining');
+        const rem = remRaw === null ? NaN : Number(remRaw);
+        if (Number.isFinite(rem)) remaining = rem;
         if (!res.ok) {
           console.warn(`⚠️ Open-Meteo گیف بارش (گرید ${step}°): HTTP ${res.status}${res.status === 429 ? ' — سهمیهٔ IP تمام' : ''} — پلهٔ درشت‌تر/پشتیبان`);
           failed = true;

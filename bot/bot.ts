@@ -119,7 +119,7 @@ import {
 import { dueBundleSlotKey, buildBundleChunks, budgetQueueForBundle, tweetDisplayBody, pruneStaleBundleItems, type BundleItem } from './bundle';
 import { intakeVerdict, filterNewsIntake, attributionOf, attributionMatch, importanceScore, LEARNED_MIN_VOTES_PER_TOPIC, type LearnedTopic } from './news-intake';
 import { runImportanceJury, juryCachePut, type JuryCache } from './importance-jury';
-import { cutAtSentence, hasCjkChars, hasMixedForeignSentences, needsTranslationLang, stripForeignSentences } from './lang';
+import { cutAtSentence, hasCjkChars, hasScatteredForeignLeak, hasMixedForeignSentences, needsTranslationLang, stripForeignSentences } from './lang';
 import {
   DEFAULT_SYSTEM_HOURLY,
   HOURLY_CORPUS_MAX_ITEMS,
@@ -184,6 +184,7 @@ import {
   looksTruncatedTweetText,
   fetchFullTweetText,
   needsFaPolish,
+  faHardBroken,
   looksUndertranslated,
 } from './persons-intel';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
@@ -728,7 +729,9 @@ export function needsTranslation(s: string): boolean {
 export function fluentFaText(g: { primary: Pick<BotItem, 'language' | 'content' | 'translationFa'> }): string | null {
   const t = (g.primary.translationFa || '').trim();
   // (۲۶ دسامبر) خروجیِ آمیخته به نویسهٔ خاوری، فارسیِ روان نیست — صفررواداری CJK
-  if (t && !needsTranslation(t) && !hasCjkChars(t)) return t;
+  // (۳۱ دسامبر) واژهٔ لاتینِ پراکندهٔ درون‌جمله‌ای هم نشت ترجمه است («dismantle کرد و…») —
+  //  چنین ترجمه‌ای ارسال نمی‌شود تا چرخهٔ بعد (تأمین‌کنندهٔ تازه) بازنویسی‌اش کند.
+  if (t && !needsTranslation(t) && !hasCjkChars(t) && !hasScatteredForeignLeak(t)) return t;
   if (g.primary.language === 'fa' && !needsTranslation(g.primary.content)) return g.primary.content;
   return null;
 }
@@ -3438,7 +3441,11 @@ export async function translateOne(text: string): Promise<string | null> {
   // می‌توانست میانِ رشته بریده شود؛ extractJson null می‌داد و فوری بی‌ترجمه می‌ماند.
   // حالا مدخل‌های سالمِ پاسخ بریده نجات داده می‌شوند (هم‌الگوی مسیر دسته‌ای).
   const entries = extractJson(r.content, validateBatchTranslation) ?? salvageBatchTranslations(r.content);
-  return entries?.find((e) => e.n === 1)?.fa || null;
+  const fa = entries?.find((e) => e.n === 1)?.fa || null;
+  // ۳۱ دسامبر — سپر نشت (هم‌سو با summarizeBatchFa): خروجیِ آمیخته به CJK/سیریلیک/لاتینِ
+  // پراکنده هرگز «ترجمه» نیست — مسیر تلاش مجددِ کم‌ترجمه هم دیگر آلودگی نمی‌پذیرد.
+  if (!fa || needsTranslation(fa) || hasCjkChars(fa) || hasScatteredForeignLeak(fa)) return null;
+  return fa;
 }
 
 // ── ویرایش ادبی فارسی ترجمهٔ توییت‌ها — خواستهٔ کاربر ۲۳ دسامبر ۲۰۲۶:
@@ -3484,6 +3491,9 @@ export async function polishFaText(text: string): Promise<string | null> {
   const latins = t.match(/[A-Za-z][A-Za-z'’-]{2,}/g) || [];
   if (latins.some((w) => !fa.includes(w))) return null; // نام‌های لاتین عیناً می‌مانند
   if (/[،؛:]\s*$/.test(fa) && !/[،؛:]\s*$/.test(t)) return null; // ویرایش ویران‌تر از ورودی — رد
+  // ۳۱ دسامبر — سپر نشت روی «خروجی ویرایش»: ویرایشی که CJK/سیریلیک/لاتینِ پراکنده تازه
+  // آورده (مثل «و救援 کارکنان») ویران‌تر از ورودی است — رد؛ متن فعلی می‌ماند.
+  if (hasCjkChars(fa) || hasScatteredForeignLeak(fa)) return null;
   return fa;
 }
 
@@ -3529,7 +3539,8 @@ export async function summarizeBatchFa(
       // فقط فارسیِ واقعی — و (۲۶ دسامبر، ممیزی پایلوت) بی هیچ نویسهٔ خاوری: خروجی ترجمه با
       // چینی/کره‌ای آمیخته («…به دلیل暴雪 لغو شد») هرگز پذیرفته نمی‌شود — مورد در صف می‌ماند
       // و چرخهٔ بعد دوباره ترجمه می‌شود (هیچ خام‌ارسالی؛ سپر هوشمند نه سطل)
-      if (!out[idx] && !needsTranslation(e.fa) && !hasCjkChars(e.fa)) { out[idx] = e.fa; translated++; }
+      // (۳۱ دسامبر) واژهٔ لاتینِ پراکندهٔ درون‌جمله‌ای («dismantle کرد و…») هم پذیرفته نمی‌شود.
+      if (!out[idx] && !needsTranslation(e.fa) && !hasCjkChars(e.fa) && !hasScatteredForeignLeak(e.fa)) { out[idx] = e.fa; translated++; }
     }
   }
   return { fa: out, translated, provider: lastProvider };
@@ -6681,7 +6692,10 @@ async function main(): Promise<void> {
   let healedTr = 0;
   for (const g of groups) {
     const storedFa = (g.primary.translationFa || '').trim();
-    if (storedFa && needsTranslation(storedFa)) { g.primary.translationFa = undefined; healedTr++; }
+    // ۳۱ دسامبر — خودترمیمیِ نشت هم: ترجمهٔ ذخیره‌شدهٔ آمیخته به CJK/سیریلیک/لاتینِ پراکنده
+    // («dismantle کرد و operatives…» / «و救援 کارکنان») پاک می‌شود تا این چرخه با
+    // تأمین‌کنندهٔ تازه دوباره ترجمه شود — پیش‌تر چنین آیتمی برای همیشه بی‌ترجمه می‌ماند.
+    if (storedFa && (needsTranslation(storedFa) || hasCjkChars(storedFa) || hasScatteredForeignLeak(storedFa))) { g.primary.translationFa = undefined; healedTr++; }
   }
   if (healedTr > 0) console.log(`خودترمیمی ترجمه: ${enToFaDigits(String(healedTr))} مورد ترجمهٔ غیرفارسیِ ذخیره‌شده پاک و به صف ترجمه برگشت`);
   const needTrAll = ordered
@@ -7106,6 +7120,13 @@ async function main(): Promise<void> {
                 console.log(`✍️ ویرایش ادبی ترجمهٔ توییت ${entry.label} انجام شد (فارسی روان — ۲۳ دسامبر)`);
                 continue;
               }
+            }
+            // ۳۱ دسامبر — عیب سختِ نشت (ممیزی: «و救援 کارکنان» و «dismantle کرد…» رفت): متنِ
+            // همچنان آلوده به CJK/سیریلیک/لاتینِ پراکنده به بله نمی‌رود — توییت برای چرخهٔ
+            // بعد می‌ماند (هم‌قاعدهٔ بی‌ترجمه‌ها: «هیچ ساختگی»).
+            if (faHardBroken(fa)) {
+              console.warn(`⛔ توییت ${entry.label} متن آلوده دارد (CJK/سیریلیک/لاتینِ پراکنده) و ویرایش ننشست — برای چرخهٔ بعد ماند`);
+              continue;
             }
             entry.tweet.text = fa;
             tr++;

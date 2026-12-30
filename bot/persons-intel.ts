@@ -20,6 +20,7 @@
  * فقط fetch سراسری برای دو سرویس عمومی. همه‌چیز تست‌پذیر.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { hasCjkChars, hasScatteredForeignLeak } from './lang'; // ممیزی ۳۱ دسامبر: گاردهای نشتِ ترجمه
 
 // ═══════════════════════════ ۱) رجیستری نقش‌ها ═══════════════════════════
 
@@ -438,6 +439,9 @@ export async function fetchFullTweetText(
  *  ۲) لفظ‌های ساختگیِ ترجمه‌ای (والامقام/والاهضرت… — درست: اعلی‌حضرت) — شواهد: بیانیه‌های دربار اردن.
  *  ۳) واژه‌های سیریلیک (روسی/اوکراینی) داخل متن فارسی — ≥۲ واژه = ویرایش لازم
  *     (ممیزی ۳۰ دسامبر: ترجمهٔ ناقصِ توییت‌های زلنسکی/مدودف واژهٔ روسی جا می‌گذاشت).
+ *  ۴) نویسهٔ خاوری (CJK) — صفررواداری (ممیزی ۳۱ دسامبر: «و救援 کارکنان» از مسیر توییت رفت).
+ *  ۵) واژهٔ لاتینِ پراکندهٔ درون‌جمله‌ای — ≥۲ واژه (ممیزی ۳۱ دسامبر: «...dismantle کرد و
+ *     operatives خارجی را eliminated کرد...»). پیشوند منبع/نام اصلی + آوانگاری شمرده نمی‌شود.
  * خالص.
  */
 export function needsFaPolish(fa: string): boolean {
@@ -445,7 +449,21 @@ export function needsFaPolish(fa: string): boolean {
   if (t.length < 12) return false;
   if (/[:،؛\-—]\s*$/.test(t)) return true; // پایان آویزان — جمله کامل نیست
   if ((t.match(/[\u0400-\u04FF]{2,}/g) || []).length >= 2) return true; // نشت سیریلیک — روسی/اوکراینی
+  if (hasCjkChars(t)) return true; // نشت خاوری — صفررواداری (۳۱ دسامبر)
+  if (hasScatteredForeignLeak(t)) return true; // نشت لاتینِ درون‌جمله‌ای (۳۱ دسامبر)
   return /والامقام|والاهضرت|والاصاحب|والاجلاله|والاصحاب|والامقام|والاصدیق|والاهما/.test(t);
+}
+
+/** عیب سختِ «نشت» — متن را به هر شکل نباید فرستاد؛ ویرایش ننشست → نگه‌داشت برای چرخهٔ بعد.
+ *  (۳۱ دسامبر) CJK/سیریلیکِ ≥۲/لاتینِ پراکندهٔ ≥۲ = نشت ترجمه؛ بر خلاف پایانِ آویزان
+ *  (زیبایی‌شناختی) این‌ها محتوای بیگانه در خروجی فارسی‌اند — ممیزی: «و救援 کارکنان» و
+ *  «dismantle کرد و operatives… eliminated». خالص. */
+export function faHardBroken(fa: string): boolean {
+  const t = (fa || '').trim();
+  if (t.length < 12) return false;
+  if ((t.match(/[\u0400-\u04FF]{2,}/g) || []).length >= 2) return true;
+  if (hasCjkChars(t)) return true;
+  return hasScatteredForeignLeak(t);
 }
 
 /** ترجمهٔ «کم‌ترجمه»؟ — واژه‌های ترجمه به‌روشندی کمتر از ~۵۵٪ واژه‌های اصلی است (خالص) */

@@ -30,6 +30,38 @@ export function hasCjkChars(s: string): boolean {
   return CJK_RE.test(s || '');
 }
 
+/** واژه‌های لاتینِ «پراکندهٔ درون‌جمله‌ای» در متن عمدتاً فارسی — ممیزی ۳۱ دسامبر:
+ *  «...در سیستان و بلوچستان dismantle کرد و operatives خارجی را eliminated کرد؛
+ *  عملیات در جنوب-estern کشور...» — واژهٔ بیگانه‌ای که دو سوّش فارسی است، نشتِ ترجمه است؛
+ *  امّا attribution عمدی شمرده نمی‌شود: پیشوند منبع («Iran International …»، «TRT Persian …»)،
+ *  نام اصلی کنار آوانگاری («𝕏 Volodymyr Zelenskyy ولودیمیر زلنسکی») و لینک/هشتگ/منشن.
+ *  قاعده: واژهٔ لاتینِ ≥حداقل‌طول که نویسهٔ غیرفاصلهٔ پیش و پسِ آن (با چشم‌پوشی از فاصله/
+ *  ZWNJ/خط‌تیره) فارسی است. خالص. */
+export function scatteredForeignWords(s: string, minWordLen = 4): string[] {
+  const t = (s || '').replace(/\bhttps?:\/\/\S+/gi, ' ').replace(/[#@][^\s\u200c]+/g, ' ');
+  const FA = /[\u0600-\u06FF]/;
+  const out: string[] = [];
+  const re = /[A-Za-z]+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t)) !== null) {
+    if (m[0].length < minWordLen) continue;
+    let i = m.index - 1;
+    while (i >= 0 && /[\s\u200c]/.test(t[i]!)) i--;
+    if (i >= 0 && t[i] === '-') { i--; while (i >= 0 && /\s/.test(t[i]!)) i--; } // «جنوب-estern»
+    const prevFa = i >= 0 && FA.test(t[i]!);
+    let j = m.index + m[0].length;
+    while (j < t.length && /[\s\u200c-]/.test(t[j]!)) j++;
+    const nextFa = j < t.length && FA.test(t[j]!);
+    if (prevFa && nextFa) out.push(m[0]);
+  }
+  return out;
+}
+
+/** نشت واژهٔ بیگانهٔ پراکنده؟ — ≥۲ واژهٔ درون‌جمله‌ای؛ تک‌واژهٔ فنی/نام برند اشکال ندارد. خالص. */
+export function hasScatteredForeignLeak(s: string): boolean {
+  return scatteredForeignWords(s).length >= 2;
+}
+
 const ARABIC_ONLY_RE = /[ةيكٱ]/g;
 const PERSIAN_ONLY_RE = /[پچژگ]/g;
 

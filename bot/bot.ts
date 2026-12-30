@@ -65,6 +65,7 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, renameSync, copyFileSync } from 'node:fs';
+import { homedir as osHomedir } from 'node:os';
 import {
   DEFAULT_SYSTEM_BOT_DIGEST,
   addToPool,
@@ -146,6 +147,11 @@ import {
   splitMemoryFooter,
   todayPoolSlice,
   validateNightlyText,
+  fitNightlyCompact,
+  isSmallContextProvider,
+  SMALL_CONTEXT_CHAR_LIMIT,
+  COMPACT_NIGHTLY_MEMORY_DAYS,
+  COMPACT_NIGHTLY_MEMORY_CHARS,
   type NightlyAnalysis,
 } from './nightly';
 // کارت تصویری جمع‌بندی شبانهٔ یک‌صفحه‌ای — خواستهٔ ۲۳ دسامبر ۲۰۲۶: «در یک صفحه ... در قالب یه عکس»
@@ -3198,7 +3204,34 @@ async function rawCall(p: Provider, systemPrompt: string, userContent: string, t
   }
 }
 
-/** فراخوانی GLM داخلی (z-ai-web-dev-sdk) — آخرین پشتیبان زنجیره؛ بدون هیچ کلید محیطی */
+/** آیا SDK پیکربندی پیدا می‌کند؟ — همان سه مسیر خودش: پوشهٔ جاری، خانه، /etc. تابع خالص. */
+export function zaiConfigFileExists(cwd: string = process.cwd(), homeDir: string = osHomedir(), etcPath = '/etc/.z-ai-config'): boolean {
+  return existsSync(`${cwd}/.z-ai-config`) || existsSync(`${homeDir}/.z-ai-config`) || existsSync(etcPath);
+}
+
+/** پیکربندی GLM داخلی از محیط (۳۱ دسامبر — ممیزی شبانهٔ ۳۰ دسامبر): SDK فقط فایل .z-ai-config
+ *  (پوشهٔ جاری/خانه/etc) می‌خواند؛ در Actions نه فایلی هست نه خانهٔ پایدار → آخرین پشتیبان زنجیره
+ *  (خواستهٔ صریح کاربر: «اگر هیچکدوم جواب ندادن از GLM خودت استفاده کن») هر شب «Configuration file
+ *  not found» می‌داد. ZAI_API_KEY + ZAI_BASE_URL (سکرت‌های Actions) تنظیم شود → ~/.z-ai-config ساخته
+ *  می‌شود (اگر نبود؛ فایل موجود هرگز بازنویسی نمی‌شود). کلید در لاگ/خروجی هرگز نمی‌آید. */
+export async function ensureZaiConfigFromEnv(
+  env: Record<string, string | undefined> = process.env,
+  homeDir: string = osHomedir(),
+): Promise<{ ok: boolean; reason: string }> {
+  const target = `${homeDir}/.z-ai-config`;
+  if (existsSync(target)) return { ok: true, reason: 'exists' };
+  const apiKey = (env.ZAI_API_KEY || '').trim();
+  const baseUrl = (env.ZAI_BASE_URL || '').trim();
+  if (!apiKey || !baseUrl) return { ok: false, reason: !apiKey ? 'ZAI_API_KEY' : 'ZAI_BASE_URL' };
+  try {
+    writeFileSync(target, JSON.stringify({ baseUrl, apiKey }), { mode: 0o600 });
+    return { ok: true, reason: 'written' };
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : 'خطای ناشناخته' };
+  }
+}
+
+/** فراخوانی GLM داخلی (z-ai-web-dev-sdk) — آخرین پشتیبان زنجیره؛ بدون کلید محیطی الزامی (پیکربندی از ZAI_API_KEY/ZAI_BASE_URL اختیاری) */
 async function rawZaiCall(systemPrompt: string, userContent: string, timeoutMs: number): Promise<{
   ok: boolean; content?: string; error?: string;
 }> {
@@ -3211,6 +3244,8 @@ async function rawZaiCall(systemPrompt: string, userContent: string, timeoutMs: 
       // کلاینت هم زیر همان مهلت است.
       const completion = await Promise.race([
         (async () => {
+          const cfgEnv = await ensureZaiConfigFromEnv(); // ۳۱ دسامبر — پیکربندی از سکرت‌های Actions (اختیاری)
+          if (!cfgEnv.ok && !zaiConfigFileExists()) console.warn(`ℹ️ zai: پیکربندی GLM نه در فایل‌های .z-ai-config هست نه از محیط (${cfgEnv.reason} تنظیم نشده) — سکرت‌های ZAI_API_KEY/ZAI_BASE_URL را در Actions تنظیم کنید`);
           const { default: ZAI } = await import('z-ai-web-dev-sdk');
           const zai = await ZAI.create();
           return zai.chat.completions.create({
@@ -3237,7 +3272,7 @@ async function rawZaiCall(systemPrompt: string, userContent: string, timeoutMs: 
 /** زنجیره با انتقال خطا — تلاش مجدد ۶۰ ثانیه‌ای سراسری + چرخش یکی‌یکی تأمین‌کنندگان.
  *  (۱۰ دسامبر) تأمین‌کنندهٔ «اتمام‌سهمیه» تا پایان چرخه رد می‌شود + اگر همهٔ زنجیرهٔ زنده
  *  کم‌سهمیه است، دور دوم (۶۰ ثانیه انتظار بی‌فایده) اجرا نمی‌شود. */
-export async function chainCall(systemPrompt: string, userContent: string, opts: { maxTokens?: number; skipIds?: string[]; timeoutMs?: number } = {}): Promise<{
+export async function chainCall(systemPrompt: string, userContent: string, opts: { maxTokens?: number; skipIds?: string[]; timeoutMs?: number; contentFor?: (p: Provider) => string | undefined } = {}): Promise<{
   ok: boolean; content?: string; providerId?: string; error?: string;
 }> {
   const base = buildChain().filter((p) => !opts.skipIds?.includes(p.id));
@@ -3258,7 +3293,9 @@ export async function chainCall(systemPrompt: string, userContent: string, opts:
     }
     for (const p of live) {
       for (let attempt = 1; attempt <= p.maxAttempts; attempt++) {
-        const r = await rawCall(p, systemPrompt, userContent, opts.timeoutMs ?? 90_000, opts.maxTokens ?? p.maxTokens);
+        // ۳۱ دسامبر — پیامِ متناسب با ظرفیت تأمین‌کننده: تأمین‌کنندهٔ کم‌ظرفیت (pollinations، سقف ۱۶هزار
+        // نویسه) برشِ فشردهٔ همان پیام را می‌گیرد؛ بقیه پیام کامل. نبود contentFor → رفتار پیشین.
+        const r = await rawCall(p, systemPrompt, opts.contentFor?.(p) || userContent, opts.timeoutMs ?? 90_000, opts.maxTokens ?? p.maxTokens);
         if (r.ok) {
           // چرخش یکی‌یکی — فراخوانی بعدی از تأمین‌کنندهٔ بعدی آغاز می‌شود (خواستهٔ کاربر)
           aiRotateCursor = (aiRotateCursor + 1) % Math.max(1, base.length);
@@ -4759,18 +4796,40 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     return;
   }
 
-  const userMsg = [
+  const corpusHeaderOf = (n: number, total?: number): string => total === undefined
+    ? `رویدادهای امروز (${enToFaDigits(String(n))} رویداد پس از تجمیع اولیهٔ سامانه — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`
+    : `رویدادهای کلیدی امروز (${enToFaDigits(String(n))} رویداد برگزیده از ${enToFaDigits(String(total))} رویداد روز — برش فشرده برای مدل کم‌ظرفیت — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`;
+  const frameParts = (mem: string): string[] => [
     `تاریخ: ${weekday} ${p.dateFa} (${todayKey}) — ساعت ${p.hhmm}`,
     '',
     'حافظهٔ روزهای پیشین (به ترتیب زمانی — برای پیوستگی روایت بخوانید):',
-    memory,
+    mem,
     '',
     'تحلیل‌های ۸ساعتهٔ امروز — بخش رصد کانال‌های چپ و راست (منبع تکمیلی برای جامع‌تر شدن گزارش):',
     geoBlock,
     '',
-    `رویدادهای امروز (${enToFaDigits(String(merged.length))} رویداد پس از تجمیع اولیهٔ سامانه — هر سطر: شماره — منبع (+n منبع دیگر) — متن):`,
-    corpus,
-  ].join('\n');
+  ];
+  const userMsg = [...frameParts(memory), corpusHeaderOf(merged.length), corpus].join('\n');
+  // ── برش فشرده برای تأمین‌کنندهٔ کم‌ظرفیت (۳۱ دسامبر — ممیزی شبانهٔ ۳۰ دسامبر): پیام کامل ~۴۴هزار نویسه است
+  //    و pollinations (سقف ۱۶هزار نویسهٔ Classic API) همیشه ۴۱۳ می‌داد → شب‌های بی‌سهمیهٔ جمینی تحلیل
+  //    شبانه هرگز ساخته نمی‌شد. همین پیام با حافظهٔ ۳ شب آخر + رویدادهای کلیدیِ روز در بودجهٔ نویسه
+  //    به pollinations می‌رود؛ آرشیو/حافظه/تأمین‌کننده‌های دیگر دست نمی‌خورند. ──
+  const compactMemory = buildNightlyMemoryBlock(history, COMPACT_NIGHTLY_MEMORY_DAYS, COMPACT_NIGHTLY_MEMORY_CHARS);
+  // قاب = همان چارچوب بدون پیکره؛ سرفصل پیکره (طولش تقریباً ثابت) هم در بودجه حساب می‌شود
+  const compactFrame = [...frameParts(compactMemory)].join('\n');
+  const compactPlan = fitNightlyCompact(merged, {
+    systemChars: getNightlyPrompt().length,
+    frameChars: compactFrame.length + corpusHeaderOf(merged.length, merged.length).length + 2,
+    buildCorpus: buildHourlyCorpus,
+    score: importanceScore,
+  });
+  const compactUserMsg = `${compactFrame}${corpusHeaderOf(compactPlan.items.length, merged.length)}\n${compactPlan.corpus}`;
+  const contentFor = (pr: Provider): string => (isSmallContextProvider(pr.id) && compactPlan.usable ? compactUserMsg : userMsg);
+  if (compactPlan.usable) {
+    console.log(`برش فشردهٔ شبانه آماده است (برای pollinations): ${enToFaDigits(String(compactPlan.items.length))} رویداد کلیدی از ${enToFaDigits(String(merged.length))}، پیام ${enToFaDigits(String(getNightlyPrompt().length + compactUserMsg.length))} نویسه (سقف ${enToFaDigits(String(SMALL_CONTEXT_CHAR_LIMIT))})`);
+  } else {
+    console.warn(`⚠️ برش فشردهٔ شبانه قابل استفاده نیست (بودجه ${enToFaDigits(String(compactPlan.budget))} نویسه، ${enToFaDigits(String(compactPlan.items.length))} رویداد) — pollinations پیام کامل می‌گیرد (۴۱۳ محتمل)`);
+  }
 
   const t0 = Date.now();
   // ضدحلقهٔ تکرار — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ («اینجوری دیگه نیاد») — همان سد تحلیل ۸ساعته
@@ -4781,7 +4840,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     const s = sanitizeDigestRepetition(v, { sources: nightlySources });
     return { text: s.text || null, loop: s.loop };
   };
-  let r = await chainCall(getNightlyPrompt(), userMsg, { maxTokens: 8000 });
+  let r = await chainCall(getNightlyPrompt(), userMsg, { maxTokens: 8000, contentFor });
   let cand = r.ok ? sanitizeNightlyCandidate(r.content) : { text: null, loop: false };
   let text = cand.text;
   // پاسخ نامعتبر یا با حلقهٔ تکرار از یک تأمین‌کننده → تلاش از تأمین‌کنندهٔ بعدی زنجیره
@@ -4789,7 +4848,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     console.log(cand.loop
       ? `حلقهٔ تکرار در خروجی شبانهٔ ${r.providerId} شناسایی شد — تلاش از تأمین‌کنندهٔ بعدی زنجیره`
       : `متن ${r.providerId} اعتبارسنجی نشد — تلاش از تأمین‌کنندهٔ بعدی زنجیره`);
-    const r2 = await chainCall(getNightlyPrompt(), userMsg, { maxTokens: 8000, skipIds: [r.providerId] });
+    const r2 = await chainCall(getNightlyPrompt(), userMsg, { maxTokens: 8000, skipIds: [r.providerId], contentFor });
     const cand2 = r2.ok ? sanitizeNightlyCandidate(r2.content) : { text: null, loop: false };
     if (cand2.text) { r = r2; cand = cand2; text = cand2.text; }
     else if (text) console.log('تأمین‌کنندهٔ دوم هم متن معتبر نداد — نسخهٔ پاک‌شدهٔ تأمین‌کنندهٔ نخست (بدون تکرار) ارسال می‌شود');
@@ -4826,17 +4885,21 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
   const finalBody = split.body.length >= 400 ? split.body : text.trim();
   const memSummary = split.body.length >= 400 ? split.summary : '';
   const parsed = parseNightlySections(finalBody);
+  // تحلیل با برش فشرده ساخته شد؟ (تأمین‌کنندهٔ کم‌ظرفیت) — در کپشن/سابقه صادقانه گزارش می‌شود
+  const compactUsed = isSmallContextProvider(r.providerId) && compactPlan.usable;
+  const corpusCount = compactUsed ? compactPlan.items.length : merged.length;
+  if (compactUsed) console.log(`⚠️ تحلیل شبانهٔ فشرده با ${r.providerId}: پیکره به ${enToFaDigits(String(corpusCount))} رویداد کلیدی از ${enToFaDigits(String(merged.length))} محدود شد (سقف ۱۶هزار نویسه) — آرشیو کامل روز می‌ماند`);
   const triple = tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura');
   const card = await renderNightlyImagePng({
     date: triple,
     title: parsed.title,
     sections: parsed.sections,
-    eventsCount: merged.length,
+    eventsCount: corpusCount,
     timeLabel: p.hhmm,
   });
   let ok = false;
   if (card) {
-    const cap = splitPhotoCaption(`🌙 جمع‌بندی شبانهٔ رصدبان — ${weekday} ${p.dateFa}\n${enToFaDigits(String(merged.length))} رویداد امروز — جمع‌بندی، یکپارچه و تحلیل در یک صفحه`, 1024);
+    const cap = splitPhotoCaption(`🌙 جمع‌بندی شبانهٔ رصدبان — ${weekday} ${p.dateFa}\n${compactUsed ? `${enToFaDigits(String(corpusCount))} رویداد کلیدی از ${enToFaDigits(String(merged.length))} رویداد امروز` : `${enToFaDigits(String(merged.length))} رویداد امروز`} — جمع‌بندی، یکپارچه و تحلیل در یک صفحه`, 1024);
     for (const t of CFG.targets) {
       const s = await sendBalePhotoBytes(CFG.token, t, card.png, 'raadban-nightly.png', cap.caption);
       if (s.ok) ok = true;
@@ -4863,7 +4926,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
   }
   summary.nightlySent = true;
   summary.nightlyImage = Boolean(card);
-  summary.nightlyItems = merged.length;
+  summary.nightlyItems = corpusCount;
   state.lastNightlyKey = dKey;
   // ذخیرهٔ تحلیل روز در حافظهٔ پایدار — شب بعد خلاصهٔ تاریخ‌دار همین متن به مدل می‌رود؛
   // پانوشت 🧷 نبود (برخی تأمین‌کننده‌ها) → خلاصهٔ قطعی از عنوان/پانوراما/نتیجه‌گیریِ خودِ تحلیل
@@ -4874,13 +4937,14 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     summary: memSummary || memorySummaryOf(finalBody),
     provider: r.providerId,
     items: merged.length,
+    ...(compactUsed ? { compactItems: corpusCount } : {}),
   });
   // خلاصهٔ روزانه → سوخت تحلیل هفتگی/ماهانهٔ دوره‌ای (میراث بستهٔ ۲۲:۰۰ ژئو — خواستهٔ ۱۵ دسامبر)
   const dayDigest = (memSummary || '').trim() || memorySummaryOf(finalBody);
   if (dayDigest) state.analysisDigests = upsertAnalysisDigest(state.analysisDigests, 'D', p.dateKey, dayDigest);
   // آرشیو روز مصرف شد — رویدادهای پس از ۲۲ امروز آرشیو فردا می‌شوند (مرزِ روز تحلیلی)
   state.dailyPool = [];
-  console.log(`🌙 جمع‌بندی شبانهٔ یک‌صفحه‌ای ارسال و ذخیره شد (${todayKey}) — ${enToFaDigits(String(merged.length))} رویداد، ${card ? `یک تصویر ${enToFaDigits(String(card.width))}×${enToFaDigits(String(card.height))}px` : 'متن چندپیامی (پشتیبان رندر)'}, حافظه: ${enToFaDigits(String(state.nightlyAnalyses.length))} روز`);
+  console.log(`🌙 جمع‌بندی شبانهٔ یک‌صفحه‌ای ارسال و ذخیره شد (${todayKey}) — ${enToFaDigits(String(corpusCount))} رویداد${compactUsed ? ` (برش فشرده از ${enToFaDigits(String(merged.length))})` : ''}، ${card ? `یک تصویر ${enToFaDigits(String(card.width))}×${enToFaDigits(String(card.height))}px` : 'متن چندپیامی (پشتیبان رندر)'}, حافظه: ${enToFaDigits(String(state.nightlyAnalyses.length))} روز`);
 }
 
 // ---------- تحلیل جامع ۸ساعتهٔ یکپارچه — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ (سوم) ----------
@@ -7011,7 +7075,9 @@ async function main(): Promise<void> {
       // مسیریابی دسته: دستهٔ مدل ← دستهٔ منبع ← عمومی
       const cat = s.cat || s.g.primary.category || 'general';
       if (await sendForCategory(cat, msg, img, aggregateSourceLabel(s.g.members.map((m) => m.sourceName)))) {
-        summary.sent++;
+        // ۳۱ دسامبر — در حالت بستِ خبر فقط «صف» می‌رود نه «ارسال»؛ شمارش sent در بست (گزارش چرخه)
+        //      خود را گمراه می‌کرد (۲۲ «ارسال» در حالی که ممیزی ارسالی نداشت). queued در sendForCategory.
+        if (!bundleMode) summary.sent++;
         // در حالت بست متن هنوز «ارسال‌نشده» است — علامت پیام فقط پس از ارسال واقعی بسته
         // (خلاف آن، ضدتکرارِ زمان جمع‌بندی خودِ آیتم‌های صف را حذف می‌کرد — اشکال ۱۲ نوامبر)
         if (!bundleMode) markMsg(text);
@@ -7056,7 +7122,7 @@ async function main(): Promise<void> {
       // تجمیع منابع اعمال می‌شود — خبر کامل، بدون خلاصه‌نویسی (خواستهٔ کاربر)
       const msg = composeGroupMessage(g, fluentFaText(g) || '', undefined, 3400);
       const cat = g.primary.category || 'general';
-      if (await sendForCategory(cat, msg, g.primary.imageUrl, aggregateSourceLabel(g.members.map((m) => m.sourceName)))) { summary.sent++; (bundleMode ? markConsume : mark)(g); }
+      if (await sendForCategory(cat, msg, g.primary.imageUrl, aggregateSourceLabel(g.members.map((m) => m.sourceName)))) { if (!bundleMode) summary.sent++; (bundleMode ? markConsume : mark)(g); }
       await sleep(700);
     }
     if (bundleMode) console.log(`حالت بست: ${fluent.length} رویداد به صف بستهٔ خبری رفت${stuck ? ` — ${stuck} غیرفارسی بی‌ترجمه برای چرخهٔ بعد ماند` : ''}`);

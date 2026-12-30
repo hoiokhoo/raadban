@@ -116,6 +116,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }} # استخر کلیدهای جمینی — اولویت اول و چرخش خودکار
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+          # ── ۳۱ دسامبر (ممیزی شبانهٔ ۳۰ دسامبر): آخرین پشتیبان زنجیره — GLM داخلی — در Actions هرگز
+          #    کار نکرد: SDK فقط فایل .z-ai-config می‌خواند و در رانر نیست («Configuration file not found»).
+          #    با این دو سکرت ~/.z-ai-config خودکار ساخته می‌شود؛ نبودند → مثل قبل فقط لاگ اطلاع. ──
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          ZAI_BASE_URL: ${{ secrets.ZAI_BASE_URL }} # نشانی پایهٔ API از پنل Z.ai — با پیشوند نسخه (مثل /v4)
           NEWS_WINDOW_HOURS: '3'
           MAX_ITEMS: '12'
           MAX_TWEETS: '8'

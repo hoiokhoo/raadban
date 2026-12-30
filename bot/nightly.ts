@@ -22,6 +22,7 @@
 import { dateKeyOf, weekdayFaOf } from './calendar';
 import { cutAtSentence, isPureArabic, needsTranslationLang } from './lang';
 import type { PoolItem } from './digest';
+import type { MergedItem } from './hourly';
 
 // ---------- سوپرپرامپت تحلیل جامع شبانه (پیش‌فرض؛ قابل بازنویسی از bot/prompts.json با کلید «nightly») ----------
 
@@ -123,6 +124,8 @@ export interface NightlyAnalysis {
   summary?: string;
   provider?: string;
   items: number;
+  /** ۳۱ دسامبر — تحلیل با «برش فشرده» (تأمین‌کنندهٔ کم‌ظرفیت: pollinations) ساخته شد؟ شمار رویدادهای پیکره */
+  compactItems?: number;
 }
 
 /** سقف حافظهٔ شبانه — ۶۰ روز (~دو ماه تاریخ) */
@@ -246,4 +249,84 @@ export function validateNightlyText(raw: string | undefined | null, maxLen = 600
   if (isPureArabic(t)) return null; // عربیِ خالص هم ارسال نمی‌شود — کانال فارسی است (۱۵ نوامبر)
   if (needsTranslationLang(t)) return null; // هم‌استاندارد گیت توییت (نقد ۲۱ نوامبر)
   return t;
+}
+
+// ---------- پیکرهٔ فشرده برای تأمین‌کنندهٔ کم‌ظرفیت (۳۱ دسامبر — ممیزی شبانهٔ ۳۰ دسامبر) ----------
+// یافتهٔ زنده: تا عصر سهمیهٔ روزانهٔ همهٔ کلیدهای جمینی ۴۲۹ می‌شود و تحلیل شبانهٔ ۲۲:۰۰ هر شب
+// به تأمین‌کننده‌های پشتیبان می‌رسد؛ pollinations (آخرین تأمین‌کنندهٔ کارآمدِ بدون‌کلید) برای
+// «Classic API» سقف ۱۶هزار نویسه برای همهٔ پیام‌ها دارد و پیام شبانه (~۴۴هزار نویسه) همیشه
+// HTTP 413 می‌گیرد → تحلیل شبانه از ۲۰ نوامبر تقریباً هر شب ناموفق (فقط ۱۲–۲۴ و ۱۲–۲۹ موفق).
+// راه‌حل: برای تأمین‌کنندهٔ کم‌ظرفیت، همان پیام با «برش فشرده» ساخته می‌شود — رویدادهای کلیدی
+// (رتبهٔ اهمیت) در بودجهٔ نویسه، حافظهٔ ۳ شب آخر، همان پرامپت سیستم. آرشیو روز دست‌نخورده می‌ماند.
+
+/** pollinations — «Prompt too long for the free Classic API: 16,000 characters max (about 4,000 tokens), counting messages and tools» */
+export const SMALL_CONTEXT_PROVIDER_IDS: readonly string[] = ['pollinations'];
+export const SMALL_CONTEXT_CHAR_LIMIT = 16_000;
+/** حاشیهٔ امنیتی برای شمارش متفاوت نویسه/توکنایزر سمت سرویس */
+export const SMALL_CONTEXT_SAFETY_CHARS = 1_200;
+/** حافظهٔ فشرده — ۳ شب آخر × ۲۲۰ نویسه (به‌جای ۱۴ × ۶۰۰) */
+export const COMPACT_NIGHTLY_MEMORY_DAYS = 3;
+export const COMPACT_NIGHTLY_MEMORY_CHARS = 220;
+export const COMPACT_NIGHTLY_ITEM_CHARS = 220;
+/** کمتر از این، برش فشرده معنا ندارد (گزارش ناقص) — مسیر کامل می‌ماند */
+export const COMPACT_NIGHTLY_MIN_ITEMS = 8;
+
+export function isSmallContextProvider(id: string | undefined | null): boolean {
+  return Boolean(id) && SMALL_CONTEXT_PROVIDER_IDS.includes(id as string);
+}
+
+export interface CompactNightlyPlan {
+  /** رویدادهای برگزیده — به ترتیب زمانی (روایت روز) */
+  items: MergedItem[];
+  /** پیکرهٔ نهایی (ساخته‌شده با buildCorpus) */
+  corpus: string;
+  /** بودجهٔ نویسهٔ پیکره */
+  budget: number;
+  /** تعداد رویدادهای روز که در این پیام جا نشدند */
+  dropped: number;
+  /** برش قابل استفاده است؟ (بودجهٔ مثبت و حداقل رویدادها) */
+  usable: boolean;
+}
+
+/** برش پیکرهٔ شبانه در بودجهٔ نویسه — انتخاب رویدادهای کلیدی با رتبهٔ اهمیت (score)، سپس
+ *  ترتیب زمانی؛ اگر مجموع از بودجه گذشت، کم‌امتیازترین برگزیده کنار می‌رود تا جا شود.
+ *  تابع خالص؛ buildCorpus تزریق می‌شود (همان buildHourlyCorpus بدون وابستگی ماژولی). */
+export function fitNightlyCompact(
+  items: MergedItem[],
+  opts: {
+    systemChars: number;
+    frameChars: number;
+    buildCorpus: (its: MergedItem[], maxItems: number, maxChars: number) => string;
+    limit?: number;
+    safety?: number;
+    maxItems?: number;
+    maxCharsPerItem?: number;
+    minItems?: number;
+    score?: (text: string) => number;
+  },
+): CompactNightlyPlan {
+  const limit = opts.limit ?? SMALL_CONTEXT_CHAR_LIMIT;
+  const safety = opts.safety ?? SMALL_CONTEXT_SAFETY_CHARS;
+  const maxItems = opts.maxItems ?? items.length;
+  const perItem = opts.maxCharsPerItem ?? COMPACT_NIGHTLY_ITEM_CHARS;
+  const minItems = opts.minItems ?? COMPACT_NIGHTLY_MIN_ITEMS;
+  const score = opts.score ?? (() => 0);
+  const budget = limit - safety - Math.max(0, opts.systemChars) - Math.max(0, opts.frameChars);
+  const byTime = (a: MergedItem, b: MergedItem) => Date.parse(a.at || '') - Date.parse(b.at || '');
+  if (budget <= 0 || items.length === 0) {
+    return { items: [], corpus: '', budget, dropped: items.length, usable: false };
+  }
+  // رتبهٔ اهمیت (نزولی) — هم‌امتیازها تازه‌تر اول؛ سپس از پرامتیازترین پر می‌شود
+  const ranked = items
+    .map((it, i) => ({ it, i, s: score((it as { text?: string }).text || '') }))
+    .sort((a, b) => (b.s - a.s) || (Date.parse(b.it.at || '') - Date.parse(a.it.at || '')) || (a.i - b.i))
+    .map((x) => x.it);
+  let picked = ranked.slice(0, maxItems);
+  let corpus = opts.buildCorpus([...picked].sort(byTime), maxItems, perItem);
+  while (corpus.length > budget && picked.length > 0) {
+    // picked همیشه پیشوندِ فهرست رتبه‌ای است → آخرین عنصر = کم‌امتیازترین برگزیده؛ او کنار می‌رود
+    picked = picked.slice(0, -1);
+    corpus = opts.buildCorpus([...picked].sort(byTime), maxItems, perItem);
+  }
+  return { items: [...picked].sort(byTime), corpus, budget, dropped: items.length - picked.length, usable: picked.length >= Math.min(minItems, items.length) };
 }

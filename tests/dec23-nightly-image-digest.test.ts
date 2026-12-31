@@ -260,10 +260,10 @@ describe('حذف کامل بستهٔ خبری (۲۳ دسامبر) — «کلا �
 // ---------- runNightlyAnalysis — انتشار تصویری ----------
 
 describe('runNightlyAnalysis — جمع‌بندی ۲۲:۰۰ در قالب یک عکس', () => {
-  test('رندر یک‌صفحه‌ای + ارسال عکس + آینهٔ ایتا + پشتیبان صادقانهٔ متنی', () => {
-    expect(SRC).toContain('renderNightlyImagePng({');
-    expect(SRC).toContain("sendBalePhotoBytes(CFG.token, t, card.png, 'raadban-nightly.png'");
-    expect(SRC).toContain("mirrorEitaaFile(card.png, 'raadban-nightly.png'");
+  test('رندر چندصفحه‌ای (۱ ژانویهٔ ۲۰۲۷) + ارسال عکس‌ها + آینهٔ ایتا + پشتیبان صادقانهٔ متنی', () => {
+    expect(SRC).toContain('renderNightlyImagePagesPng({');
+    expect(SRC).toContain("sendBalePhotoBytes(CFG.token, t, card.png, `raadban-nightly-${pi + 1}.png`");
+    expect(SRC).toContain("mirrorEitaaFile(cards[pi]!.png, `raadban-nightly-${pi + 1}.png`");
     expect(SRC).toContain('پشتیبان صادقانه؛ هیچ بریدگی');
   });
 

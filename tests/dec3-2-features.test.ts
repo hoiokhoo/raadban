@@ -137,7 +137,7 @@ describe('بستهٔ خبری ۳۰دقیقه‌ای تصویری — عکس خو
     // و اطلاعیهٔ فروش (عکس‌دار) نیز مستقل ماندند.
     expect(SRC).toContain('sendBalePhotoLadder(CFG.token, t, ph.imageUrl, cap)');
     expect(SRC).toContain('const img = mergedItems[g.matchIdx]?.imageUrl');
-    expect(SRC).toContain('renderNightlyImagePng('); // انتشار تصویری یک‌صفحه‌ای ۲۲:۰۰ — هم‌زمان
+    expect(SRC).toContain('renderNightlyImagePagesPng('); // انتشار تصویری چندصفحه‌ای ۲۲:۰۰ (۱ ژانویهٔ ۲۰۲۷) — هم‌زمان
   });
 
   test('هیچ بست خام در مسیر خبر — اسلات انتشار زنده؛ تحلیل مدل هر اسلات + کارت‌های تصویری', () => {

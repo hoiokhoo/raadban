@@ -348,7 +348,7 @@ describe('اینفوگرافیک تحلیل‌ها — خواستهٔ ۱۰ دس�
     expect(BOT_SRC).not.toContain("headline: 'خلاصه اخبار سحرگاهی'"); // سحرگاهی با بستهٔ خبری حذف شد
     expect(BOT_SRC).toContain('parseAnalysisSections(finalBody)'); // تحلیل ژئو (نیروی مرده) — ماژول زنده
     expect(BOT_SRC).toContain('const aiImg = await generateAiInfographic(prompt, CFG.geminiKeys, CFG.openrouterKey)'); // ماژول تصویر مولد
-    expect(BOT_SRC).toContain('renderNightlyImagePng({'); // ۲۳ دسامبر — «در قالب یه عکس»
+    expect(BOT_SRC).toContain('renderNightlyImagePagesPng({'); // ۲۳ دسامبر «در قالب یه عکس» + ۱ ژانویهٔ ۲۰۲۷ چندصفحه‌ای
     expect(BOT_SRC).not.toContain('if (!cardOk) {'); // پشتیبان کارت سحرگاهی حذف شد
   });
 });

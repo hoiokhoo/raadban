@@ -1,7 +1,14 @@
 /**
- * کارت تصویری «جمع‌بندی شبانهٔ رصدبان» — یک صفحه — خواستهٔ کاربر (۲۳ دسامبر ۲۰۲۶):
+ * کارت تصویری «جمع‌بندی شبانهٔ رصدبان» — خواستهٔ کاربر (۲۳ دسامبر ۲۰۲۶):
  * «کلا بسته خبری رو حذف کن، بجاش ساعت ده هر شب کل اخبارهای ارسالی اون روز رو در یک صفحه
  * جمع بندی، یکپارچه و تحلیل کن در قالب یه عکس».
+ *
+ * تکامل ۱ ژانویهٔ ۲۰۲۷ — خواستهٔ کاربر: «عکسی که به عنوان تحلیل جامع شبانه است خیلی بی‌کیفیته،
+ * میخوای دو سه تاش کن که کیفیتش بره بالا». تصویر یک‌صفحه‌ای تا ۸۷۲۰px قد می‌گرفت، با تراکم ۱×
+ * رندر می‌شد و پیش‌نمایش عکس خانوادهٔ تلگرام بلندترین ضلع را تا ~۱۲۸۰px می‌شکند — متن ۲۶px
+ * به چند پیکسل له می‌شد. حالا محتوا به‌طور خودکار روی ۲-۳ صفحهٔ ~۱۳۰۰-۲۹۰۰px پخش می‌شود:
+ * هر صفحه تراکم ۲-۳× می‌گیرد و متن پس از فشرده‌سازی سرور هم خوانا می‌ماند؛ تحلیل کوتاه
+ * (قد ≤ ۱۷۵۰px) مثل قبل تک‌صفحه می‌ماند.
  *
  * معماری:
  *  • ورودی: متن «تحلیل جامع شبانهٔ» همان روز (پس از اعتبارسنجی validateNightlyText و تطبیق
@@ -198,6 +205,8 @@ export interface NightlyLayoutSection {
   tickAt: number[];
   /** اندیس خطوطِ شروع هر رویداد (برای رسم شماره در راست) */
   numAt: number[];
+  /** شمارهٔ نمایشی هر رویداد — موازی با numAt (چندصفحه‌ای: شمارهٔ خودِ مدل حفظ می‌شود) */
+  nums?: string[];
   y: number; h: number;
 }
 
@@ -278,21 +287,39 @@ function tickBadgeSvg(cx: number, cy: number, r = 11): string {
 export function makeNightlyImageSvg(input: NightlyImageInput): string {
   const layout = pickNightlyLayout(input);
   if (!layout) return '';
+  return makeNightlyImagePageSvg(input, {
+    titleLines: layout.titleLines,
+    headerH: layout.headerH,
+    height: layout.height,
+    sections: layout.sections,
+    compact: layout.compact,
+    cover: true,
+    pagesCount: 1,
+  });
+}
+
+/** SVG «یک صفحهٔ تصویری» با نقشهٔ داده‌شده — خالص و تست‌پذیر؛ تک‌صفحه و تکهٔ چندصفحه‌ای از همین می‌گذرند */
+export function makeNightlyImagePageSvg(input: NightlyImageInput, plan: NightlyPagePlan): string {
   const W = NIGHTLY_IMG_W;
-  const H = layout.height;
-  const { headerH, titleLines } = layout;
-  const g = geomOf(layout.compact);
+  const H = plan.height;
+  const { headerH, titleLines, sections, pagesCount, pageLabel, cover } = plan;
+  const g = geomOf(plan.compact);
   const dateLine = `${input.date.weekdayFa} ${input.date.shamsi} • ${input.date.miladi}`;
   const timeLabel = input.timeLabel || '۲۲:۰۰';
+  const descLine = cover
+    ? (pagesCount > 1
+      ? `جمع‌بندی، یکپارچه‌سازی و تحلیل کل اخبار امروز — در ${faDigits(String(pagesCount))} صفحه`
+      : 'جمع‌بندی، یکپارچه‌سازی و تحلیل کل اخبار امروز — در یک صفحه')
+    : 'ادامهٔ جمع‌بندی شبانهٔ رصدبان';
 
   const header = `
   <rect width="${W}" height="${headerH}" fill="url(#hdr)"/>
   <rect x="0" y="${headerH - 5}" width="${W}" height="5" fill="#d9a441"/>
   ${titleLines.map((ln, i) => `<text x="${W - PAD}" y="${64 + (i + 1) * TITLE_LINE_H - 14}" font-size="${TITLE_FS}" font-weight="700" fill="#f7dc8f" text-anchor="end">${rtl(esc(ln))}</text>`).join('\n')}
   <text x="${W - PAD}" y="${headerH - 58}" font-size="24" fill="#c7d4ef" text-anchor="end">${rtl(esc(`جمع‌بندی شبانهٔ رصدبان — ${dateLine} • ساعت ${timeLabel}`))}</text>
-  <text x="${W - PAD}" y="${headerH - 30}" font-size="20" fill="#8fa3cc" text-anchor="end">${rtl(esc('جمع‌بندی، یکپارچه‌سازی و تحلیل کل اخبار امروز — در یک صفحه'))}</text>`;
+  <text x="${W - PAD}" y="${headerH - 30}" font-size="20" fill="#8fa3cc" text-anchor="end">${rtl(esc(descLine))}</text>`;
 
-  const sectionsSvg = layout.sections.map((sec) => {
+  const sectionsSvg = sections.map((sec) => {
     const panelL = PAD - 8;
     const panelW = W - (PAD - 8) * 2;
     const textRight = W - PAD - g.sectionPad; // راستِ متن معمولی
@@ -304,7 +331,9 @@ export function makeNightlyImageSvg(input: NightlyImageInput): string {
         // ستون راست: شمارهٔ رویداد (خط شروع) + تیک قطعی سبز — متن با افستِ ستون
         const numX = textRight - 14;
         const isStart = sec.numAt.includes(j);
-        const numSvg = isStart ? `<text x="${numX}" y="${ly}" font-size="${g.bodyFs}" font-weight="700" fill="#e3bd6d" text-anchor="end">${rtl(esc(faDigits(String(sec.numAt.indexOf(j) + 1)) + '.'))}</text>` : '';
+        const evIdx = sec.numAt.indexOf(j);
+        const numStr = (evIdx >= 0 && sec.nums && sec.nums[evIdx]) ? sec.nums[evIdx]! : faDigits(String(evIdx + 1));
+        const numSvg = isStart ? `<text x="${numX}" y="${ly}" font-size="${g.bodyFs}" font-weight="700" fill="#e3bd6d" text-anchor="end">${rtl(esc(numStr + '.'))}</text>` : '';
         const badge = isStart && sec.tickAt.includes(j) ? tickBadgeSvg(numX - 42, ly - g.bodyFs / 2 + 4) : '';
         return `${numSvg}${badge}<text x="${textRight - EVENT_NUM_COL}" y="${ly}" font-size="${g.bodyFs}" fill="#e9eef9" text-anchor="end">${rtl(esc(ln))}</text>`;
       }
@@ -319,8 +348,9 @@ export function makeNightlyImageSvg(input: NightlyImageInput): string {
 
   const footerY = H - 30;
   const footer = `
-  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#7f92b8" text-anchor="end">${rtl(esc('رصدبان • جمع‌بندی شبانهٔ یک‌صفحه‌ای'))}</text>
-  <text x="${PAD}" y="${footerY}" font-size="20" fill="#7f92b8" text-anchor="start">${rtl(esc(`${faDigits(String(input.eventsCount))} رویداد امروز`))}</text>`;
+  <text x="${W - PAD}" y="${footerY}" font-size="20" fill="#7f92b8" text-anchor="end">${rtl(esc(pagesCount > 1 ? 'رصدبان • جمع‌بندی شبانهٔ چندصفحه‌ای' : 'رصدبان • جمع‌بندی شبانهٔ یک‌صفحه‌ای'))}</text>
+  <text x="${PAD}" y="${footerY}" font-size="20" fill="#7f92b8" text-anchor="start">${rtl(esc(`${faDigits(String(input.eventsCount))} رویداد امروز`))}</text>
+  ${pageLabel ? `<text x="${W / 2}" y="${footerY}" font-size="20" fill="#7f92b8" text-anchor="middle">${rtl(esc(pageLabel))}</text>` : ''}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT_FA}">
   <defs>
@@ -361,6 +391,239 @@ export async function renderNightlyImagePng(input: NightlyImageInput): Promise<C
     const meta = await sharp(png).metadata();
     if (!meta.width || !meta.height || png.length < 5000) return null;
     return { png, width: meta.width, height: meta.height };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- جمع‌بندی چندصفحه‌ای — خواستهٔ ۱ ژانویهٔ ۲۰۲۷ («دو سه تاش کن که کیفیتش بره بالا») ----------
+
+/** حداکثر صفحات تصویر جمع‌بندی — خواستهٔ صریح کاربر: «دو سه تاش کن» */
+export const NIGHTLY_MAX_PAGES = 3;
+/** تک‌صفحه تا این قد می‌ماند — ۱۰۸۰×۱۷۵۰ هنوز خواناست (نسبت ~۰٫۷ پس از سقف ۱۲۸۰ خانوادهٔ تلگرام) */
+export const NIGHTLY_SINGLE_PAGE_MAX = 1750;
+/** نردبان بودجهٔ قد صفحهٔ چندتکه — کوچک‌ترین بودجه‌ای که کل محتوا در ≤۳ صفحه جا شود برنده است */
+export const NIGHTLY_PAGE_BUDGETS: readonly number[] = [1280, 1500, 1750, 2050, 2400, 2900];
+/** هر تکهٔ «رویدادهای امروز» حداکثر این تعداد رویداد — دانه‌ریزیِ بسته‌بندی صفحات (تکه‌های پشت‌سرهم در پنل واحد ادغام می‌شوند) */
+export const NIGHTLY_EVENTS_PER_BLOCK = 4;
+
+/** نقشهٔ یک صفحهٔ تصویری — مختصات کامل آمادهٔ رسم */
+export interface NightlyPagePlan {
+  titleLines: string[];
+  headerH: number;
+  height: number;
+  sections: NightlyLayoutSection[];
+  compact: boolean;
+  /** صفحهٔ نخست؟ سربرگ کامل با خط «در N صفحه» — ادامه‌ها «ادامهٔ جمع‌بندی» */
+  cover: boolean;
+  /** تعداد کل صفحات — ۱ یعنی تک‌صفحهٔ کلاسیک */
+  pagesCount: number;
+  /** «صفحهٔ ۲ از ۳» در پانوشت — تک‌صفحه تهی */
+  pageLabel?: string;
+}
+
+/** یک تکهٔ چیدمان‌پذیر — بخشِ کوچک‌شده با قد مشخص؛ تکه‌های هم‌کلید پشت‌سرهم در یک پنل ادغام می‌شوند */
+export interface NightlyBlock {
+  key: string;
+  label: string;
+  lines: string[];
+  tickAt: number[];
+  numAt: number[];
+  /** شمارهٔ نمایشی هر رویداد — موازی با numAt (شمارهٔ خودِ مدل روی همهٔ صفحات حفظ می‌شود) */
+  nums: string[];
+  /** قد پنل کامل این تکه (پدینگ + برچسب + خطوط) */
+  h: number;
+}
+
+/** هندسی یک تکه — قد پنل */
+function blockPanelH(linesCount: number, compact: boolean): number {
+  const g = geomOf(compact);
+  return g.sectionPad * 2 + SECTION_LABEL_H + 10 + linesCount * g.bodyLineH;
+}
+
+/** بخش‌های ورودی → فهرست تکه‌های چیدمان‌پذیر — «رویدادهای امروز» به دسته‌های ≤۶ رویداد خرد می‌شود؛ خالص */
+export function nightlyBlocksOf(input: NightlyImageInput, compact: boolean): NightlyBlock[] {
+  const g = geomOf(compact);
+  const blocks: NightlyBlock[] = [];
+  for (const sec of input.sections || []) {
+    const label = (sec.label || '').trim() || 'بخش';
+    if (sec.key === 'events') {
+      const events = parseNightlyEventLines(sec.lines);
+      for (let i = 0; i < events.length; i += NIGHTLY_EVENTS_PER_BLOCK) {
+        const chunk = events.slice(i, i + NIGHTLY_EVENTS_PER_BLOCK);
+        const lines: string[] = [];
+        const tickAt: number[] = [];
+        const numAt: number[] = [];
+        const nums: string[] = [];
+        for (const ev of chunk) {
+          const start = lines.length;
+          lines.push(...wrapFaFull(ev.text, g.bodyChars));
+          numAt.push(start);
+          nums.push(ev.num);
+          if (ev.tick) tickAt.push(start);
+        }
+        if (lines.length > 0) {
+          blocks.push({ key: sec.key, label, lines, tickAt, numAt, nums, h: blockPanelH(lines.length, compact) });
+        }
+      }
+    } else {
+      const lines: string[] = [];
+      for (const raw of sec.lines) {
+        const t = cleanNightlyLine(raw);
+        if (t) lines.push(...wrapFaFull(t, g.bodyChars));
+      }
+      if (lines.length > 0) {
+        blocks.push({ key: sec.key, label, lines, tickAt: [], numAt: [], nums: [], h: blockPanelH(lines.length, compact) });
+      }
+    }
+  }
+  return blocks;
+}
+
+/** تکه‌ها را حریصانه در صفحات با بودجهٔ قد می‌چیند — خالص؛ تکهٔ تنها که از بودجه بلندتر است، تنها صفحه‌اش می‌شود. */
+export function packNightlyBlocks(blocks: readonly NightlyBlock[], budget: number, headerH: number, compact: boolean): NightlyBlock[][] {
+  const g = geomOf(compact);
+  const avail = Math.max(400, budget - headerH - FOOTER_H);
+  const pages: NightlyBlock[][] = [];
+  let cur: NightlyBlock[] = [];
+  let used = 0;
+  for (const b of blocks) {
+    // تکهٔ هم‌کلید پشت‌سرهم در پنل مشترک ادغام می‌شود — فقط خطوطش اضافه می‌شود (بدون پدینگ/برچسب تکراری)
+    const cont = cur.length > 0 && cur[cur.length - 1]!.key === b.key;
+    const need = used + (cont ? b.lines.length * g.bodyLineH : (cur.length > 0 ? SECTION_GAP : 0) + b.h);
+    if (cur.length > 0 && need > avail) {
+      pages.push(cur);
+      cur = [b];
+      used = b.h;
+    } else {
+      cur.push(b);
+      used = need;
+    }
+  }
+  if (cur.length > 0) pages.push(cur);
+  return pages;
+}
+
+/** تکه‌های یک صفحه → پنل‌های نهایی با مختصات — تکه‌های هم‌کلید پشت‌سرهم در یک پنل ادغام؛ خالص */
+function assembleNightlyPage(blocks: readonly NightlyBlock[], headerH: number, compact: boolean, continuation: ReadonlySet<string>): { sections: NightlyLayoutSection[]; height: number } {
+  const g = geomOf(compact);
+  const sections: NightlyLayoutSection[] = [];
+  for (const b of blocks) {
+    const last = sections[sections.length - 1];
+    if (last && last.key === b.key) {
+      const base = last.lines.length;
+      last.lines = [...last.lines, ...b.lines];
+      last.numAt = [...last.numAt, ...b.numAt.map((x) => x + base)];
+      last.tickAt = [...last.tickAt, ...b.tickAt.map((x) => x + base)];
+      last.nums = [...(last.nums || []), ...b.nums];
+      last.h = blockPanelH(last.lines.length, compact);
+    } else {
+      sections.push({
+        key: b.key,
+        label: continuation.has(b.key) ? `${b.label} (ادامه)` : b.label,
+        lines: [...b.lines],
+        tickAt: [...b.tickAt],
+        numAt: [...b.numAt],
+        nums: [...b.nums],
+        y: 0,
+        h: b.h,
+      });
+    }
+  }
+  let y = headerH + g.sectionGap;
+  for (const s of sections) {
+    s.y = y;
+    y += s.h + g.sectionGap;
+  }
+  const height = Math.max(NIGHTLY_IMG_MIN_H, y + FOOTER_H);
+  return { sections, height };
+}
+
+/**
+ * برنامهٔ صفحات تصویر جمع‌بندی — خالص و تست‌پذیر:
+ *  • تحلیل کوتاه (قد طبیعی ≤ ۱۷۵۰px) → تک‌صفحهٔ کلاسیک (هیچ تغییری نسبت به ۲۳ دسامبر).
+ *  • بلندتر → ترکیب «نرمال/فشرده × نردبان بودجه» امتحان می‌شود و چیدمانی برنده است که در ≤۳ صفحه
+ *    «بیشترین خوانایی پس از سقف پیش‌نمایش ~۱۲۸۰px خانوادهٔ تلگرام» بدهد — یعنی بیشترین نسبت
+ *    فونت بدنه به بلندترین صفحه (fs/maxH)؛ تساوی کامل → نرمال (فونت ۲۶ خواناتر).
+ *  • هیچ چیدمانی در ≤۳ صفحه جا نشد (محتوای خارج از سقف پرامپت — دفاعی) → فشرده با بزرگ‌ترین
+ *    بودجه؛ صفحات ممکن است بلندتر از خواسته شوند اما همیشه در سقف فرست‌پذیری بله می‌مانند.
+ */
+export function planNightlyPages(input: NightlyImageInput): NightlyPagePlan[] {
+  const titleLines = wrapFaFull(cleanNightlyLine(input.title || 'جمع‌بندی و تحلیل روز'), TITLE_CHARS).slice(0, 2);
+  const headerH = 92 + titleLines.length * TITLE_LINE_H + 78;
+
+  const finalize = (packs: NightlyBlock[][], compact: boolean): NightlyPagePlan[] => {
+    const continuation = new Set<string>();
+    const plans: NightlyPagePlan[] = [];
+    for (const pack of packs) {
+      const { sections, height } = assembleNightlyPage(pack, headerH, compact, continuation);
+      for (const s of sections) continuation.add(s.key);
+      const pagesCount = packs.length;
+      plans.push({
+        titleLines,
+        headerH,
+        height,
+        sections,
+        compact,
+        cover: plans.length === 0,
+        pagesCount,
+        ...(pagesCount > 1 ? { pageLabel: `صفحهٔ ${faDigits(String(plans.length + 1))} از ${faDigits(String(pagesCount))}` } : {}),
+      });
+    }
+    return plans;
+  };
+
+  const normalFull = layoutNightlyImage(input, false);
+  if (normalFull.height <= NIGHTLY_SINGLE_PAGE_MAX) {
+    return [{
+      titleLines: normalFull.titleLines,
+      headerH: normalFull.headerH,
+      height: normalFull.height,
+      sections: normalFull.sections,
+      compact: false,
+      cover: true,
+      pagesCount: 1,
+    }];
+  }
+  // جست‌وجوی بهترین چیدمان در ≤۳ صفحه — بیشترین «فونت/قدِ بلندترین صفحه» برنده است
+  let best: { packs: NightlyBlock[][]; compact: boolean; score: number } | null = null;
+  for (const compact of [false, true]) {
+    const blocks = nightlyBlocksOf(input, compact);
+    if (blocks.length === 0) return [];
+    const fs = geomOf(compact).bodyFs;
+    for (const budget of NIGHTLY_PAGE_BUDGETS) {
+      const packs = packNightlyBlocks(blocks, budget, headerH, compact);
+      if (packs.length > NIGHTLY_MAX_PAGES) continue;
+      const heights = packs.map((pack) => {
+        const { height } = assembleNightlyPage(pack, headerH, compact, new Set());
+        return height;
+      });
+      const score = fs / Math.max(...heights);
+      if (!best || score > best.score) best = { packs, compact, score };
+    }
+  }
+  if (best) return finalize(best.packs, best.compact);
+  const emergencyBudget = NIGHTLY_PAGE_BUDGETS[NIGHTLY_PAGE_BUDGETS.length - 1]!;
+  return finalize(packNightlyBlocks(nightlyBlocksOf(input, true), emergencyBudget, headerH, true), true);
+}
+
+/** رندر همهٔ صفحات جمع‌بندی — شکست هر صفحه → null صادقانه (فراخواننده به متن چندپیامی برمی‌گردد). */
+export async function renderNightlyImagePagesPng(input: NightlyImageInput): Promise<CardPng[] | null> {
+  try {
+    const plans = planNightlyPages(input);
+    if (plans.length === 0) return null;
+    const sharp = (await import('sharp')).default;
+    const pages: CardPng[] = [];
+    for (const plan of plans) {
+      const svg = makeNightlyImagePageSvg(input, plan);
+      const d = svgDimsOf(svg);
+      if (!d || d.w + d.h > BALE_DIM_SUM_MAX) return null;
+      const png = await sharp(Buffer.from(svg), { density: renderDensityFor(d.w, d.h) }).png().toBuffer();
+      const meta = await sharp(png).metadata();
+      if (!meta.width || !meta.height || png.length < 5000) return null;
+      pages.push({ png, width: meta.width, height: meta.height });
+    }
+    return pages;
   } catch {
     return null;
   }

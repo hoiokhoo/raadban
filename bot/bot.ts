@@ -155,7 +155,7 @@ import {
   type NightlyAnalysis,
 } from './nightly';
 // کارت تصویری جمع‌بندی شبانهٔ یک‌صفحه‌ای — خواستهٔ ۲۳ دسامبر ۲۰۲۶: «در یک صفحه ... در قالب یه عکس»
-import { parseNightlySections, renderNightlyImagePng } from './nightly-image';
+import { parseNightlySections, renderNightlyImagePagesPng } from './nightly-image';
 import {
   geoWindowSinceMs,
   geoSlotWindowSinceMs,
@@ -4241,6 +4241,8 @@ export interface RunSummary {
   nightlySent?: boolean;
   /** انتشار به شکل تصویر یک‌صفحه‌ای (غیر از پشتیبان متنی) */
   nightlyImage?: boolean;
+  /** تعداد صفحات تصویر جمع‌بندی شبانه — خواستهٔ ۱ ژانویهٔ ۲۰۲۷: تحلیل بلند روی ۲-۳ صفحه پخش می‌شود */
+  nightlyPages?: number;
   nightlyProvider?: string;
   nightlyItems?: number;
   // تحلیل ۸ساعتهٔ ژئوپلیتیک — بخش مجزای چپ و راست (خواستهٔ ۱۳ نوامبر ۲۰۲۶؛ ۲۰ نوامبر: ۴→۸ساعته)
@@ -4878,9 +4880,11 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     if (r.error) console.error(`❌ زنجیرهٔ تحلیل شبانه ناموفق: ${r.error}`);
     return;
   }
-  // ── انتشار یک‌صفحه‌ای تصویری — خواستهٔ ۲۳ دسامبر: «در یک صفحه ... در قالب یه عکس».
-  //    پانوشت 🧷 جدا می‌شود: بدنه = سوخت تصویر؛ خلاصه = حافظهٔ شب‌های بعد (هرگز نمی‌آید).
-  //    شکست رندر → پشتیبان صادقانهٔ متنی چندپیامی (تحلیل انجام شده؛ هیچ بریدگی/گم‌شدنی). ──
+  // ── انتشار تصویری چندصفحه‌ای — خواستهٔ ۱ ژانویهٔ ۲۰۲۷: «عکس تحلیل جامع شبانه خیلی بی‌کیفیته،
+  //    دو سه تاش کن که کیفیتش بره بالا». تصویر یک‌صفحه‌ای تا ۸۷۲۰px با پیش‌نمایش ~۱۲۸۰px
+  //    له می‌شد؛ حالا محتوا روی ۲-۳ صفحهٔ ~۱۳۰۰-۲۹۰۰px با تراکم ۲-۳× پخش می‌شود و تحلیل
+  //    کوتاه مثل قبل تک‌صفحه می‌ماند. پانوشت 🧷 جدا می‌شود: بدنه = سوخت تصویر؛ خلاصه = حافظهٔ
+  //    شب‌های بعد. شکست رندر → پشتیبان صادقانهٔ متنی چندپیامی (تحلیل انجام شده؛ هیچ بریدگی). ──
   const split = splitMemoryFooter(text);
   const finalBody = split.body.length >= 400 ? split.body : text.trim();
   const memSummary = split.body.length >= 400 ? split.summary : '';
@@ -4890,7 +4894,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
   const corpusCount = compactUsed ? compactPlan.items.length : merged.length;
   if (compactUsed) console.log(`⚠️ تحلیل شبانهٔ فشرده با ${r.providerId}: پیکره به ${enToFaDigits(String(corpusCount))} رویداد کلیدی از ${enToFaDigits(String(merged.length))} محدود شد (سقف ۱۶هزار نویسه) — آرشیو کامل روز می‌ماند`);
   const triple = tripleDateOf(p.dateKey, 'Asia/Tehran', 'umalqura');
-  const card = await renderNightlyImagePng({
+  const cards = await renderNightlyImagePagesPng({
     date: triple,
     title: parsed.title,
     sections: parsed.sections,
@@ -4898,16 +4902,27 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     timeLabel: p.hhmm,
   });
   let ok = false;
-  if (card) {
-    const cap = splitPhotoCaption(`🌙 جمع‌بندی شبانهٔ رصدبان — ${weekday} ${p.dateFa}\n${compactUsed ? `${enToFaDigits(String(corpusCount))} رویداد کلیدی از ${enToFaDigits(String(merged.length))} رویداد امروز` : `${enToFaDigits(String(merged.length))} رویداد امروز`} — جمع‌بندی، یکپارچه و تحلیل در یک صفحه`, 1024);
+  if (cards && cards.length > 0) {
+    const nFa = enToFaDigits(String(cards.length));
+    const capBody = `🌙 جمع‌بندی شبانهٔ رصدبان — ${weekday} ${p.dateFa}\n${compactUsed ? `${enToFaDigits(String(corpusCount))} رویداد کلیدی از ${enToFaDigits(String(merged.length))} رویداد امروز` : `${enToFaDigits(String(merged.length))} رویداد امروز`} — جمع‌بندی، یکپارچه و تحلیل در ${cards.length > 1 ? `${nFa} صفحه` : 'یک صفحه'}`;
+    const cap = splitPhotoCaption(capBody, 1024);
     for (const t of CFG.targets) {
-      const s = await sendBalePhotoBytes(CFG.token, t, card.png, 'raadban-nightly.png', cap.caption);
-      if (s.ok) ok = true;
-      else console.error(`❌ ارسال تصویر جمع‌بندی شبانه به ${t} ناموفق: ${s.error}`);
+      for (let pi = 0; pi < cards.length; pi++) {
+        const card = cards[pi]!;
+        const pageCap = pi === 0 ? cap.caption : `ادامهٔ جمع‌بندی شبانهٔ رصدبان — صفحهٔ ${enToFaDigits(String(pi + 1))} از ${nFa}`;
+        const s = await sendBalePhotoBytes(CFG.token, t, card.png, `raadban-nightly-${pi + 1}.png`, pageCap);
+        if (s.ok) ok = true;
+        else console.error(`❌ ارسال تصویر جمع‌بندی شبانه (صفحهٔ ${pi + 1}) به ${t} ناموفق: ${s.error}`);
+        await sleep(500); // تنفس بین صفحات — ضد تنگنای ارسال پیاپی
+      }
     }
-    if (ok) await mirrorEitaaFile(card.png, 'raadban-nightly.png', cap.caption); // آینهٔ ایتا
+    if (ok) {
+      for (let pi = 0; pi < cards.length; pi++) {
+        await mirrorEitaaFile(cards[pi]!.png, `raadban-nightly-${pi + 1}.png`, pi === 0 ? cap.caption : undefined); // آینهٔ ایتا
+      }
+    }
   } else {
-    console.warn('⚠️ رندر تصویر یک‌صفحه‌ای جمع‌بندی ناموفق — متن تحلیل در چند پیام می‌رود (پشتیبان صادقانه؛ هیچ بریدگی)');
+    console.warn('⚠️ رندر تصویر جمع‌بندی ناموفق — متن تحلیل در چند پیام می‌رود (پشتیبان صادقانه؛ هیچ بریدگی)');
     const header = `🌙 <b>جمع‌بندی شبانهٔ رصدبان</b> — ${esc(weekday)} ${esc(p.dateFa)}`;
     const chunks = chunkHourlyMessage(`${header}\n\n${finalBody}`, 3300);
     for (const c of chunks) {
@@ -4925,7 +4940,8 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
     return;
   }
   summary.nightlySent = true;
-  summary.nightlyImage = Boolean(card);
+  summary.nightlyImage = Boolean(cards && cards.length > 0);
+  summary.nightlyPages = cards?.length ?? 0;
   summary.nightlyItems = corpusCount;
   state.lastNightlyKey = dKey;
   // ذخیرهٔ تحلیل روز در حافظهٔ پایدار — شب بعد خلاصهٔ تاریخ‌دار همین متن به مدل می‌رود؛
@@ -4944,7 +4960,7 @@ export async function runNightlyAnalysis(ctx: NightlyCtx): Promise<void> {
   if (dayDigest) state.analysisDigests = upsertAnalysisDigest(state.analysisDigests, 'D', p.dateKey, dayDigest);
   // آرشیو روز مصرف شد — رویدادهای پس از ۲۲ امروز آرشیو فردا می‌شوند (مرزِ روز تحلیلی)
   state.dailyPool = [];
-  console.log(`🌙 جمع‌بندی شبانهٔ یک‌صفحه‌ای ارسال و ذخیره شد (${todayKey}) — ${enToFaDigits(String(corpusCount))} رویداد${compactUsed ? ` (برش فشرده از ${enToFaDigits(String(merged.length))})` : ''}، ${card ? `یک تصویر ${enToFaDigits(String(card.width))}×${enToFaDigits(String(card.height))}px` : 'متن چندپیامی (پشتیبان رندر)'}, حافظه: ${enToFaDigits(String(state.nightlyAnalyses.length))} روز`);
+  console.log(`🌙 جمع‌بندی شبانهٔ ارسال و ذخیره شد (${todayKey}) — ${enToFaDigits(String(corpusCount))} رویداد${compactUsed ? ` (برش فشرده از ${enToFaDigits(String(merged.length))})` : ''}، ${cards && cards.length > 0 ? `${enToFaDigits(String(cards.length))} صفحهٔ تصویری (${enToFaDigits(String(cards[0]!.width))}×${enToFaDigits(String(cards[0]!.height))}px)` : 'متن چندپیامی (پشتیبان رندر)'}, حافظه: ${enToFaDigits(String(state.nightlyAnalyses.length))} روز`);
 }
 
 // ---------- تحلیل جامع ۸ساعتهٔ یکپارچه — خواستهٔ کاربر ۲۰ نوامبر ۲۰۲۶ (سوم) ----------

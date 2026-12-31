@@ -194,7 +194,7 @@ import {
   looksUndertranslated,
 } from './persons-intel';
 import { dominantKindOf, renderWeatherGif } from './weather-gif';
-import { fetchForecastGif, fetchForecastFramesData, renderForecastGif, readRadarCache, writeRadarCache, sliceFramesFromSlot, compactRadarCache, type ForecastFramesData, type ForecastGif } from './forecast-gif';
+import { fetchForecastGif, fetchForecastFramesData, renderForecastGif, readRadarCache, writeRadarCache, sliceFramesFromSlot, compactRadarCache, radarPrefetchTargetKey, type ForecastFramesData, type ForecastGif } from './forecast-gif';
 import { fetchRadarGif } from './radar-gif'; // پشتیبان آخر رادار RainViewer — خواستهٔ ۱۳ دسامبر: رادار حذف نشود
 import { fetchSatRadarGif } from './sat-radar'; // پشتیبان اول رادار ماهواره‌ای GIBS/GPM — خواستهٔ ۲۳ دسامبر: «رادار چیزی نشون نمیده»
 import { buildInfographicPrompt, generateAiInfographic } from './ai-infographic';
@@ -6219,23 +6219,30 @@ export async function runDailyMessages(state: BotState, summary: RunSummary): Pr
       trimDailyState(daily);
     }
 
-    // ---------- پیش‌واکشی صبحگاهی دادهٔ رادار — ۳۱ دسامبر ۲۰۲۶ ----------
-    // سهمیهٔ روزانهٔ Open-Meteo به‌ازای IP است و در ۲۱:۳۰ تهران (۱۸:۰۰ UTC) تمام می‌شود؛
-    // پس در پنجرهٔ تازهٔ سهمیه (۰۴:۰۰–۰۶:۳۰ تهران = ۰۰:۳۰–۰۳:۰۰ UTC) دادهٔ ۴۸ساعتهٔ گرید
-    // گرفته می‌شود، از ساعت اسلات (۲۱:۰۰ همین امروز) برش می‌خورد و در bot-state کش می‌ماند.
-    // یک‌بار در روز (lastRadarPrefetchKey)؛ شکست → عصر مسیر زندهٔ سهمیه‌آگاه تلاش می‌کند.
-    if (dSettings.weatherEnabled && pNow.hhmm >= '04:00' && pNow.hhmm <= '06:30' && daily.lastRadarPrefetchKey !== pNow.dateKey) {
-      const rainDate0 = tripleDateOf(pNow.dateKey, dSettings.timezone, dSettings.qamariBasis);
+    // ---------- پیش‌واکشی فرصت‌طلبانهٔ دادهٔ رادار — ۱ ژانویه ۲۰۲۷ ----------
+    // یافتهٔ ممیزی ۳۱ دسامبر: پنجرهٔ ثابت صبحگاهی (۰۴:۰۰–۰۶:۳۰ تهران) هرگز موفق نشد — کاوش
+    // ۰۴:۰۱ تهران هم «باقیمانده = ۰» دید؛ سهمیهٔ Open-Meteo پنجرهٔ غلتانِ ۲۴ساعته دارد
+    // (X-RateLimit-Window: 86400، نه ریست نیمه‌شب UTC) و استخر IP رانرهای گیتاهب پیوسته
+    // توسط مستأجران دیگر تخلیه میشود. پس هر چرخه تا پیش از اسلات یک کاوش تک‌درخواستی
+    // میکند و هر جا سهمیه بود همان‌جا دادهٔ ۴۸ساعته گرفته و برای اسلات «همین امروز» کش
+    // میشود؛ پس از اسلات، کشِ اسلات «فردا» ساخته میشود (سقف تازگی کش ۲۵ ساعت). نشانهٔ
+    // هدف = lastRadarPrefetchKey (کلید روزِ هدف)؛ شکست علامت نمی‌خورد — چرخهٔ بعد (~۱۰
+    // دقیقه، رانر/IP تازه) دوباره تلاش میکند.
+    const radarTargetKey = dSettings.weatherEnabled
+      ? radarPrefetchTargetKey(pNow.dateKey, pNow.hhmm, dSettings.weatherHour)
+      : null;
+    if (radarTargetKey && daily.lastRadarPrefetchKey !== radarTargetKey) {
+      const rainDate0 = tripleDateOf(radarTargetKey, dSettings.timezone, dSettings.qamariBasis);
       const data = await fetchForecastFramesData(rainDate0, 25_000, 48).catch(() => null);
-      const sliced = data ? sliceFramesFromSlot(data, pNow.dateKey, dSettings.weatherHour) : null;
+      const sliced = data ? sliceFramesFromSlot(data, radarTargetKey, dSettings.weatherHour) : null;
       if (sliced) {
-        const cache = compactRadarCache(sliced, pNow.dateKey, Date.now());
+        const cache = compactRadarCache(sliced, radarTargetKey, Date.now());
         if (cache && writeRadarCache(CFG.stateFile, cache)) {
-          daily.lastRadarPrefetchKey = pNow.dateKey;
-          console.log(`✅ کش صبحگاهی رادار نوشته شد — ${sliced.frames.length} فریم از ${sliced.times[0] ?? '?'}، گرید ${sliced.gridStep}°`);
-        } else console.warn('⚠️ نوشتن کش صبحگاهی رادار ناموفق — عصر مسیر زنده تلاش می‌کند');
+          daily.lastRadarPrefetchKey = radarTargetKey;
+          console.log(`✅ کش رادار نوشته شد (اسلات ${radarTargetKey === pNow.dateKey ? 'امروز' : 'فردا'}) — ${sliced.frames.length} فریم از ${sliced.times[0] ?? '?'}، گرید ${sliced.gridStep}°`);
+        } else console.warn('⚠️ نوشتن کش رادار ناموفق — چرخهٔ بعد دوباره تلاش میکند');
       } else {
-        console.warn('⚠️ پیش‌واکشی صبحگاهی رادار ناموفق (سهمیه/داده) — عصر مسیر زنده تلاش می‌کند');
+        console.warn('⚠️ پیش‌واکشی رادار ناموفق (سهمیه/داده) — چرخهٔ بعد دوباره تلاش میکند');
       }
       trimDailyState(daily);
     }

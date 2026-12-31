@@ -575,8 +575,10 @@ export function expandRadarCache(cache: RadarCacheData): ForecastFramesData {
   return { frames, times: cache.times, gridStep: cache.gridStep };
 }
 
-/** خواندن کش برای «همین امروز» — کهنه/خراب/روز دیگر → null. */
-export function readRadarCache(statePath: string, dateKey: string, nowMs = Date.now(), maxAgeMs = 22 * 3600_000): ForecastFramesData | null {
+/** خواندن کش برای «همین امروز» — کهنه/خراب/روز دیگر → null.
+ *  ۱ ژانویه ۲۰۲۷ — سقف تازگی ۲۲h → ۲۵h: پیش‌واکشیِ «پس از اسلات» برای اسلات فردا نوشته میشود و
+ *  در ۲۱:۳۰ فردا ~۲۳٫۵ ساعت عمر دارد؛ ۲۲h آن را بی‌دلیل دور می‌ریخت. */
+export function readRadarCache(statePath: string, dateKey: string, nowMs = Date.now(), maxAgeMs = 25 * 3600_000): ForecastFramesData | null {
   try {
     const raw = readFileSync(radarCachePathFor(statePath), 'utf8');
     const c = JSON.parse(raw) as RadarCacheData;
@@ -600,4 +602,23 @@ export function writeRadarCache(statePath: string, cache: RadarCacheData): boole
   } catch {
     return false;
   }
+}
+
+/** هدف پیش‌واکشی — تابع خالص تست‌پذیر (۱ ژانویه ۲۰۲۷، ممیزی ۳۱ دسامبر):
+ *  پیش از اسلات → کش برای اسلات همین امروز؛ پس از اسلات → کش برای اسلات فردا.
+ *  (پنجرهٔ ثابت صبحگاهی ۰۴:۰۰–۰۶:۳۰ هرگز موفق نشد: سهمیهٔ Open-Meteo پنجرهٔ غلتان ۲۴ساعته دارد
+ *  و استخر IP رانرها پیوسته تخلیه میشود — کاوش ۰۴:۰۱ تهران هم باقی‌مانده ۰ دید.)
+ *  ورودی نامعتبر (ساعت/کلید بد) → null (پیش‌واکشی خاموش). */
+export function radarPrefetchTargetKey(dateKey: string, hhmm: string, slotHHMM: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !/^\d{2}:\d{2}/.test(hhmm || '') || !/^\d{2}:\d{2}/.test(slotHHMM || '')) return null;
+  const hh = Number(hhmm.slice(0, 2)), mm = Number(hhmm.slice(3, 5));
+  const sh = Number(slotHHMM.slice(0, 2)), sm = Number(slotHHMM.slice(3, 5));
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || !Number.isFinite(sh) || !Number.isFinite(sm)) return null;
+  const before = hh * 60 + mm < sh * 60 + sm;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + (before ? 0 : 1)));
+  const yy = t.getUTCFullYear();
+  const mm2 = String(t.getUTCMonth() + 1).padStart(2, '0');
+  const dd2 = String(t.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm2}-${dd2}`;
 }

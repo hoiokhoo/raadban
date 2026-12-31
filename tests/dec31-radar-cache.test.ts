@@ -1,17 +1,21 @@
 /**
- * آزمونهای ۳۱ دسامبر ۲۰۲۶ — بازگشت رادار اصلیِ پیش‌بینی: کش صبحگاهی
+ * آزمونهای ۳۱ دسامبر ۲۰۲۶ + ۱ ژانویه ۲۰۲۷ — بازگشت رادار اصلیِ پیش‌بینی: کش پیش‌واکشی
  *
- * یافتهٔ چک رادار (۳۰ دسامبر): سهمیهٔ روزانهٔ Open-Meteo به‌ازای IP است و در ۲۱:۳۰ تهران
- * (۱۸:۰۰ UTC) روی IP مشترکِ رانرها تمام است — هر تلاشِ شبانه ۴۲۹. راه‌حل: در پنجرهٔ تازهٔ
- * سهمیه (۰۴:۰۰–۰۶:۳۰ تهران) دادهٔ ۴۸ساعتهٔ گرید گرفته و از ساعت اسلات (۲۱:۰۰ همین امروز)
- * برش خورده در bot-state کش می‌شود؛ شب گیف بدون هیچ درخواست از کش رندر می‌شود.
+ * یافتهٔ چک رادار (۳۰ دسامبر): سهمیهٔ Open-Meteo به‌ازای IP است و در ۲۱:۳۰ تهران
+ * (۱۸:۰۰ UTC) روی IP مشترکِ رانرها تمام است — هر تلاشِ شبانه ۴۲۹. راه‌حل نخست:
+ * کشِ پنجرهٔ صبحگاهی؛ ممیزی ۳۱ دسامبر نشان داد آن پنجرهٔ ثابت هم هرگز موفق نمیشود —
+ * سهمیهٔ Open-Meteo پنجرهٔ غلتانِ ۲۴ساعته دارد (X-RateLimit-Window: 86400) و استخر IP
+ * رانرها پیوسته تخلیه میشود (کاوش ۰۴:۰۱ تهران هم باقی‌مانده ۰ دید). راه‌حل نهایی
+ * (۱ ژانویه): پیش‌واکشی فرصت‌طلبانهٔ همه‌روزه — هر چرخه یک کاوش تک‌درخواستی؛ پیش از
+ * اسلات برای اسلات امروز، پس از اسلات برای اسلات فردا (سقف تازگی کش ۲۵ ساعت).
  *
  * پوشش این فایل:
  *  ۱) برش از ساعت اسلات — ۴۸ فریم صبح → ۲۵ فریم از ۲۱:۰۰ همان روز.
  *  ۲) فشرده‌سازی/بازگشایی کش — مقادیر و بارانِ بازسازی‌شده محفوظ.
- *  ۳) خواندن/نوشتن فایل کش — روز دیگر/کهنه/خراب → null.
+ *  ۳) خواندن/نوشتن فایل کش — روز دیگر/کهنه (>۲۵h)/خراب → null.
  *  ۴) parseForecastFrames با steps پارامتری — ۴۸ گام.
- *  ۵) سیم‌کشی: کش اول در مسیر رادار + پیش‌واکشی صبحگاهی + بارگذاری/ثبت در workflow.
+ *  ۵) radarPrefetchTargetKey — امروز/فردا، مرز ماه/سال، ورودی نامعتبر.
+ *  ۶) سیم‌کشی: کش اول در مسیر رادار + پیش‌واکشی فرصت‌طلبانه + بارگذاری/ثبت در workflow.
  */
 import { describe, test, expect, beforeAll } from 'bun:test';
 import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -19,7 +23,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   parseForecastFrames, sliceFramesFromSlot, compactRadarCache, expandRadarCache,
-  readRadarCache, writeRadarCache, radarCachePathFor,
+  readRadarCache, writeRadarCache, radarCachePathFor, radarPrefetchTargetKey,
   type ForecastFramesData, type RadarCacheData,
 } from '../bot/forecast-gif';
 import type { RadarCell } from '../bot/iran-radar';
@@ -119,7 +123,8 @@ describe('۳۱ دسامبر — فایل کش', () => {
     expect(got).not.toBeNull();
     expect(got!.frames.length).toBe(25);
     expect(readRadarCache(statePath, '2026-12-29', now + 3600_000)).toBeNull(); // روز دیگر
-    expect(readRadarCache(statePath, '2026-12-30', now + 23 * 3600_000)).toBeNull(); // کهنه (>۲۲h)
+    expect(readRadarCache(statePath, '2026-12-30', now + 23 * 3600_000)).not.toBeNull(); // ۲۳h — کشِ عصرگاهیِ فردا (سقف ۲۵h)
+    expect(readRadarCache(statePath, '2026-12-30', now + 26 * 3600_000)).toBeNull(); // کهنه (>۲۵h)
     writeFileSync(radarCachePathFor(statePath), '{خراب', 'utf8');
     expect(readRadarCache(statePath, '2026-12-30', now)).toBeNull(); // JSON خراب
   });
@@ -139,6 +144,26 @@ describe('۳۱ دسامبر — parseForecastFrames با steps پارامتری'
   });
 });
 
+// ── ۶ — هدف پیش‌واکشی فرصت‌طلبانه (۱ ژانویه) ─────────────────────
+
+describe('۱ ژانویه ۲۰۲۷ — radarPrefetchTargetKey (ممیزی ۳۱ دسامبر: پنجرهٔ غلتان سهمیه)', () => {
+  test('پیش از اسلات → همین امروز؛ پس از اسلات → فردا', () => {
+    expect(radarPrefetchTargetKey('2026-12-31', '04:01', '21:30')).toBe('2026-12-31');
+    expect(radarPrefetchTargetKey('2026-12-31', '12:00', '21:30')).toBe('2026-12-31');
+    expect(radarPrefetchTargetKey('2026-12-31', '21:29', '21:30')).toBe('2026-12-31');
+    expect(radarPrefetchTargetKey('2026-12-31', '21:30', '21:30')).toBe('2027-01-01');
+    expect(radarPrefetchTargetKey('2026-12-31', '23:59', '21:30')).toBe('2027-01-01');
+    expect(radarPrefetchTargetKey('2026-12-31', '00:00', '21:30')).toBe('2026-12-31');
+  });
+  test('مرز ماه/سال و ورودی نامعتبر', () => {
+    expect(radarPrefetchTargetKey('2026-12-31', '22:00', '21:30')).toBe('2027-01-01');
+    expect(radarPrefetchTargetKey('2027-02-28', '23:00', '21:30')).toBe('2027-03-01');
+    expect(radarPrefetchTargetKey('bad-date', '12:00', '21:30')).toBeNull();
+    expect(radarPrefetchTargetKey('2026-12-31', 'ساعت', '21:30')).toBeNull();
+    expect(radarPrefetchTargetKey('2026-12-31', '12:00', '')).toBeNull();
+  });
+});
+
 // ── ۵ — سیم‌کشی ─────────────────────────────────────────────────────
 
 describe('۳۱ دسامبر — سیم‌کشی کش در ربات و workflow', () => {
@@ -147,10 +172,13 @@ describe('۳۱ دسامبر — سیم‌کشی کش در ربات و workflow',
     expect(SRC_BOT).toContain('fc = await renderForecastGif(rainDate, cachedRadar)');
     expect(SRC_BOT).toContain('if (!fc) {\n        fc = await fetchForecastGif(rainDate)');
   });
-  test('پیش‌واکشی صبحگاهی — پنجرهٔ ۰۴:۰۰–۰۶:۳۰ + ۴۸ ساعت + یک‌بار در روز', () => {
-    expect(SRC_BOT).toContain("pNow.hhmm >= '04:00' && pNow.hhmm <= '06:30' && daily.lastRadarPrefetchKey !== pNow.dateKey");
+  test('پیش‌واکشی فرصت‌طلبانه — هدفِ امروز/فردا با radarPrefetchTargetKey + ۴۸ ساعت', () => {
+    // ۱ ژانویه ۲۰۲۷ — پنجرهٔ ثابت صبحگاهی برداشته شد (سهمیهٔ غلتان ۲۴ساعته؛ کاوش ۰۴:۰۱ هم صفر دید)
+    expect(SRC_BOT).not.toContain("pNow.hhmm >= '04:00' && pNow.hhmm <= '06:30'");
+    expect(SRC_BOT).toContain('radarPrefetchTargetKey(pNow.dateKey, pNow.hhmm, dSettings.weatherHour)');
+    expect(SRC_BOT).toContain('daily.lastRadarPrefetchKey !== radarTargetKey');
     expect(SRC_BOT).toContain('fetchForecastFramesData(rainDate0, 25_000, 48)');
-    expect(SRC_BOT).toContain('sliceFramesFromSlot(data, pNow.dateKey, dSettings.weatherHour)');
+    expect(SRC_BOT).toContain('sliceFramesFromSlot(data, radarTargetKey, dSettings.weatherHour)');
     expect(SRC_BOT).toContain('writeRadarCache(CFG.stateFile, cache)');
     expect(SRC_BOT).toContain('lastRadarPrefetchKey?: string;');
   });

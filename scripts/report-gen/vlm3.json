@@ -1,0 +1,29 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "All three checks pass:\n\n1. **'[object Object]'** — Not found on any of the three pages. No JavaScript-object serialization artifacts anywhere.\n\n2. **Inline Latin filenames/terms** — `bot/send-audit.jsonl`, `bot-state`, `too-long`, `long`, `sendPhoto`, `c9E38b`, `main`, `URL`, `HTTP 400: Bad Request`, `undefined`, `HTML`, `bundleQueue`, `inbound` all sit naturally inside the Persian RTL sentences. No stray commas, no `',[object` fragments, no broken bidi punctuation. Bilingual table rows (e.g. \"sendPhoto ۱۶۶ — sendMessage ۰\") also render cleanly.\n\n3. **Cover and tables** — Cover page is intact: title, date line, and the metadata block (bot name, `ci938b — main`، job 587993) all display correctly with no overlap. Both tables (page B's status table and page C's error breakdown) have proper headers, aligned columns, and readable Persian/Latin cell content.\n\nThe report looks correctly rendered — no fixes needed.",
+        "reasoning_content": "Check for '[object Object]' — none visible. Filenames render fine. Cover and tables look correct.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1798572121,
+  "id": "202612300321555c40d50e96fa4638",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "request_id": "202612300321555c40d50e96fa4638",
+  "usage": {
+    "completion_tokens": 258,
+    "completion_tokens_details": {
+      "reasoning_tokens": 22
+    },
+    "prompt_tokens": 1521,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 1779
+  }
+}

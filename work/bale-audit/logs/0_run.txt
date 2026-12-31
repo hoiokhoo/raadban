@@ -1,0 +1,456 @@
+﻿2026-12-29T02:41:24.9755882Z Current runner version: '2.338.2'
+2026-12-29T02:41:24.9773761Z ##[group]Runner Image Provisioner
+2026-12-29T02:41:24.9774470Z Hosted Compute Agent
+2026-12-29T02:41:24.9774883Z Version: 20261207.648
+2026-12-29T02:41:24.9775363Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-29T02:41:24.9775835Z Build Date: 2026-12-07T12:11:09Z
+2026-12-29T02:41:24.9776375Z Worker ID: {c8237be0-ab88-43c1-8c4f-3590ad7161d3}
+2026-12-29T02:41:24.9776857Z Region: westus2
+2026-12-29T02:41:24.9777284Z Cloud: Azure
+2026-12-29T02:41:24.9777651Z ##[endgroup]
+2026-12-29T02:41:24.9778480Z ##[group]Operating System
+2026-12-29T02:41:24.9778940Z Ubuntu
+2026-12-29T02:41:24.9779335Z 26.04.1
+2026-12-29T02:41:24.9779694Z LTS
+2026-12-29T02:41:24.9780057Z ##[endgroup]
+2026-12-29T02:41:24.9780507Z ##[group]Runner Image
+2026-12-29T02:41:24.9780920Z Image: ubuntu-26.04
+2026-12-29T02:41:24.9781335Z Version: 20261214.36.1
+2026-12-29T02:41:24.9782455Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-29T02:41:24.9783341Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-29T02:41:24.9783969Z ##[endgroup]
+2026-12-29T02:41:24.9784720Z ##[group]GITHUB_TOKEN Permissions
+2026-12-29T02:41:24.9785960Z Contents: write
+2026-12-29T02:41:24.9786347Z Metadata: read
+2026-12-29T02:41:24.9786765Z ##[endgroup]
+2026-12-29T02:41:24.9788148Z Secret source: Actions
+2026-12-29T02:41:24.9788815Z Cache mode: write
+2026-12-29T02:41:24.9789239Z Prepare workflow directory
+2026-12-29T02:41:24.9989511Z Prepare all required actions
+2026-12-29T02:41:25.0019499Z Getting action download info
+2026-12-29T02:41:25.3980869Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-29T02:41:25.5400936Z Download action repository 'oven-sh/setup-bun@v2' (SHA:0c5077e51419868618aeaa5fe8019c62421857d6)
+2026-12-29T02:41:25.7953642Z Complete job name: run
+2026-12-29T02:41:25.8516655Z ##[group]Run actions/checkout@v4
+2026-12-29T02:41:25.8517153Z with:
+2026-12-29T02:41:25.8517431Z   repository: hoiokhoo/raadban
+2026-12-29T02:41:25.8519765Z   token: ***
+2026-12-29T02:41:25.8520039Z   ssh-strict: true
+2026-12-29T02:41:25.8520309Z   ssh-user: git
+2026-12-29T02:41:25.8520593Z   persist-credentials: true
+2026-12-29T02:41:25.8520896Z   clean: true
+2026-12-29T02:41:25.8521175Z   sparse-checkout-cone-mode: true
+2026-12-29T02:41:25.8521660Z   fetch-depth: 1
+2026-12-29T02:41:25.8521938Z   fetch-tags: false
+2026-12-29T02:41:25.8522221Z   show-progress: true
+2026-12-29T02:41:25.8522499Z   lfs: false
+2026-12-29T02:41:25.8522765Z   submodules: false
+2026-12-29T02:41:25.8523050Z   set-safe-directory: true
+2026-12-29T02:41:25.8523368Z   allow-unsafe-pr-checkout: false
+2026-12-29T02:41:25.8523771Z ##[endgroup]
+2026-12-29T02:41:25.9192212Z Syncing repository: hoiokhoo/raadban
+2026-12-29T02:41:25.9193928Z ##[group]Getting Git version info
+2026-12-29T02:41:25.9194702Z Working directory is '/home/runner/work/raadban/raadban'
+2026-12-29T02:41:25.9195676Z [command]/usr/bin/git version
+2026-12-29T02:41:25.9196211Z git version 2.56.1
+2026-12-29T02:41:25.9204332Z ##[endgroup]
+2026-12-29T02:41:25.9214666Z Temporarily overriding HOME='/home/runner/work/_temp/908fd1fc-0344-4bf7-a1a1-8b945bc48d2d' before making global git config changes
+2026-12-29T02:41:25.9216116Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-29T02:41:25.9218023Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/raadban/raadban
+2026-12-29T02:41:25.9270532Z Deleting the contents of '/home/runner/work/raadban/raadban'
+2026-12-29T02:41:25.9273569Z ##[group]Initializing the repository
+2026-12-29T02:41:25.9277062Z [command]/usr/bin/git init /home/runner/work/raadban/raadban
+2026-12-29T02:41:25.9370520Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-29T02:41:25.9371621Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-29T02:41:25.9372555Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-29T02:41:25.9373949Z hint: call:
+2026-12-29T02:41:25.9374389Z hint:
+2026-12-29T02:41:25.9374932Z hint: 	git config --global init.defaultBranch <name>
+2026-12-29T02:41:25.9375585Z hint:
+2026-12-29T02:41:25.9376134Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-29T02:41:25.9377044Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-29T02:41:25.9377842Z hint:
+2026-12-29T02:41:25.9378277Z hint: 	git branch -m <name>
+2026-12-29T02:41:25.9378769Z hint:
+2026-12-29T02:41:25.9379360Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-29T02:41:25.9380423Z Initialized empty Git repository in /home/runner/work/raadban/raadban/.git/
+2026-12-29T02:41:25.9388416Z [command]/usr/bin/git remote add origin https://github.com/hoiokhoo/raadban
+2026-12-29T02:41:25.9440203Z ##[endgroup]
+2026-12-29T02:41:25.9440843Z ##[group]Disabling automatic garbage collection
+2026-12-29T02:41:25.9443622Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-29T02:41:25.9477940Z ##[endgroup]
+2026-12-29T02:41:25.9478667Z ##[group]Setting up auth
+2026-12-29T02:41:25.9486191Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-29T02:41:25.9522847Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-29T02:41:25.9890955Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-29T02:41:25.9920016Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-29T02:41:26.0136027Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-29T02:41:26.0165793Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-29T02:41:26.0387116Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-29T02:41:26.0423516Z ##[endgroup]
+2026-12-29T02:41:26.0424327Z ##[group]Fetching the repository
+2026-12-29T02:41:26.0431241Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +7317afb4b2db65811d0fb83b4e01f0566faa827b:refs/remotes/origin/main
+2026-12-29T02:41:26.7471812Z From https://github.com/hoiokhoo/raadban
+2026-12-29T02:41:26.7472813Z  * [new ref]         7317afb4b2db65811d0fb83b4e01f0566faa827b -> origin/main
+2026-12-29T02:41:26.7475416Z ##[endgroup]
+2026-12-29T02:41:26.7476140Z ##[group]Determining the checkout info
+2026-12-29T02:41:26.7477591Z ##[endgroup]
+2026-12-29T02:41:26.7484131Z [command]/usr/bin/git sparse-checkout disable
+2026-12-29T02:41:26.7531915Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-29T02:41:26.7560271Z ##[group]Checking out the ref
+2026-12-29T02:41:26.7563874Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-29T02:41:26.8347947Z Switched to a new branch 'main'
+2026-12-29T02:41:26.8349465Z branch 'main' set up to track 'origin/main'.
+2026-12-29T02:41:26.8359652Z ##[endgroup]
+2026-12-29T02:41:26.8400782Z [command]/usr/bin/git log -1 --format=%H
+2026-12-29T02:41:26.8425180Z 7317afb4b2db65811d0fb83b4e01f0566faa827b
+2026-12-29T02:41:26.8692875Z ##[group]Run REF=$(git ls-remote origin refs/heads/bot-state | cut -f1)
+2026-12-29T02:41:26.8694358Z [36;1mREF=$(git ls-remote origin refs/heads/bot-state | cut -f1)[0m
+2026-12-29T02:41:26.8695452Z [36;1mif [ -z "$REF" ]; then[0m
+2026-12-29T02:41:26.8696585Z [36;1m  echo "شاخهٔ bot-state هنوز ساخته نشده — seed درون ریپو استفاده می‌شود (اولین اجرای پس از مهاجرت)"[0m
+2026-12-29T02:41:26.8697914Z [36;1melif git fetch --depth=1 origin bot-state 2>/dev/null \[0m
+2026-12-29T02:41:26.8699394Z [36;1m  && git show FETCH_HEAD:bot/state.json > bot/state.json 2>/dev/null \[0m
+2026-12-29T02:41:26.8700567Z [36;1m  && [ -s bot/state.json ]; then[0m
+2026-12-29T02:41:26.8701730Z [36;1m  echo "state زنده از شاخهٔ bot-state بارگذاری شد ($REF)"[0m
+2026-12-29T02:41:26.8702842Z [36;1m  # ممیزی ارسال‌ها (۲۶ دسامبر) — همان شاخه؛ نبودش خطا نیست (نخستین اجراها)[0m
+2026-12-29T02:41:26.8704201Z [36;1m  git show FETCH_HEAD:bot/send-audit.jsonl > bot/send-audit.jsonl 2>/dev/null || true[0m
+2026-12-29T02:41:26.8705505Z [36;1melse[0m
+2026-12-29T02:41:26.8706658Z [36;1m  echo "::error::شاخهٔ bot-state موجود است اما بارگذاری نشد — برای جلوگیری از ارسال دوباره این اجرا متوقف می‌شود؛ چرخهٔ بعد دوباره تلاش می‌کند"[0m
+2026-12-29T02:41:26.8707945Z [36;1m  exit 1[0m
+2026-12-29T02:41:26.8708655Z [36;1mfi[0m
+2026-12-29T02:41:26.8745187Z shell: /usr/bin/bash -e {0}
+2026-12-29T02:41:26.8746035Z ##[endgroup]
+2026-12-29T02:41:27.5676367Z state زنده از شاخهٔ bot-state بارگذاری شد (6c27ce1dec86565f394399adc68202d5f75c83c5)
+2026-12-29T02:41:27.5809398Z ##[group]Run oven-sh/setup-bun@v2
+2026-12-29T02:41:27.5809655Z with:
+2026-12-29T02:41:27.5809830Z   no-cache: false
+2026-12-29T02:41:27.5811557Z   token: ***
+2026-12-29T02:41:27.5811728Z ##[endgroup]
+2026-12-29T02:41:28.1982862Z Downloading a new version of Bun: https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-x64.zip
+2026-12-29T02:41:28.6284743Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/a7d0474e-f4e8-4549-a264-358eddf252fa.zip
+2026-12-29T02:41:29.6139287Z [command]/home/runner/.bun/bin/bun --revision
+2026-12-29T02:41:29.6193266Z 1.5.0+9749a871a
+2026-12-29T02:41:29.6324675Z ##[group]Run bun install --frozen-lockfile
+2026-12-29T02:41:29.6324913Z [36;1mbun install --frozen-lockfile[0m
+2026-12-29T02:41:29.6359160Z shell: /usr/bin/bash -e {0}
+2026-12-29T02:41:29.6359340Z ##[endgroup]
+2026-12-29T02:41:29.6420086Z bun install v1.5.0 (9749a871a)
+2026-12-29T02:41:32.9899082Z 
+2026-12-29T02:41:32.9899775Z + @tailwindcss/postcss@4.1.18
+2026-12-29T02:41:32.9900379Z + @types/react@19.2.8
+2026-12-29T02:41:32.9900598Z + @types/react-dom@19.2.3
+2026-12-29T02:41:32.9900813Z + bun-types@1.3.6
+2026-12-29T02:41:32.9901002Z + eslint@9.39.2
+2026-12-29T02:41:32.9901209Z + eslint-config-next@16.1.3
+2026-12-29T02:41:32.9901559Z + tailwindcss@4.1.18
+2026-12-29T02:41:32.9901767Z + tw-animate-css@1.4.0
+2026-12-29T02:41:32.9901989Z + typescript@5.9.3
+2026-12-29T02:41:32.9902195Z + @dnd-kit/core@6.3.1
+2026-12-29T02:41:32.9902411Z + @dnd-kit/sortable@10.0.0
+2026-12-29T02:41:32.9902649Z + @dnd-kit/utilities@3.2.2
+2026-12-29T02:41:32.9902875Z + @fontsource/vazirmatn@5.3.0
+2026-12-29T02:41:32.9903221Z + @hookform/resolvers@5.2.2
+2026-12-29T02:41:32.9903460Z + @mdxeditor/editor@3.52.3
+2026-12-29T02:41:32.9903723Z + @prisma/client@6.19.2
+2026-12-29T02:41:32.9903971Z + @radix-ui/react-accordion@1.2.12
+2026-12-29T02:41:32.9904253Z + @radix-ui/react-alert-dialog@1.1.15
+2026-12-29T02:41:32.9904511Z + @radix-ui/react-aspect-ratio@1.1.8
+2026-12-29T02:41:32.9904779Z + @radix-ui/react-avatar@1.1.11
+2026-12-29T02:41:32.9905053Z + @radix-ui/react-checkbox@1.3.3
+2026-12-29T02:41:32.9905292Z + @radix-ui/react-collapsible@1.1.12
+2026-12-29T02:41:32.9905547Z + @radix-ui/react-context-menu@2.2.16
+2026-12-29T02:41:32.9905796Z + @radix-ui/react-dialog@1.1.15
+2026-12-29T02:41:32.9906036Z + @radix-ui/react-dropdown-menu@2.1.16
+2026-12-29T02:41:32.9906291Z + @radix-ui/react-hover-card@1.1.15
+2026-12-29T02:41:32.9906535Z + @radix-ui/react-label@2.1.8
+2026-12-29T02:41:32.9906782Z + @radix-ui/react-menubar@1.1.16
+2026-12-29T02:41:32.9907036Z + @radix-ui/react-navigation-menu@1.2.14
+2026-12-29T02:41:32.9907319Z + @radix-ui/react-popover@1.1.15
+2026-12-29T02:41:32.9907573Z + @radix-ui/react-progress@1.1.8
+2026-12-29T02:41:32.9907835Z + @radix-ui/react-radio-group@1.3.8
+2026-12-29T02:41:32.9908087Z + @radix-ui/react-scroll-area@1.2.10
+2026-12-29T02:41:32.9908347Z + @radix-ui/react-select@2.2.6
+2026-12-29T02:41:32.9908644Z + @radix-ui/react-separator@1.1.8
+2026-12-29T02:41:32.9909336Z + @radix-ui/react-slider@1.3.6
+2026-12-29T02:41:32.9909578Z + @radix-ui/react-slot@1.2.4
+2026-12-29T02:41:32.9909827Z + @radix-ui/react-switch@1.2.6
+2026-12-29T02:41:32.9910066Z + @radix-ui/react-tabs@1.1.13
+2026-12-29T02:41:32.9910305Z + @radix-ui/react-toast@1.2.15
+2026-12-29T02:41:32.9910543Z + @radix-ui/react-toggle@1.1.10
+2026-12-29T02:41:32.9910794Z + @radix-ui/react-toggle-group@1.1.11
+2026-12-29T02:41:32.9911061Z + @radix-ui/react-tooltip@1.2.8
+2026-12-29T02:41:32.9911305Z + @reactuses/core@6.1.9
+2026-12-29T02:41:32.9911694Z + @resvg/resvg-js@2.6.2
+2026-12-29T02:41:32.9911929Z + @tanstack/react-query@5.90.19
+2026-12-29T02:41:32.9912187Z + @tanstack/react-table@8.21.3
+2026-12-29T02:41:32.9912416Z + adhan@4.4.6
+2026-12-29T02:41:32.9912635Z + class-variance-authority@0.7.1
+2026-12-29T02:41:32.9912876Z + clsx@2.1.1
+2026-12-29T02:41:32.9913069Z + cmdk@1.1.1
+2026-12-29T02:41:32.9913264Z + date-fns@4.1.0
+2026-12-29T02:41:32.9913491Z + embla-carousel-react@8.6.0
+2026-12-29T02:41:32.9913735Z + framer-motion@12.26.2
+2026-12-29T02:41:32.9913953Z + gifenc@1.0.3
+2026-12-29T02:41:32.9914158Z + input-otp@1.4.2
+2026-12-29T02:41:32.9914383Z + lucide-react@0.525.0
+2026-12-29T02:41:32.9914602Z + next@16.1.3
+2026-12-29T02:41:32.9915353Z + next-auth@4.24.13
+2026-12-29T02:41:32.9915577Z + next-intl@4.7.0
+2026-12-29T02:41:32.9915786Z + next-themes@0.4.6
+2026-12-29T02:41:32.9915998Z + prisma@6.19.2
+2026-12-29T02:41:32.9916287Z + react@19.2.3
+2026-12-29T02:41:32.9916659Z + react-day-picker@9.13.0
+2026-12-29T02:41:32.9916894Z + react-dom@19.2.3
+2026-12-29T02:41:32.9917141Z + react-hook-form@7.71.1
+2026-12-29T02:41:32.9917535Z + react-markdown@10.1.0
+2026-12-29T02:41:32.9918134Z + react-resizable-panels@3.0.6
+2026-12-29T02:41:32.9918307Z + react-syntax-highlighter@15.6.6
+2026-12-29T02:41:32.9918573Z + recharts@2.15.4
+2026-12-29T02:41:32.9918756Z + sharp@0.34.5
+2026-12-29T02:41:32.9918954Z + sonner@2.0.7
+2026-12-29T02:41:32.9919087Z + tailwind-merge@3.4.0
+2026-12-29T02:41:32.9919230Z + tailwindcss-animate@1.0.7
+2026-12-29T02:41:32.9919447Z + uuid@11.1.0
+2026-12-29T02:41:32.9919576Z + vaul@1.1.2
+2026-12-29T02:41:32.9919699Z + vazirmatn@33.0.3
+2026-12-29T02:41:32.9919897Z + z-ai-web-dev-sdk@0.0.18
+2026-12-29T02:41:32.9920074Z + zod@4.3.5
+2026-12-29T02:41:32.9920229Z + zustand@5.0.10
+2026-12-29T02:41:32.9920321Z 
+2026-12-29T02:41:32.9920408Z 834 packages installed [3.35s]
+2026-12-29T02:41:33.0278732Z ##[group]Run bun bot/bot.ts   
+2026-12-29T02:41:33.0278963Z [36;1mbun bot/bot.ts   [0m
+2026-12-29T02:41:33.0309086Z shell: /usr/bin/bash -e {0}
+2026-12-29T02:41:33.0309248Z env:
+2026-12-29T02:41:33.0309561Z   BALE_BOT_TOKEN: ***
+2026-12-29T02:41:33.0309718Z   BALE_CHAT_ID: ***
+2026-12-29T02:41:33.0309860Z   BALE_CHANNEL_ID: ***
+2026-12-29T02:41:33.0309999Z   BALE_CATEGORIES: 
+2026-12-29T02:41:33.0310179Z   EITAA_TOKEN: ***
+2026-12-29T02:41:33.0310306Z   EITAA_CHAT_ID: 
+2026-12-29T02:41:33.0310552Z   OPENROUTER_API_KEY: ***
+2026-12-29T02:41:33.0310702Z   OPENROUTER_MODEL: 
+2026-12-29T02:41:33.0310912Z   GEMINI_API_KEY: ***
+2026-12-29T02:41:33.0311696Z   GEMINI_API_KEYS: ***
+2026-12-29T02:41:33.0311846Z   GEMINI_MODEL: ***
+2026-12-29T02:41:33.0311980Z   NEWS_WINDOW_HOURS: 3
+2026-12-29T02:41:33.0312114Z   MAX_ITEMS: 12
+2026-12-29T02:41:33.0312242Z   MAX_TWEETS: 8
+2026-12-29T02:41:33.0312375Z   TWEET_ACCOUNTS_PER_CYCLE: 40
+2026-12-29T02:41:33.0312527Z   TWEET_WINDOW_HOURS: 5
+2026-12-29T02:41:33.0312718Z   BOT_STATE_FILE: bot/state.json
+2026-12-29T02:41:33.0312903Z   CHANNEL_MODE: bundle
+2026-12-29T02:41:33.0313040Z   NEWS_SLOT_MINUTES: 10
+2026-12-29T02:41:33.0313185Z   NEWS_BUNDLE_MAX_ITEMS: 16
+2026-12-29T02:41:33.0313333Z   TWEET_BUNDLE_MAX_ITEMS: 16
+2026-12-29T02:41:33.0313492Z   NEWS_IMPORTANCE_THRESHOLD: 55
+2026-12-29T02:41:33.0313649Z   NEWS_INTAKE_MIN_KEEP: 0
+2026-12-29T02:41:33.0313791Z   NEWS_DAILY_MAX_ITEMS: 900
+2026-12-29T02:41:33.0313942Z   NEWS_QUEUE_TTL_HOURS: 12
+2026-12-29T02:41:33.0314092Z   IMPORTANCE_JURY: 1
+2026-12-29T02:41:33.0314240Z   IMPORTANCE_JURY_MAX_MODELS: 2
+2026-12-29T02:41:33.0314397Z   QUIET_START_HOUR: 0
+2026-12-29T02:41:33.0314659Z   QUIET_END_HOUR: 6
+2026-12-29T02:41:33.0314798Z   WAR_NIGHT_START_HOUR: 0
+2026-12-29T02:41:33.0314939Z   WAR_NIGHT_END_HOUR: 6
+2026-12-29T02:41:33.0315081Z   ATTRIBUTION_VERIFY_MAX: 6
+2026-12-29T02:41:33.0315235Z   SALE_CHANNELS: Akharin_khodro
+2026-12-29T02:41:33.0315409Z   BOT_DAILY_SETTINGS_FILE: bot/daily-settings.json
+2026-12-29T02:41:33.0315593Z   DIGEST_HOURS: none
+2026-12-29T02:41:33.0315725Z   GEO_HOURS: none
+2026-12-29T02:41:33.0315862Z   PRICE_HOURS: 15:00
+2026-12-29T02:41:33.0316001Z   NIGHTLY_HOURS: 22:00
+2026-12-29T02:41:33.0316139Z   PRODUCE_HOURS: 15:00
+2026-12-29T02:41:33.0316286Z   PRODUCE_CHANNELS: BourseNews
+2026-12-29T02:41:33.0316442Z   BOT_DAILY_POOL_CAP: 260
+2026-12-29T02:41:33.0316632Z   CAR_CHANNELS: irankhodro3007,akhbar_khodroei,Akharin_khodro
+2026-12-29T02:41:33.0316826Z   FORCE_DIGEST: 
+2026-12-29T02:41:33.0316957Z   FORCE_PRICE: 
+2026-12-29T02:41:33.0317087Z   FORCE_GEO: 
+2026-12-29T02:41:33.0317270Z   FONTCONFIG_FILE: /home/runner/work/raadban/raadban/.fontconfig.conf
+2026-12-29T02:41:33.0317484Z ##[endgroup]
+2026-12-29T02:41:33.0909175Z === رصدبان‌بات — چرخهٔ ریل‌تایم (~۱۰ دقیقه) آغاز شد ===
+2026-12-29T02:41:33.0911698Z 🪞 آینهٔ ایتا مسلح است — هر ارسال موفق بله همان لحظه به ایتا هم می‌رود
+2026-12-29T02:41:33.0927915Z پرامپت‌های ویرایش‌شده از bot/prompts.json بارگذاری شد (اصلی) (ترجمه) (ساعتی)
+2026-12-29T02:41:33.0929125Z دسته‌های مجاز: سیاسی، ایران، ورزشی، انرژی، اقتصاد، جهان، فناوری، عمومی (مقصد پیش‌فرض)
+2026-12-29T02:41:33.0929528Z دسته‌های با توکن اختصاصی: ۰
+2026-12-29T02:41:34.1029858Z بات: @politicalnewsbot — مقصدها: ۲ (چت شخصی + کانال)
+2026-12-29T02:41:39.4624108Z منابع قابل دریافت: 102
+2026-12-29T02:42:10.8466203Z دریافت شد: 1464 مطلب (1 منبع بی‌خروجی)
+2026-12-29T02:42:10.8469142Z در پنجرهٔ 3 ساعته: 309
+2026-12-29T02:42:10.8486458Z تازه (غیرتکراری): 56 — 253 تکراری بلاک شد
+2026-12-29T02:42:10.8910389Z پس از تجمیع درون‌بازه: 55 رویداد
+2026-12-29T02:42:10.8983072Z 🛡 گیت دروازهٔ ورودی: ۰ تبلیغ، ۰ بازنشر توییت، ۰ ناساز تاریخی، ۱ ورزشی، ۱ فرهنگی/سرگرمی، ۱۵ غیرمرتبط با ایران — پیش از ترجمه/آرشیو/مدل حذف و مصرف شد (وارد برنامه نمی‌شوند)
+2026-12-29T02:42:10.8985695Z آرشیو روزانهٔ تحلیل جامع: +8 — کل ۲۱۳
+2026-12-29T02:42:10.8989656Z گزینش نهایی: 26 رویداد (داخلی ایران: 19 — سهمیهٔ الزامی 4) — حالت بست: همه به صف می‌روند
+2026-12-29T02:42:10.9027099Z ⚠️ zai: Configuration file not found or invalid. Please create .z-ai-config in your project, home directory, or /etc.
+2026-12-29T02:42:11.1158918Z ⚠️ gemini: HTTP 429: [{
+2026-12-29T02:42:11.2144960Z   "error": {
+2026-12-29T02:42:11.2145207Z     "code": 429,
+2026-12-29T02:42:11.2145798Z     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/d
+2026-12-29T02:42:11.2146783Z 🧊 gemini: سهمیه تمام شد — تا پایان این چرخه از زنجیره رد می‌شود (چرخهٔ بعد دوباره امتحان می‌کند)
+2026-12-29T02:42:11.2147169Z ⚠️ gemini-2: HTTP 429: [{
+2026-12-29T02:42:11.2147390Z   "error": {
+2026-12-29T02:42:11.2147539Z     "code": 429,
+2026-12-29T02:42:11.2147950Z     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/d
+2026-12-29T02:42:11.2148417Z 🧊 gemini-2: سهمیه تمام شد — تا پایان این چرخه از زنجیره رد می‌شود (چرخهٔ بعد دوباره امتحان می‌کند)
+2026-12-29T02:42:33.1950314Z خلاصهٔ دوخطی: 7 عنوان از 7 (gemini-3)
+2026-12-29T02:42:33.1950930Z فراخوانی مدل: حالت بست — در اسلات ارسال انجام می‌شود — 0.0s
+2026-12-29T02:42:33.1978380Z 🛡 گیت ورودی خبر: ۱۸ رویداد حذف شد (تبلیغ ۰ / بازنشر توییت ۰ / ناساز تاریخی ۰ / کم‌اهمیت ۱۸) — «خبر خام کانال‌ها» سالم و مهم وارد صف می‌شود
+2026-12-29T02:42:38.8168971Z حالت بست: 8 رویداد به صف بستهٔ خبری رفت
+2026-12-29T02:42:39.1025555Z   𝕏 Donald Trump: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:41.1303750Z   Donald Trump — Truth Social — تروث‌سوشال: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:43.4011226Z   𝕏 Mohammad Bagher Ghalibaf: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:45.6025594Z   𝕏 Khamenei.ir: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:47.7715184Z   𝕏 Masoud Pezeshkian: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:50.1114554Z   𝕏 Seyed Abbas Araghchi: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:52.2970009Z   𝕏 Benjamin Netanyahu: 0 پست تازه (18 قدیمی/تکراری رد شد)
+2026-12-29T02:42:54.5296241Z   𝕏 Gadi Eisenkot: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:56.8020967Z   𝕏 Avigdor Liberman: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:42:59.0868301Z   𝕏 Elon Musk: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:01.2589966Z   𝕏 U.S. Central Command: 0 پست تازه (19 قدیمی/تکراری رد شد)
+2026-12-29T02:43:03.4321160Z   𝕏 Israel Defense Forces: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:05.7023073Z   𝕏 JD Vance: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:07.9116787Z   𝕏 Secretary Marco Rubio: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:10.1076126Z   𝕏 Volodymyr Zelenskyy: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:12.2662702Z   𝕏 Emmanuel Macron: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:14.4224610Z   𝕏 Ursula von der Leyen: 0 پست تازه (19 قدیمی/تکراری رد شد)
+2026-12-29T02:43:16.6210776Z   𝕏 Keir Starmer: 0 پست تازه (19 قدیمی/تکراری رد شد)
+2026-12-29T02:43:18.7789677Z   𝕏 Giorgia Meloni: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:20.9432617Z   𝕏 Dmitry Medvedev: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:23.1599590Z   𝕏 Lindsey Graham: 0 پست تازه (18 قدیمی/تکراری رد شد)
+2026-12-29T02:43:25.3522549Z   𝕏 Mike Johnson: 0 پست تازه (16 قدیمی/تکراری رد شد)
+2026-12-29T02:43:27.6584227Z   𝕏 Tucker Carlson: 0 پست تازه (20 قدیمی/تکراری رد شد)
+2026-12-29T02:43:29.6814678Z ⚠️ ایکس ۴۲۹ برای @sama — خنک‌سازی ۱۵ دقیقه؛ مکان‌نما از ردشده‌ها نمی‌گذرد
+2026-12-29T02:43:29.6815135Z توییت‌ها: 40 حساب از 41 (چرخش از ایندکس 0) — 0 پست تازه
+2026-12-29T02:43:29.9935396Z ⌛ هرس صف انتشار: ۹ مورد کهنه‌تر از ۱۲ ساعت صادقانه از صف حذف شد (در آرشیو تحلیل باقی‌اند؛ خبر تازه اولویت گرفت) — ۵۱۸ مورد تازه در صف
+2026-12-29T02:43:30.0276664Z 📊 سقف حجم بسته: ۷۲ مورد این اسلات — ۴۴۶ مورد به اسلات بعد به تعویق افتاد (خبری حذف نمی‌شود؛ جنگ/ایران همیشه همراهند)
+2026-12-29T02:43:30.8940484Z ⏭ ۲ تأمین‌کنندهٔ کم‌سهمیهٔ این چرخه رد شد (gemini، gemini-2)
+2026-12-29T02:43:31.0013658Z ⚠️ gemini-3: HTTP 429: [{
+2026-12-29T02:43:31.0013886Z   "error": {
+2026-12-29T02:43:31.0014117Z     "code": 429,
+2026-12-29T02:43:31.0014696Z     "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/d
+2026-12-29T02:43:31.0015501Z 🧊 gemini-3: سهمیه تمام شد — تا پایان این چرخه از زنجیره رد می‌شود (چرخهٔ بعد دوباره امتحان می‌کند)
+2026-12-29T02:44:09.8409776Z بستهٔ بازه‌ای هوشمند: موفق — 38.9s — تطبیق منبع: 21/21 نگه داشته، 0 تیک قطعی
+2026-12-29T02:44:56.1855620Z ⚠️ آینهٔ ایتا: HTTP 200 — Bad Request: STICKER CAPTION FOR EXTENSION .WEBP MUST BE EMPTY
+2026-12-29T02:45:09.5356891Z 🖼 عکس خودِ ۱۳ خبر با کپشن خلاصهٔ ۳خطی ارسال شد (بلافاصله)
+2026-12-29T02:45:29.3279857Z 📦 تحویل جزئی — ۲۰ از ۲۱ مورد این اسلات رفت؛ بقیه در صف می‌مانند و چرخهٔ بعدِ همین اسلات دوباره
+2026-12-29T02:45:29.3281727Z 🕒 بستهٔ خبری ۳۰دقیقه‌ای ارسال شد (اسلات 2026-12-29T06:10) — 518 مورد صف (پس از ضدتکرار و تجمیع: 61) — ۴۴۶ مورد به اسلات بعد به تعویق (سقف حجم) — ۱۳ عکس خودِ خبر + ۴ کارت تصویری
+2026-12-29T02:45:38.7506137Z ⚠️ کانال‌های بی‌خروجی: aboghasem، eshg313 (صادقانه)
+2026-12-29T02:45:38.7785577Z 🪞 آینهٔ ایتا: ۱۶ ارسال موفق، ۱ ناموفق
+2026-12-29T02:45:38.7786017Z === خلاصهٔ چرخه ===
+2026-12-29T02:45:38.7786229Z {
+2026-12-29T02:45:38.7786407Z   "ran": true,
+2026-12-29T02:45:38.7786576Z   "sources": 102,
+2026-12-29T02:45:38.7786714Z   "sourcesFailed": 1,
+2026-12-29T02:45:38.7786851Z   "fetched": 1464,
+2026-12-29T02:45:38.7786984Z   "inWindow": 309,
+2026-12-29T02:45:38.7787116Z   "fresh": 56,
+2026-12-29T02:45:38.7787243Z   "sent": 8,
+2026-12-29T02:45:38.7787374Z   "images": 0,
+2026-12-29T02:45:38.7787499Z   "translated": 7,
+2026-12-29T02:45:38.7787691Z   "searches": 0,
+2026-12-29T02:45:38.7787820Z   "dryRun": false,
+2026-12-29T02:45:38.7787949Z   "tweetsFetched": 449,
+2026-12-29T02:45:38.7788082Z   "tweetsSent": 0,
+2026-12-29T02:45:38.7788219Z   "tweetAccountsTried": 40,
+2026-12-29T02:45:38.7788374Z   "categoriesConfigured": 0,
+2026-12-29T02:45:38.7788532Z   "intakeAdsDropped": 0,
+2026-12-29T02:45:38.7788911Z   "intakeTweetRelayDropped": 0,
+2026-12-29T02:45:38.7789072Z   "intakeHistoryDropped": 0,
+2026-12-29T02:45:38.7789220Z   "intakeSportsDropped": 1,
+2026-12-29T02:45:38.7789376Z   "intakeCultureDropped": 1,
+2026-12-29T02:45:38.7789530Z   "intakeOffTopicDropped": 15,
+2026-12-29T02:45:38.7789680Z   "aiFailed": false,
+2026-12-29T02:45:38.7789819Z   "skippedUntranslated": 0,
+2026-12-29T02:45:38.7789980Z   "intakeLowImportanceDropped": 18,
+2026-12-29T02:45:38.7790142Z   "queued": 8,
+2026-12-29T02:45:38.7790270Z   "tweetRateLimited": true,
+2026-12-29T02:45:38.7790422Z   "queueStaleDropped": 9,
+2026-12-29T02:45:38.7790577Z   "hourlyProvider": "gemini-4",
+2026-12-29T02:45:38.7790733Z   "bundleSent": true,
+2026-12-29T02:45:38.7790864Z   "bundleItems": 498,
+2026-12-29T02:45:38.7790999Z   "geoChannels": 9
+2026-12-29T02:45:38.7791122Z }
+2026-12-29T02:45:38.7953804Z ##[group]Run git config user.name "raadban-bot"
+2026-12-29T02:45:38.7954074Z [36;1mgit config user.name "raadban-bot"[0m
+2026-12-29T02:45:38.7954295Z [36;1mgit config user.email "bot@users.noreply.github.com"[0m
+2026-12-29T02:45:38.7954512Z [36;1mif [ ! -s bot/state.json ]; then[0m
+2026-12-29T02:45:38.7954729Z [36;1m  echo "::warning::bot/state.json خالی/گم است — چیزی ثبت نمی‌شود"[0m
+2026-12-29T02:45:38.7954945Z [36;1m  exit 0[0m
+2026-12-29T02:45:38.7955078Z [36;1mfi[0m
+2026-12-29T02:45:38.7955235Z [36;1mBLOB=$(git hash-object -w bot/state.json)[0m
+2026-12-29T02:45:38.7955459Z [36;1mgit fetch --depth=1 origin bot-state 2>/dev/null || true[0m
+2026-12-29T02:45:38.7955722Z [36;1mPREV=$(git rev-parse FETCH_HEAD:bot/state.json 2>/dev/null || true)[0m
+2026-12-29T02:45:38.7956008Z [36;1m# ممیزی ارسال‌ها (۲۶ دسامبر) — bot/send-audit.jsonl blob دومِ همان شاخه:[0m
+2026-12-29T02:45:38.7956428Z [36;1m# هر فراخوانی send* بله (زمان/متد/مقصد/نتیجه/متن≤۴۸۰نویسه) — سوخت ممیزی روزانه[0m
+2026-12-29T02:45:38.7956689Z [36;1m# خروجی‌ها: تکراری/ترجمه/خبر اشتباه. نبود/خالی → فقط state (رفتار پیشین).[0m
+2026-12-29T02:45:38.7956899Z [36;1mBLOB_AUDIT=""[0m
+2026-12-29T02:45:38.7957068Z [36;1mif [ -s bot/send-audit.jsonl ]; then[0m
+2026-12-29T02:45:38.7957284Z [36;1m  BLOB_AUDIT=$(git hash-object -w bot/send-audit.jsonl)[0m
+2026-12-29T02:45:38.7957556Z [36;1m  PREV_AUDIT=$(git rev-parse FETCH_HEAD:bot/send-audit.jsonl 2>/dev/null || true)[0m
+2026-12-29T02:45:38.7957789Z [36;1mfi[0m
+2026-12-29T02:45:38.7957918Z [36;1mUNCHANGED=1[0m
+2026-12-29T02:45:38.7958086Z [36;1mif [ "$PREV" != "$BLOB" ]; then UNCHANGED=0; fi[0m
+2026-12-29T02:45:38.7958335Z [36;1mif [ -n "$BLOB_AUDIT" ] && [ "$PREV_AUDIT" != "$BLOB_AUDIT" ]; then UNCHANGED=0; fi[0m
+2026-12-29T02:45:38.7958570Z [36;1mif [ "$UNCHANGED" = "1" ]; then[0m
+2026-12-29T02:45:38.7958787Z [36;1m  echo "state و ممیزی ارسال‌ها تغییری نکرد — push لازم نیست"[0m
+2026-12-29T02:45:38.7958978Z [36;1m  exit 0[0m
+2026-12-29T02:45:38.7959111Z [36;1mfi[0m
+2026-12-29T02:45:38.7959244Z [36;1mif [ -n "$BLOB_AUDIT" ]; then[0m
+2026-12-29T02:45:38.7959569Z [36;1m  TREE_BOT=$( { printf '100644 blob %s\tstate.json\n' "$BLOB"; printf '100644 blob %s\tsend-audit.jsonl\n' "$BLOB_AUDIT"; } | git mktree)[0m
+2026-12-29T02:45:38.7959883Z [36;1melse[0m
+2026-12-29T02:45:38.7960078Z [36;1m  TREE_BOT=$(printf '100644 blob %s\tstate.json\n' "$BLOB" | git mktree)[0m
+2026-12-29T02:45:38.7960291Z [36;1mfi[0m
+2026-12-29T02:45:38.7960478Z [36;1mTREE_ROOT=$(printf '040000 tree %s\tbot\n' "$TREE_BOT" | git mktree)[0m
+2026-12-29T02:45:38.7960781Z [36;1mCOMMIT=$(git commit-tree "$TREE_ROOT" -m "state $(date -u +'%Y-%m-%dT%H:%MZ')")[0m
+2026-12-29T02:45:38.7961068Z [36;1m# ممیزی ۲۷ نوامبر — push سه‌تلاشی: شکست تک‌تلاشیِ push (شبکه/گیت‌هاب لرزشی) یعنی[0m
+2026-12-29T02:45:38.7961960Z [36;1m# چرخهٔ بعد state کهنه بار می‌کند و همهٔ ارسال‌های داخل پنجرهٔ ضدتکرار دوباره[0m
+2026-12-29T02:45:38.7962216Z [36;1m# پیام می‌سازند؛ سه تلاش با فاصله، احتمال گم‌شدن state را عملاً صفر می‌کند.[0m
+2026-12-29T02:45:38.7962420Z [36;1mfor ATTEMPT in 1 2 3; do[0m
+2026-12-29T02:45:38.7962633Z [36;1m  if git push --force origin "$COMMIT:refs/heads/bot-state"; then[0m
+2026-12-29T02:45:38.7962857Z [36;1m    echo "state در تلاش $ATTEMPT ثبت شد"[0m
+2026-12-29T02:45:38.7963029Z [36;1m    exit 0[0m
+2026-12-29T02:45:38.7963167Z [36;1m  fi[0m
+2026-12-29T02:45:38.7963366Z [36;1m  echo "::warning::push state در تلاش $ATTEMPT ناموفق بود — ۱۵ ثانیه بعد دوباره"[0m
+2026-12-29T02:45:38.7963737Z [36;1m  sleep 15[0m
+2026-12-29T02:45:38.7963873Z [36;1mdone[0m
+2026-12-29T02:45:38.7964225Z [36;1mecho "::error::ثبت state پس از سه تلاش ناموفق — چرخهٔ بعد state کهنه می‌خواند (خطر ارسال دوباره)؛ رسیدگی شود"[0m
+2026-12-29T02:45:38.7964599Z [36;1mexit 1[0m
+2026-12-29T02:45:38.7995639Z shell: /usr/bin/bash -e {0}
+2026-12-29T02:45:38.7995821Z ##[endgroup]
+2026-12-29T02:45:40.6014873Z To https://github.com/hoiokhoo/raadban
+2026-12-29T02:45:40.6015593Z  + 6c27ce1...c584acf c584acf6e205c00991b9adc63ee9685f67f1794a -> bot-state (forced update)
+2026-12-29T02:45:40.6055443Z state در تلاش 1 ثبت شد
+2026-12-29T02:45:40.6081823Z ##[group]Run # خواب تطبیقی تا مرز ۱۰دقیقه‌ای بعدی + ۷۵s حاشیه — حداقل ۶۰s، حداکثر ۶۶۰s
+2026-12-29T02:45:40.6082147Z [36;1m# خواب تطبیقی تا مرز ۱۰دقیقه‌ای بعدی + ۷۵s حاشیه — حداقل ۶۰s، حداکثر ۶۶۰s[0m
+2026-12-29T02:45:40.6082356Z [36;1mNOW_S=$(date +%s)[0m
+2026-12-29T02:45:40.6082518Z [36;1mNEXT=$(( (NOW_S / 600 + 1) * 600 + 75 ))[0m
+2026-12-29T02:45:40.6082698Z [36;1mSLEEP_S=$(( NEXT - NOW_S ))[0m
+2026-12-29T02:45:40.6082873Z [36;1m[ "$SLEEP_S" -lt 60 ] && SLEEP_S=60[0m
+2026-12-29T02:45:40.6083057Z [36;1m[ "$SLEEP_S" -gt 660 ] && SLEEP_S=660[0m
+2026-12-29T02:45:40.6083260Z [36;1mecho "خواب تطبیقی: ${SLEEP_S}s تا مرز ۱۰دقیقه‌ای بعدی"[0m
+2026-12-29T02:45:40.6083452Z [36;1msleep "$SLEEP_S"[0m
+2026-12-29T02:45:40.6083822Z [36;1mgh api "repos/${GITHUB_REPOSITORY}/actions/workflows/bale-bot.yml/dispatches" \[0m
+2026-12-29T02:45:40.6084086Z [36;1m  -f ref="${GITHUB_REF_NAME}" --silent \[0m
+2026-12-29T02:45:40.6084276Z [36;1m  && echo "چرخهٔ بعدی راه‌اندازی شد" \[0m
+2026-12-29T02:45:40.6084546Z [36;1m  || echo "::warning::dispatch چرخهٔ بعد ناموفق بود — کرون پشتیبان چرخه را ادامه می‌دهد"[0m
+2026-12-29T02:45:40.6113955Z shell: /usr/bin/bash -e {0}
+2026-12-29T02:45:40.6114114Z env:
+2026-12-29T02:45:40.6114424Z   GH_TOKEN: ***
+2026-12-29T02:45:40.6114557Z ##[endgroup]
+2026-12-29T02:45:40.6186460Z خواب تطبیقی: 335s تا مرز ۱۰دقیقه‌ای بعدی
+2026-12-29T02:51:16.7717074Z چرخهٔ بعدی راه‌اندازی شد
+2026-12-29T02:51:16.7814870Z Post job cleanup.
+2026-12-29T02:51:16.8992191Z Post job cleanup.
+2026-12-29T02:51:16.9585480Z [command]/usr/bin/git version
+2026-12-29T02:51:16.9621470Z git version 2.56.1
+2026-12-29T02:51:16.9646000Z Temporarily overriding HOME='/home/runner/work/_temp/b53e58ac-9a29-43bf-91d0-99e94364f36a' before making global git config changes
+2026-12-29T02:51:16.9646768Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-29T02:51:16.9648992Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/raadban/raadban
+2026-12-29T02:51:16.9685820Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-29T02:51:16.9715658Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-29T02:51:16.9958618Z fatal: No url found for submodule path 'work/pristine' in .gitmodules
+2026-12-29T02:51:17.0013173Z ##[warning]The process '/usr/bin/git' failed with exit code 128
+2026-12-29T02:51:17.0125598Z Cleaning up orphan processes
+2026-12-29T02:51:17.0401799Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

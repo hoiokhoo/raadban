@@ -1,0 +1,7 @@
+{
+  "name": "report-gen",
+  "private": true,
+  "dependencies": {
+    "docx": "^9.22.0"
+  }
+}

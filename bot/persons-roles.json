@@ -245,7 +245,8 @@
    "name": "Tucker Carlson",
    "nameFa": "تاکر کارلسون",
    "roleFa": "تحلیلگر و روزنامه‌نگار آمریکایی",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-31T07:27:54.109Z"
   },
   {
    "handle": "sama",
@@ -253,7 +254,11 @@
    "name": "Sam Altman",
    "nameFa": "سم آلتمن",
    "roleFa": "مدیر اجرایی OpenAI",
-   "status": "unknown"
+   "status": "current",
+   "checkedAt": "2026-12-31T07:27:54.109Z",
+   "sources": [
+    "What We Know About Sam Altman’s California Compound Upgrades—Sparking Doomsday Prep Speculation (2026-12-22)"
+   ]
   },
   {
    "handle": "BillGates",
@@ -261,7 +266,11 @@
    "name": "Bill Gates",
    "nameFa": "بیل گیتس",
    "roleFa": "بنیان‌گذار مایکروسافت",
-   "status": "unknown"
+   "status": "current",
+   "checkedAt": "2026-12-31T07:27:54.109Z",
+   "sources": [
+    "Musk Says Bill Gates Is An ‘Evil Liar’ As USAID Spat Escalates (2026-12-11)"
+   ]
   },
   {
    "handle": "IDFSpokesperson",
@@ -269,7 +278,8 @@
    "name": "IDF Spokesperson",
    "nameFa": "سخنگوی ارتش رژیم صهیونیستی",
    "roleFa": "",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-31T07:27:54.109Z"
   },
   {
    "handle": "AvichayAdraee",
@@ -277,15 +287,20 @@
    "name": "Avichay Adraee",
    "nameFa": "آویخای ادرایی",
    "roleFa": "سخنگوی ارتش رژیم صهیونیستی به عربی",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-31T07:27:54.109Z"
   },
   {
    "handle": "SecDef",
    "platform": "x",
    "name": "Secretary of Defense",
    "nameFa": "وزیر دفاع آمریکا",
-   "roleFa": "بیانیه‌های رسمی پنتاگون",
-   "status": "unknown"
+   "roleFa": "وزیر دفاع آمریکا",
+   "status": "current",
+   "checkedAt": "2026-12-31T07:27:54.109Z",
+   "sources": [
+    "Euronews Persian. . کمیسر گسترش اتحادیه اروپا، مارتا کوس، پذیرفت که تدابیر حفاظتی پیشنهادی برای اعضای آینده مم (2026-12-"
+   ]
   },
   {
    "handle": "KingAbdullahII",
@@ -293,7 +308,8 @@
    "name": "King Abdullah II",
    "nameFa": "عبدالله دوم",
    "roleFa": "پادشاه اردن",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-31T07:27:54.109Z"
   },
   {
    "handle": "RHCJO",
@@ -301,7 +317,8 @@
    "name": "The Royal Hashemite Court",
    "nameFa": "دربار هاشمی اردن — بیانیه‌های رسمی پادشاه و ولیعهد",
    "roleFa": "",
-   "status": "unknown"
+   "status": "unknown",
+   "checkedAt": "2026-12-31T07:27:54.109Z"
   },
   {
    "handle": "AymanHsafadi",

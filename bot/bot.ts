@@ -2046,7 +2046,7 @@ export async function baleApi(token: string, method: string, payload?: Record<st
 // هواشناسی/رادار، جمع‌بندی شبانه — چون همه از همین baleApi می‌گذرند. هرگز استثنا
 // نمی‌اندازد و هرگز جریان ارسال را نمی‌شکند (بهترین‌تلاش، بی‌صدا).
 
-export interface SendAuditEntry { t: number; m: string; c: string; ok: boolean; x?: string; e?: string }
+export interface SendAuditEntry { t: number; m: string; c: string; ok: boolean; x?: string; e?: string; u?: string }
 
 const sendAuditBuf: SendAuditEntry[] = [];
 
@@ -2057,8 +2057,12 @@ export function recordSendAudit(method: string, payload: Record<string, unknown>
   const c = String(payload?.chat_id ?? '');
   const raw = payload?.text ?? payload?.caption;
   const x = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 480) : undefined;
+  // (۱ ژانویهٔ ۲۰۲۷) u = آدرس عکس در sendPhoto مسیر URL — بدون آن شکستِ «UNSUPPORTED_FILE»
+  // قابلِ تشخیص ریشه‌ای نبود (در ممیزی شبانه فقط کپشن دیده می‌شد و URL گم می‌شد).
+  const rawU = payload?.photo;
+  const u = typeof rawU === 'string' ? rawU.slice(0, 200) : undefined;
   if (!c && !x) return; // sendChatAction و مانند آن — بی‌مقصد/بی‌متن، ثبت نمی‌شود
-  buf.push({ t: nowMs, m: method, c, ok, ...(x ? { x } : {}), ...(error ? { e: String(error).slice(0, 120) } : {}) });
+  buf.push({ t: nowMs, m: method, c, ok, ...(x ? { x } : {}), ...(u ? { u } : {}), ...(error ? { e: String(error).slice(0, 120) } : {}) });
 }
 
 /** برداشت بافر — خالص */
@@ -2200,6 +2204,13 @@ export function sniffImageMime(b: Uint8Array): string | null {
   if (b.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
   if (b.length >= 2 && ascii(0, 2) === 'BM') return 'image/bmp';
   if (b.length >= 12 && ascii(4, 4) === 'ftyp' && ascii(8, 4).startsWith('avif')) return 'image/avif';
+  if (b.length >= 12 && ascii(4, 4) === 'ftyp' && /^(heic|heif|mif1|msf1|hevc|hevx)/.test(ascii(8, 4))) return 'image/heif';
+  if (b.length >= 4 && ((ascii(0, 2) === 'II' && h(2) === 0x2a && h(3) === 0x00) || (ascii(0, 2) === 'MM' && h(2) === 0x00 && h(3) === 0x2a))) return 'image/tiff';
+  // (۱ ژانویهٔ ۲۰۲۷) svg — پیش‌تر sniff می‌افتاد («پاسخ تصویر نبود») و نردبان به مسیر URL
+  // می‌رفت و بله «UNSUPPORTED_FILE» می‌داد → آیتم کامل می‌باخت؛ sharp می‌تواند رستری کند.
+  // BOM به دو شکل: نویسهٔ U+FEFF یا دنبالهٔ بایتی UTF-8 آن (EF BB BF → «ï»¿» در decode بایت‌محور)
+  const head = ascii(0, Math.min(b.length, 400)).replace(/^(?:\uFEFF|\u00EF\u00BB\u00BF)?\s*/, '');
+  if (/^<svg[\s>]/i.test(head) || (/^<\?xml/i.test(head) && /<svg[\s>]/i.test(head))) return 'image/svg+xml';
   return null;
 }
 
@@ -2284,6 +2295,16 @@ export async function sendBalePhoto(token: string, chatId: string, imageUrl: str
   return { ok: false, error: 'نامشخص' };
 }
 
+/** قالب‌های تصویری که بله در sendPhoto نمی‌پذیرد → باید پیش از آپلود به JPEG ترنسکد شوند —
+ *  (۱ ژانویهٔ ۲۰۲۷، ممیزی شبانهٔ Job 587993) چهار شکست «HTTP 400: UNSUPPORTED_FILE» در ۲۴h
+ *  (آیتم هواشناسی ۱۲:۲۵ + خبر ۱۳:۱۴، هرکدام ×۲ مقصد، بدون هیچ رکورد آپلود multipart): sniffِ
+ *  svg/tiff شکست می‌خورد → «پاسخ تصویر نبود» → نردبان به مسیر URL می‌رفت و سرور بله هم قالب
+ *  را نمی‌پذیرفت → محتوا برای همیشه می‌باخت. حالا svg/tiff/heif هم شناسایی می‌شوند (sharp
+ *  می‌تواند رستری کند) و در نردبان به JPEG می‌روند. خالص تست‌پذیر. */
+export function needsBaleTranscode(mime: string): boolean {
+  return /^image\/(webp|avif|heif|heic|svg\+xml|tiff|bmp)$/.test(mime);
+}
+
 /** نردبان کامل ارسال عکس: دانلود امن → آپلود multipart؛ URL فقط پشتیبانِ دانلودِ ناموفق —
  *  ممیزی شبانهٔ ۲۹ دسامبر ۲۰۲۶ (Job 587993): ~۲۳٪ تلاش‌های sendPhoto با URL (کپشن‌های ۹۴ تا ۴۷۵
  *  نویسه — به‌مراتب زیر هر سقف کپشن) از سمت سرور بله با «HTTP 400: message is too long» رد
@@ -2300,12 +2321,12 @@ export async function sendBalePhotoLadder(token: string, chatId: string, imageUr
   const plainCap = cap.replace(/<[^>]+>/g, '');
   const dl = await fetchImageBytes(imageUrl);
   if (dl.ok && dl.bytes) {
-    // قالب‌های ناپذیرفتِ بله (webp/avif/heif/heic → «Bad Request: unsupported file») به JPEG
-    // ترنسکد؛ شکست ترنسکد = همان بایت‌های خام (مسیر قبل از این تغییر).
+    // قالب‌های ناپذیرفتِ بله (webp/avif/heif/heic/svg/tiff/bmp → «Bad Request: unsupported file»)
+    // به JPEG ترنسکد؛ شکست ترنسکد = همان بایت‌های خام (مسیر قبل از این تغییر).
     let upBytes: Uint8Array = dl.bytes;
     let upMime: string = dl.contentType || 'image/jpeg';
     const origMime = upMime;
-    if (/^image\/(webp|avif|heif|heic)/.test(upMime)) {
+    if (needsBaleTranscode(upMime)) {
       try {
         const sharp = (await import('sharp')).default;
         const jpeg = await sharp(Buffer.from(upBytes)).flatten({ background: '#0a1c30' }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();

@@ -2056,7 +2056,17 @@ export function recordSendAudit(method: string, payload: Record<string, unknown>
   if (!/^send/i.test(method)) return;
   const c = String(payload?.chat_id ?? '');
   const raw = payload?.text ?? payload?.caption;
-  const x = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 480) : undefined;
+  // ۲ ژانویهٔ ۲۰۲۷ — برش ۴۸۰ واحدی می‌توانست نیمِ ایموجی را در لاگ بنشاند (باقی‌ماندهٔ
+  // جایگزین یتیم UTF-16): ممیزی شبانه خط JSONL را با کدگذاری خراب می‌خواند و «بریدگی»
+  // کاذب می‌دید (نمونهٔ ۲۱:۰۱ شب ۱ ژانویه — پایان کپشن واقعاً کامل بود). نیمِ یتیمِ
+  // انتهایی حذف می‌شود تا خطِ لاگ همیشه JSON معتبر بماند.
+  let x: string | undefined;
+  if (typeof raw === 'string') {
+    let s = raw.replace(/\s+/g, ' ').trim().slice(0, 480);
+    const last = s.length ? s.charCodeAt(s.length - 1) : 0;
+    if (last >= 0xd800 && last <= 0xdbff) s = s.slice(0, -1);
+    x = s || undefined;
+  }
   // (۱ ژانویهٔ ۲۰۲۷) u = آدرس عکس در sendPhoto مسیر URL — بدون آن شکستِ «UNSUPPORTED_FILE»
   // قابلِ تشخیص ریشه‌ای نبود (در ممیزی شبانه فقط کپشن دیده می‌شد و URL گم می‌شد).
   const rawU = payload?.photo;

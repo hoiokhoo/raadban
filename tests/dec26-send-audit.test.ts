@@ -35,6 +35,22 @@ describe('recordSendAudit — ثبت فراخوانی‌های send*', () => {
     expect(e.t).toBe(1703_000_000_000);
   });
 
+  test('۲ ژانویه — برشِ ۴۸۰ نیمِ ایموجی را در لاگ نمی‌گذارد (جایگزین یتیم حذف می‌شود)', () => {
+    const buf: SendAuditEntry[] = [];
+    // ۴۷۹ نویسهٔ فارسی + «🌇» (۲ واحد) → برش روی نیمِ نخست 🌇 می‌افتاد؛ اکنونش یتیم حذف می‌شود
+    const text = 'ا'.repeat(479) + '🌇';
+    recordSendAudit('sendPhoto', { chat_id: '@ch', caption: text }, true, undefined, 1000, buf);
+    const e = buf[0]!;
+    expect(e.x!.length).toBe(479);
+    // خطِ JSONL قابلِ کدگذاری است — هیچ جایگزین یتیمی نمی‌ماند
+    expect(typeof JSON.stringify(e.x!)).toBe('string');
+    expect(/[\ud800-\udbff]$/.test(e.x!)).toBe(false);
+    expect(/[^\u0000-\uffff]/.test(e.x!)).toBe(false); // نیم‌باقی‌ماندهٔ ایموجی نیست
+    // متن کوتاه بدون ایموجی: بدون تغییر
+    recordSendAudit('sendPhoto', { chat_id: '@ch', caption: 'سلام کامل' }, true, undefined, 1000, buf);
+    expect(buf[1]!.x).toBe('سلام کامل');
+  });
+
   test('sendPhoto: کپشن از payload.caption؛ شکست با پیام خطای کوتاه', () => {
     const buf: SendAuditEntry[] = [];
     recordSendAudit('sendPhoto', { chat_id: 123, caption: 'تصویر مجلس' }, false, 'HTTP 429: Too Many Requests — لرزش شبکه', 1000, buf);

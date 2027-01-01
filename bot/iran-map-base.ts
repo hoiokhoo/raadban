@@ -15,9 +15,15 @@ import { IRAN_PROVINCES } from './iran-provinces';
 
 // ---------- هندسهٔ بوم (وب‌مرکاتور) ----------
 
-export const MAP_W = 1100;
-/** جعبهٔ جغرافیایی — همان IRAN_BBOX رادار: lon ۴۳–۶۴ / lat ۲۴–۴۱ */
-export const MERC_BBOX = { minLat: 24, maxLat: 41, minLon: 43, maxLon: 64 } as const;
+export const MAP_W = 1240;
+/** جعبهٔ جغرافیایی — خواستهٔ ۲ ژانویهٔ ۲۰۲۷: «پوشش کامل نیست خصوصا سمت خلیج فارس و
+ *  دریای عمان قطع شده تصویر». پیشین (lon ۴۳–۶۴ / lat ۲۴–۴۱) آب‌های جنوب را در لبهٔ قاب
+ *  می‌بُرید: دریای عمان در لبهٔ شرق (۶۴) و جنوب (۲۴) قطع می‌شد و خلیج فارس نیمهٔ
+ *  جنوبی‌اش (سواحل امارات) بیرون می‌ماند. اکنون lat ۲۲٫۰ (پایین‌تر از رأس الحد عمان —
+ *  آب‌ها با حاشیهٔ امن از لبهٔ پایین جدا می‌شوند) و lon ۶۷٫۴۸ (تا دماغهٔ کراچی — پهنهٔ
+ *  کامل هر دو آب). دقت هزینهٔ کاشی: در z=6 همان بازهٔ کاشی قبلی (x ۳۹–۴۳ / y ۲۳–۲۷)
+ *  می‌ماند — واکشی رادار گران‌تر نمی‌شود. */
+export const MERC_BBOX = { minLat: 22.0, maxLat: 41, minLon: 43, maxLon: 67.48 } as const;
 /** حاشیهٔ داخلی نقشه — کادر پروجکشن دقیقاً [MARGIN .. W−MARGIN] × [MARGIN .. H−MARGIN] است؛
  *  ممیزی ۲۷ نوامبر صادر شد تا گیف رادار تصویر رادار را در «همان» کادر بچیند (پیش‌تر تصویر
  *  تمام‌بوم کشیده می‌شد و لکه‌های بارش تا ۱۲px از مرز استان‌ها جابه‌جا می‌افتاد). */
@@ -387,14 +393,45 @@ export function seasSvg(): string {
   }).join('\n  ');
 }
 
-/** خطوط راهنمای جغرافیایی هر ۴ درجه — بسیار کم‌رنگ. خالص. */
+// ---------- نام آب‌ها روی پهنهٔ آب — خواستهٔ ۲ ژانویهٔ ۲۰۲۷: ----------
+// «میخوام کلمه خلیج فارس روی بخش آبی جنوب نقش ببنده» — نام هر آب روی خودش، هم‌راستا با
+// محور آن آب (خلیج فارس شمال‌غربی→جنوب‌شرقی، دریای عمان/خزر ملایم)؛ متن روشن با هالهٔ
+// تیره روی هر رنگ دادهٔ بارش خوانا می‌ماند. خلیج فارس درشت‌تر (خواستهٔ صریح کاربر)؛
+// دریای عمان و خزر هم‌سبکِ نقشه‌های حرفه‌ای هواشناسی. خالص و تست‌پذیر.
+
+/** نام آب‌ها — مکان/چرخش/اندازه؛ چرخش = زاویهٔ محور آب روی بوم مرکاتور (درجه، ساعتگرد) */
+export const SEA_LABELS: ReadonlyArray<{ name: string; lon: number; lat: number; rotate: number; size: number }> = [
+  { name: 'خلیج فارس', lon: 52.9, lat: 26.4, rotate: 29, size: 26 },
+  { name: 'دریای عمان', lon: 61.5, lat: 24.3, rotate: 14, size: 22 },
+  { name: 'دریای خزر', lon: 51.3, lat: 38.6, rotate: 13, size: 22 },
+];
+
+/** لایهٔ نام آب‌ها — متن با هالهٔ تیره روی پهنهٔ آب؛ بالای لایهٔ داده می‌نشیند تا بارش
+ *  سنگین نام را نپوشاند (سبک نقشه‌های حرفه‌ای). خالص. */
+export function seaLabelsSvg(labels: ReadonlyArray<{ name: string; lon: number; lat: number; rotate: number; size: number }> = SEA_LABELS): string {
+  return labels
+    .map((l) => {
+      const [x, y] = mercProject(l.lon, l.lat);
+      const by = (y + l.size * 0.35).toFixed(1); // خط مبنا ≈ مرکز عمودی متن
+      const rot = `transform="rotate(${l.rotate} ${x.toFixed(1)} ${y.toFixed(1)})"`;
+      const halo = Math.max(1.6, l.size * 0.16).toFixed(1);
+      const w = l.size >= 26 ? 700 : 600;
+      return `
+  <text x="${x.toFixed(1)}" y="${by}" ${rot} font-family="${FONT_FA}" font-size="${l.size}" font-weight="${w}" fill="#0a1c30" stroke="#0a1c30" stroke-width="${halo}" text-anchor="middle" opacity="0.85">${rtl(esc(l.name))}</text>
+  <text x="${x.toFixed(1)}" y="${by}" ${rot} font-family="${FONT_FA}" font-size="${l.size}" font-weight="${w}" fill="#86c7ef" text-anchor="middle" opacity="0.96">${rtl(esc(l.name))}</text>`;
+    })
+    .join('\n  ');
+}
+
+/** خطوط راهنمای جغرافیایی هر ۴ درجه — بسیار کم‌رنگ؛ حلقهٔ مرز را از خود جعبه می‌گیرد
+ *  (۲ ژانویه — جعبهٔ گسترش‌یافتهٔ آب‌های جنوب). خالص. */
 export function graticuleSvg(): string {
   const L: string[] = [];
-  for (let lat = 28; lat < 41; lat += 4) {
+  for (let lat = 24; lat < MERC_BBOX.maxLat; lat += 4) {
     const [, y] = mercProject(50, lat);
     L.push(`<line x1="0" y1="${y.toFixed(1)}" x2="${MAP_W}" y2="${y.toFixed(1)}" stroke="#1e3d5f" stroke-width="1" opacity="0.45"/>`);
   }
-  for (let lon = 44; lon < 64; lon += 4) {
+  for (let lon = 44; lon < MERC_BBOX.maxLon; lon += 4) {
     const [x] = mercProject(lon, 35);
     L.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${MAP_H}" stroke="#1e3d5f" stroke-width="1" opacity="0.45"/>`);
   }

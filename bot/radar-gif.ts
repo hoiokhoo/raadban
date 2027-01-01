@@ -21,7 +21,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H, MERC_BBOX, MARGIN,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg, capitalsSvg, capitalsSvgMeasured,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg, seaLabelsSvg, capitalsSvg, capitalsSvgMeasured,
 } from './iran-map-base';
 import { renderGifDensityFor, DENSITY_15X, DENSITY_1X } from './render-scale';
 
@@ -182,6 +182,7 @@ export function makeRadarFrameSvg(
     ${provinceBordersSvg()}
     ${iranOutlineSvg()}
     ${capsBlock ?? capitalsSvg()}
+    ${seaLabelsSvg()}
   </g>
   <text x="${MAP_W - 24}" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="end">${rtl('رصدبان • فقط ایران')}</text>
   <text x="24" y="${TOTAL_H - 18}" font-family="${FONT_FA}" font-size="19" fill="#6f93b4" text-anchor="start">${rtl(creditLabel)}</text>

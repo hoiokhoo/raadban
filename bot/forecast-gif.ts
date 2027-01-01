@@ -31,7 +31,7 @@ import { faDigits } from './daily';
 import { type TripleDate } from './calendar';
 import {
   MAP_W, MAP_H, MERC_BBOX, MARGIN,
-  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg,
+  provinceFillsSvg, provinceBordersSvg, iranOutlineSvg, iranPlusSeasClipPath, graticuleSvg, seasSvg, seaLabelsSvg,
   capitalsSvg, placeCapitalLabels, placeCapitalLabelsMeasured, provinceNamesSvgMeasured, mercProject,
 } from './iran-map-base';
 import { buildIranGrid, classifyRadarSample, radarColor, num, type RadarCell, type RadarSample } from './iran-radar';
@@ -350,6 +350,7 @@ export function makeForecastFrameSvg(date: TripleDate, cells: RadarCell[], clock
     ${iranOutlineSvg()}
     ${provBlock ?? ''}
     ${capsBlock ?? capitalsSvg()}
+    ${seaLabelsSvg()}
   </g>
   <g transform="translate(0, ${HEADER_H})">
     ${legendPanelSvg(LEGEND_W, MAP_H)}

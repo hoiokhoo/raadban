@@ -194,11 +194,17 @@ describe('نام استان‌ها داخل محدودهٔ استان (خواس�
     expect(names.has('البرز')).toBe(false);
   });
 
-  test('دولایه بودن نام‌های کشیده — دست‌کم یک استان دوخطی جا می‌شود', () => {
+  test('دولایه بودن نام‌های کشیده — توان دوخطی موجود؛ نقشهٔ پهن‌تر (۲ ژانویه) تک‌خطی جا می‌دهد', () => {
+    // توان دوخطی خالص — نام‌های مرکب همیشه قابل شکستن‌اند (وقتی استان تنگ است)
+    expect(splitNameLines('آذربایجان شرقی')).toContainEqual(['آذربایجان', 'شرقی']);
     const placed = placeProvinceNameLabels(estWidthOf, placeCapitalLabels());
-    expect(placed.some((p) => p.lines.length === 2)).toBe(true); // نمونهٔ قطعی: آذربایجان شرقی
+    // ۲ ژانویهٔ ۲۰۲۷ — نقشه پهن‌تر شد (پوشش کامل خلیج فارس و دریای عمان)؛ نام‌های مرکبِ
+    // بلند دیگر مجبور به دوخطی نیستند — تک‌خطی جا می‌شوند (خواناتر). دولایه فقط در
+    // تنگی واقعی برمی‌گردد؛ اگر برگشت، شکست درست است.
+    for (const p of placed) expect(p.lines.every((l) => l.length > 0)).toBe(true);
     const az = placed.find((p) => p.name === 'آذربایجان شرقی');
-    if (az) expect(az.lines).toEqual(['آذربایجان', 'شرقی']);
+    if (az && az.lines.length === 2) expect(az.lines).toEqual(['آذربایجان', 'شرقی']);
+    else expect(az?.lines).toEqual(['آذربایجان شرقی']); // نقشهٔ پهن: تک‌خطی
   });
 
   test('رندر: هر خط نام خودش را دارد؛ نام استان در SVG حاضر است', () => {
